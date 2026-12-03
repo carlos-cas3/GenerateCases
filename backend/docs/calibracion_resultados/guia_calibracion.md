@@ -10,6 +10,10 @@
 > [`prompts_fases/Fase 8/calibracion_stop.md`](../prompts_fases/Fase%208/calibracion_stop.md)
 > (capacidad `stop_after`), `docs/pipeline_roadmap.md` (advertencias 5, 6, 8),
 > `ai_service/config.py` (parámetros), `scripts/inspect_generation.py` (inspección).
+> **Lectura obligatoria antes de sondear:** [`fallos_silenciosos.md`](fallos_silenciosos.md) —
+> modos en que un sondeo o iteración **parecen** salir bien y el resultado no vale (`.env` sin
+> reiniciar, `stub` activo, clustering deshabilitado al sondear P4, clusters vacíos con
+> generación `completed`, etc.). Incluye el checklist previo a cada sondeo.
 
 ---
 
@@ -205,6 +209,8 @@ se corre caro **solo cuando lo demás ya está afinado**.
 ## 10. Referencias
 
 - [`plantilla.md`](plantilla.md) — formato del registro de una iteración completa.
+- [`fallos_silenciosos.md`](fallos_silenciosos.md) — trampas de calibración: corridas que
+  "pasan" sin valer; checklist previo a cada sondeo; parámetros operativos no cubiertos aquí.
 - [`iteracion_1.md`](iteracion_1.md) — primera corrida completa (pendiente de ejecutar).
 - [`bitacora/`](bitacora) — sondeos por etapa (`p1`, `p2`, `p4`, `p5`, `p6`).
 - [`prompts_fases/Fase 8/calibracion_stop.md`](../prompts_fases/Fase%208/calibracion_stop.md) —
