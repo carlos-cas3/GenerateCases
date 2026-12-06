@@ -12,6 +12,7 @@ LlmProviderLiteral = Literal["openai", "anthropic", "ollama"]
 EmbeddingsProviderLiteral = Literal["local", "openai"]
 ClusteringAlgorithmLiteral = Literal["hdbscan"]
 PipelineStagesLiteral = Literal["real", "stub"]
+StartupChecksLiteral = Literal["off", "soft", "strict"]
 
 
 class Settings(BaseSettings):
@@ -40,6 +41,12 @@ class Settings(BaseSettings):
     frontend_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
+
+    # Verificación de componentes en el arranque (F9-01). `soft`: el servicio arranca aunque algo
+    # falle y lo reporta en `/health/components` (`degraded`); `strict`: aborta; `off`: sin checks.
+    startup_checks: StartupChecksLiteral = "soft"
+    # Plazo por verificación; corren en paralelo, así que es también el sobrecoste máximo total.
+    startup_check_timeout_seconds: float = Field(default=45.0, gt=0)
 
     # Cliente LLM de P2/P6 (ver docs/llm_client_design.md). La coherencia proveedor ↔
     # credenciales la comprueba `LlmClientFactory` al construir el cliente en el arranque.

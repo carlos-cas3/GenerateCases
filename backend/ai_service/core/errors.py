@@ -1,6 +1,9 @@
 """Excepciones de dominio. No conocen HTTP; `api/errors.py` las traduce."""
 
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+    from ai_service.schemas.common import StartupReport
 
 
 class AppError(Exception):
@@ -162,3 +165,15 @@ class InvalidStateTransition(Exception):
 
 class ConfigurationError(Exception):
     """Falta configuración crítica para arrancar el servicio."""
+
+
+class StartupCheckError(Exception):
+    """Aborto del arranque con `STARTUP_CHECKS=strict`: algún componente falló su verificación.
+
+    No es un `AppError`: no se traduce a respuesta HTTP. Lleva adjunto el `StartupReport` completo.
+    """
+
+    def __init__(self, report: "StartupReport") -> None:
+        self.report = report
+        failed = [component.name for component in report.components if component.status == "error"]
+        super().__init__(f"Arranque fallido componentes_error={', '.join(failed)}")

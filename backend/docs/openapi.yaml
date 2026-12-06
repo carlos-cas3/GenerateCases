@@ -100,6 +100,34 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/health/components:
+    get:
+      tags: [Health]
+      operationId: getHealthComponents
+      summary: Consultar el diagnóstico de componentes del arranque
+      description: |
+        Devuelve el reporte construido una sola vez durante el arranque (`STARTUP_CHECKS`):
+        estado por componente, latencia y detalle. No hace llamadas de red por petición ni
+        re-verifica en vivo. Nunca incluye secretos. `/health` sigue siendo el liveness simple.
+      responses:
+        "200":
+          description: Reporte del último arranque.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartupReport"
+              example:
+                status: degraded
+                mode: soft
+                checked_at: "2026-12-05T10:12:14Z"
+                components:
+                  - { name: supabase_db, status: error, latency_ms: 45000, detail: "timeout: sin respuesta en 45 s" }
+                  - { name: supabase_storage, status: ok, latency_ms: 140, detail: "bucket=docs_testgen" }
+                  - { name: llm, status: ok, latency_ms: 41, detail: llm_model presente }
+                  - { name: embeddings, status: ok, latency_ms: 12033, detail: "modelo cargado: all-mpnet-base-v2" }
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/documents:
     post:
       tags: [Documents]
@@ -924,6 +952,35 @@ components:
         status:
           type: string
           enum: [ok]
+    ComponentStatus:
+      type: object
+      description: |
+        Resultado de la verificación de un componente en el arranque. `config_only`: proveedor
+        remoto (OpenAI/Anthropic) cuya conectividad no se comprueba; `skipped`: no verificado.
+      required: [name, status, latency_ms, detail]
+      properties:
+        name:
+          type: string
+          description: supabase_db, supabase_storage, llm, embeddings o recovery.
+        status:
+          type: string
+          enum: [ok, error, skipped, config_only]
+        latency_ms: { type: [integer, "null"] }
+        detail: { type: [string, "null"], description: Mensaje corto sin secretos. }
+    StartupReport:
+      type: object
+      required: [status, mode, checked_at, components]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        mode:
+          type: string
+          enum: ["off", soft, strict]
+        checked_at: { type: string, format: date-time }
+        components:
+          type: array
+          items: { $ref: "#/components/schemas/ComponentStatus" }
 
     # ---------- Documentos ----------
     Document:

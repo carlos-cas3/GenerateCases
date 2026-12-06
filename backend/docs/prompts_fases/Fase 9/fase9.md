@@ -57,7 +57,7 @@ bloqueado (y por qué) · ✅ revisado y cerrado (fecha).
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | 🔲 | 2026-12-05 | — |
+| F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | 🟡 implementado, pendiente de revisión (2026-12-05) | 2026-12-05 | — |
 
 ## 4. Decisiones de la fase
 
