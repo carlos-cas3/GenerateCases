@@ -37,7 +37,8 @@ Regla de despacho para no rediscutirlo cada vez:
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | 🟡 implementado, pendiente de revisión y de D-2 (responsable) — banco + candidato A como refinamiento de v3 opt-in: captura US21 113→115; default sigue v2 | 2026-12-05 | — |
+| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | 🟡 implementado; D-2/D-3 decididos por el responsable (2026-12-06): adoptar A (versión canónica) y default a `v3` — pasos finales en §11.5 del issue: held-out US28 (raw lo entrega el responsable) + flip del default; ✅ tras revisión | 2026-12-05 | — |
+| F10-02 | P1: calidad de colocación de campos (rol/objetivo/beneficio) — auditoría manual por muestreo (12 sospechosas + muestra al azar), tasa de error por campo, decisión sobre reglas de sanidad runtime no bloqueantes | [issue_f10-02_calidad_campos_p1.md](issue_f10-02_calidad_campos_p1.md) | media | 🔲 sin empezar | 2026-12-06 | — |
 
 ## 4. Decisiones de la fase
 
@@ -67,6 +68,15 @@ Regla de despacho para no rediscutirlo cada vez:
   solo traen HUs simples y la regex actual ya pierde alguna (2/115 en US21 por «deseo»);
   además la variante enriquecida prevista en Fase 3 quedó inutilizada (D-F10-5). El detalle,
   candidatos y umbrales viven en el issue.
+- **`convert.py` desalineado con su docstring/README** (hallazgo de F10-01, §11.4.6):
+  `RAW`/`OUT` fijos en el código (hoy `US27 → calibration_doc_U27.txt`) mientras
+  `datasets/README.md` y el docstring siguen describiendo la conversión de US24. Pendiente
+  menor: parámetros por CLI o sincronizar la documentación; quien edite `RAW`/`OUT` para el
+  held-out de US28 (F10-01 §11.5) debe dejarlos consistentes al terminar.
+- **US21 trae una HU duplicada** (hallazgo de la revisión de F10-01, 2026-12-06): las
+  Historias 107 y 115 son idénticas; censo real 188 HUs únicas (detalle y cita literal en
+  `docs/calibracion_resultados/bitacora/p1.md`). Sin acción sobre el parser (ambas copias se
+  leen correctamente); importa para cualquier conteo o muestreo del corpus.
 
 ## 6. Criterios de cierre de la fase
 
@@ -78,5 +88,8 @@ Regla de despacho para no rediscutirlo cada vez:
 
 ## 7. Estado de implementación
 
-Sin movimientos (2026-12-05). Cada issue cerrado actualiza su fila en §3 y, si cambia el
+Sin movimientos globales (2026-12-05). 2026-12-06, revisión de F10-01: banco verificado en
+vivo (captura v3 189/189, sha256 de procedencia y suite cuadran), D-2/D-3 decididos por el
+responsable (adoptar A, default `v3` tras el held-out US28 de F10-01 §11.5) y se creó F10-02
+(calidad de colocación de campos). Cada issue cerrado actualiza su fila en §3 y, si cambia el
 panorama global, esta sección.

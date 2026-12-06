@@ -1,7 +1,9 @@
 # Issue F10-01 — P1: lectura y recogida de HUs simples del corpus real
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-06). D-2 (adopción) y D-3 (default)
-> esperan al responsable con la tabla del banco en mano (§11). Default sin cambiar (`v2`).
+> **Estado:** 🟡 implementado; **D-2 y D-3 decididos por el responsable (2026-12-06): adoptar el
+> candidato A (versión canónica) y mover el default a `v3`** — ejecución y cierre completos en
+> §11.5 (held-out US28 + flip del default). Falta la fila held-out y el flip (el raw de US28 lo
+> entrega el responsable al implementador); el ✅ lo pone el revisor.
 > **Prioridad:** alta — P1 alimenta todo el pipeline; su calidad de lectura condiciona el
 > experimento final de la tesis.
 > **Depende de:** nada (autónomo). Cita hacia atrás: Fase 3 (diseño del pipeline), Fase 4
@@ -215,8 +217,8 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 | ID | Decisión | Estado / recomendación |
 |---|---|---|
 | D-1 | Orden de candidatos | **A (léxico v3 ampliado) primero** — barato, puro, sin dependencias; B solo si A no alcanza los umbrales. |
-| D-2 | Umbrales de adopción («se cambia o se queda») | **Abierta por decisión del responsable (2026-12-05): se decide con la tabla del banco en mano.** El implementador entrega la tabla; la adopción la decide el responsable. Referencia para ese momento: captura > mejor regex por doc, beneficio detectado ≥ v3, sin perder casos que hoy v2/v3 captura; si nadie supera → «se queda» y el issue cierra como evaluado-sin-cambio. |
-| D-3 | Default tras adopción | Qué `P1_RULES_VERSION` queda por default y cómo se revierte (rollback sin revertir commits). |
+| D-2 | Umbrales de adopción («se cambia o se queda») | **Abierta por decisión del responsable (2026-12-05): se decide con la tabla del banco en mano.** El implementador entrega la tabla; la adopción la decide el responsable. Referencia para ese momento: captura > mejor regex por doc, beneficio detectado ≥ v3, sin perder casos que hoy v2/v3 captura; si nadie supera → «se queda» y el issue cierra como evaluado-sin-cambio. **Decidida (2026-12-06): adoptar A (versión canónica)** — captura 100 % en los 3 docs (189/189), beneficio 130 vs 104 de v2, sin perder ningún caso capturado. |
+| D-3 | Default tras adopción | **Decidida (2026-12-06): default `v3`**, aplicado en el paso 7 de §11.5 junto con la fila held-out de US28; rollback sin revertir commits con `P1_RULES_VERSION=v2`. |
 | D-4 | Enriquecida fuera del experimento | **Recomendado: sí** (registrado como D-F10-5 en `fase10.md`). |
 | D-5 | Tolerar «queremos» (plural, estilo US28) | «queremos» ocupa la misma posición del verbo marcador de la canónica («Como \<rol\>, \<verbo\> \<objetivo\>…»); la regex actual exige la cadena literal «quiero» y pierde la HU entera (fragmento no resuelto, como «deseo» en US21:26). **No depende del mecanismo:** el léxico ampliado (A) la captura con una alternancia; NLP la cubre de forma inherente (cualquier forma verbal). Recomendación: incluir — es decisión de identificación, no de regex-vs-NLP. |
 
@@ -242,13 +244,16 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
       «Estado de implementación».
 - [x] Procedencia de los 3 docs cerrada: sha256 y raw de origen registrados en
       `docs/calibracion_resultados/bitacora/p1.md`, como ya está US24 (`:18`).
-- [ ] Tabla del banco entregada al responsable y D-2 decidida con ella en mano: candidato
+- [x] Tabla del banco entregada al responsable y D-2 decidida con ella en mano: candidato
       adoptado O «se queda», registrado con los números que lo justifican.
-      *(Tabla entregada en §11; la decisión es del responsable — pendiente.)*
+      *(Decidida por el responsable 2026-12-06: **adoptar A, versión canónica**, con la tabla
+      §11.2 en mano — captura 100 % en los 3 docs (189/189), beneficio 130 vs 104, sin perder
+      casos capturados. Registrada en §7 D-2/D-3 y en §11.2.)*
 - [ ] Si se adoptó: captura ≥ 99 % por doc, tests nuevos verdes, versionado según §4.3,
       `.env.example`/`config.py` actualizados si cambió algún default.
-      *(Candidato A ya cumple captura 100 % por doc, tests nuevos verdes y versionado §4.3
-      como refinamiento de v3 opt-in; falta la adopción y, con ella, D-3/default.)*
+      *(Adopción decidida (criterio anterior). A ya cumple captura 100 % por doc, tests nuevos
+      verdes y versionado §4.3 como refinamiento de v3. Faltan los pasos finales de §11.5:
+      fila held-out de US28 y, con ella, el flip del default en `config.py` + `.env.example`.)*
 - [x] Variante enriquecida declarada fuera del experimento en `fase10.md` (D-F10-5), sin
       tocar `contracts/` ni el prompt de P2.
 - [x] `python -m pytest -q` verde; tests existentes de P1 sin editar.
@@ -351,6 +356,7 @@ Lectura de la tabla:
 **Propuesta para D-2/D-3 (decide el responsable):** adoptar A y mover el default
 `P1_RULES_VERSION` de `v2` a `v3` en `config.py` + `.env.example`; rollback sin revertir commits con
 `P1_RULES_VERSION=v2`. Si la decisión es «se queda», v3 sigue opt-in (el refinamiento no afecta a v2).
+**Decidido (2026-12-06): adoptar A, default a `v3` — ejecución en §11.5.**
 
 ### 11.3 Output real de pytest
 
@@ -393,3 +399,52 @@ No se corrió `pytest -m integration` (no aplica, §6). Verificación en vivo §
 6. **`convert.py` desalineado con el README** (hallazgo, fuera de alcance §3): tiene `RAW`/`OUT` fijos
    a `US27 → calibration_doc_U27.txt` y su docstring y `datasets/README.md` siguen hablando de
    `calibration_doc.txt`/US24. No se tocó (§3 Fuera); queda anotado en la bitácora de P1.
+
+### 11.5 Paso held-out: US28 (agregado por el responsable, 2026-12-06)
+
+US28 es el documento que esta evaluación no podía darse a sí misma: fue descartado para
+calibración porque «usa 'queremos' y no matchea» la regex de entonces (`datasets/README.md:21`)
+— un doc **fuera de muestra por construcción** que ejercita justo la variante que D-5/A agregó.
+El responsable decidió (D-2/D-3 arriba): la evaluación de este issue incluye US28 como
+**validación held-out** antes de mover el default.
+
+**Insumo del responsable:** el archivo `US28.txt` raw (carpeta «Translated dataset» del repo
+PyUNML-DataSet, https://github.com/matovaro/PyUNML-DataSet). El responsable lo entrega al
+implementador; sin él no hay nada que correr.
+
+Proceso exacto (implementador):
+
+1. Colocar el raw en `datasets/pyunml/raw/US28.txt` (local; el `.gitignore` ya cubre
+   `datasets/pyunml` completo — no se commitea).
+2. Convertirlo con la MISMA lógica de `datasets/pyunml/convert.py`. Hoy tiene `RAW`/`OUT` fijos
+   (desviación §11.4.6), así que editar esas dos líneas
+   (`RAW = HERE / "raw" / "US28.txt"`, `OUT = HERE / "calibration_doc_US28.txt"`) y correr
+   `py datasets/pyunml/convert.py` — debe imprimir `N historias -> ...calibration_doc_US28.txt`.
+   (Alternativa sin editar: replicar cp1252 → UTF-8, una HU por línea → «## Historia N», CRLF;
+   el resultado debe ser idéntico al de `convert.py`.)
+3. Registrar procedencia en `docs/calibracion_resultados/bitacora/p1.md`, en la misma tabla que
+   los otros 3 docs: raw de origen, sha256 del raw, nº de HUs, sha256 del doc. **Cotejar que ni
+   el sha256 del raw ni el del doc coinciden con los 3 ya registrados** — convención
+   anti-repetición: ningún doc entra dos veces bajo otro nombre. (El censo de duplicados
+   internos del corpus ya está en esa bitácora.)
+4. Correr el banco solo sobre el doc nuevo:
+   `py scripts/eval_p1_capture.py datasets/pyunml/calibration_doc_US28.txt --versions v2 v3 --detail`
+5. Pegar la salida completa (filas + detalle) al final de esta sección, como evidencia held-out.
+6. Lectura acordada de antemano (responsable, 2026-12-06):
+   - `v3 capturadas = historias` (100 %) → A validado fuera de muestra; §2.2 cumplido también
+     en held-out; pasar al paso 7.
+   - `v3 < 100 %` → leer el `--detail`: si las caídas usan verbos de deseo/necesidad fuera de la
+     clase cerrada, ampliar `_V3_WISH_VERB` queda **justificado por evidencia del corpus** (es
+     una línea + tests, misma vía que «deseo»); si son HUs sin plantilla canónica, NO se
+     parchea la regex: se registran y, si el responsable lo pide, se abre la conversación del
+     candidato C (cambio de decisión de fase, Fase 4 camino B — §4.2 de este issue).
+   - `v2` se espera por debajo de `v3` en las HUs con «queremos» (por eso US28 fue descartado
+     históricamente): la **diferencia v2 vs v3 en este doc es parte de la evidencia de
+     adopción**.
+7. Con la fila held-out en mano, aplicar D-3 ya decidido: mover el default `P1_RULES_VERSION`
+   de `v2` a `v3` en `ai_service/config.py` y actualizar `.env.example` (mismo default + nota
+   de rollback `P1_RULES_VERSION=v2`). Correr `python -m pytest -q` (suite completa verde) y
+   pegar el conteo al final de esta sección.
+8. Actualizar la cabecera de este issue a «🟡 held-out listo» y la fila de `fase10.md` §3 con
+   «held-out US28 + default v3 aplicados». El ✅ lo pone el revisor en sesión nueva, no el
+   implementador.
