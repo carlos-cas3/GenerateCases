@@ -57,7 +57,7 @@ bloqueado (y por qué) · ✅ revisado y cerrado (fecha).
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | 🟡 implementado, pendiente de revisión (2026-12-05) | 2026-12-05 | — |
+| F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | ✅ revisado y cerrado (2026-12-05) | 2026-12-05 | 2026-12-05 |
 
 ## 4. Decisiones de la fase
 
@@ -105,6 +105,11 @@ Secciones, en este orden (F9-01 es el ejemplo canónico):
   por proceso; el polling consumiría llamadas sin necesidad.
 - Nivel de log configurable por entorno (`LOG_LEVEL` para Render vs local) — hoy
   `configure_logging()` es fijo INFO.
+- Hallazgos de la revisión de F9-01 (detalle en su §11): `PIPELINE_STAGES=stub` sin inyección
+  sigue construyendo Supabase y las factories de LLM/embeddings aunque las etapas stub no las
+  usan (valorar verificar Supabase también en `stub`); `recover_interrupted_generations`
+  registra línea por generación y el conteo lo emite `main.py`; consola de Windows cp1252
+  tuerce los acentos de los logs.
 
 ## 7. Criterios de cierre de la fase
 
@@ -118,5 +123,9 @@ La Fase 9 cierra cuando **todos** estos puntos se cumplen:
 
 ## 8. Estado de implementación
 
-Sin movimientos todavía (2026-12-05). Cada issue cerrado actualiza su fila en §3 y, si cambia
-el panorama global, esta sección.
+**F9-01 cerrado (2026-12-05).** Revisión en sesión nueva contra el issue: suite rápida verde
+(`635 passed, 15 deselected`), demo con config real local (Supabase + Ollama + embeddings)
+con la secuencia de logs íntegra y `/health/components` sin secretos, y diff limitado a la
+tabla §5 del issue. Queda por confirmar la secuencia en Render en el próximo despliegue. Los
+hallazgos fuera de alcance del issue pasaron al semillero §6. Cada issue cerrado actualiza su
+fila en §3 y, si cambia el panorama global, esta sección.

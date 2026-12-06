@@ -1,6 +1,6 @@
 # Issue F9-01 — Diagnóstico de arranque: verificación de componentes y logs de inicio
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-05).
+> **Estado:** ✅ revisado y cerrado (2026-12-05).
 > **Prioridad:** alta — es la primera brecha de operación reportada de la Fase 9.
 > **Depende de:** nada; es autónomo respecto de las fases 7 y 8 (no toca pipeline ni RPC).
 > **Tipo:** observabilidad / operación. No cambia ningún contrato de negocio ni la base de datos.
@@ -359,10 +359,12 @@ checks se prueban con fakes que el runner recibe por parámetro).
 
 ## 9. Criterios de cierre
 
-- [ ] Arrancar con config real produce la secuencia de logs de §4.5 (una línea por paso).
-      *Verificado con fakes (`test_main_startup.py`) y una demo local (Supabase fake caído +
-      Ollama en puerto cerrado, ver «Estado de implementación»); **falta** comprobarlo con la
-      config real (local/Render), que no se ejecutó por el gating de Fase 8 (D-F8-3).*
+- [x] Arrancar con config real produce la secuencia de logs de §4.5 (una línea por paso).
+      *Verificado con fakes (`test_main_startup.py`), demo local con fakes y **demo local con
+      config real** (revisión 2026-12-05: Supabase real — ping a `documents` y listado del
+      bucket —, Ollama local con `llm_model` presente, embeddings locales; secuencia íntegra y
+      `Servicio iniciado checks=ok:4 ms_total=8131 status=ok`). La verificación en Render queda
+      para el próximo despliegue, donde ese entorno se materializa.*
 - [x] Con Supabase caído y `STARTUP_CHECKS=soft`, el backend arranca `degraded` y
       `/health/components` muestra `supabase_db`/`supabase_storage` en `error` con detalle.
       *(con fakes: `test_soft_mode_keeps_service_up_when_a_component_fails`)*
@@ -377,8 +379,8 @@ checks se prueban con fakes que el runner recibe por parámetro).
 - [x] `python -m pytest -q` verde con los tests nuevos de §6; `pytest -m integration` sigue
       siendo opcional y no lo necesita este issue.
 - [x] `.env.example` documenta las dos variables nuevas.
-- [ ] Fila de F9-01 en la tabla índice de `fase9.md` actualizada a ✅ con fecha.
-      *(queda en 🟡: el ✅ lo pone el revisor)*
+- [x] Fila de F9-01 en la tabla índice de `fase9.md` actualizada a ✅ con fecha.
+      *(pasada a ✅ por el revisor el 2026-12-05)*
 
 ---
 
@@ -401,7 +403,7 @@ checks se prueban con fakes que el runner recibe por parámetro).
 
 ## 11. Estado de implementación
 
-**Fecha:** 2026-12-05 · **Rama:** `revision_fase9` · **Estado:** 🟡 pendiente de revisión (sin merge).
+**Fecha:** 2026-12-05 · **Rama:** `revision_fase9` · **Estado:** ✅ revisado y cerrado (2026-12-05; sin merge aún).
 Implementado en el orden de §4.8, con la suite verde en cada paso.
 
 ### Archivos tocados (solo los de la tabla §5)
@@ -509,3 +511,24 @@ WARNING ai_service.main Servicio iniciado checks=ok:1 error:2 ms_total=2489 stat
 - **Logs en consola de Windows**: los acentos salen mal en la consola cp1252 (`Verificaci�n`);
   es cosa de la consola, no del formato, pero conviene tenerlo en cuenta con `LOG_LEVEL`
   (semillero §6).
+
+### Revisión y cierre (2026-12-05)
+
+Revisión en sesión nueva contra este `.md` (flujo §2 de la fase); todo verificado en vivo, no
+solo leído.
+
+- Suite rápida re-ejecutada: `635 passed, 15 deselected` (coincide con lo declarado arriba; +41
+  tests respecto de los 594 previos al issue).
+- Diff del commit `99d6ed0`: solo los archivos de la tabla §5 más los dos docs de la fase;
+  ningún «No tocar» en el diff (regresión de `/health` intacta, tests existentes sin edits).
+- Demo con config real (local): arranque completo con Supabase real (ping `documents` ok,
+  bucket `docs_testgen` listado), Ollama en 11434 con `llm_model` presente y modelo local de
+  embeddings cargado; secuencia de §4.5 íntegra, final `Servicio iniciado checks=ok:4
+  ms_total=8131 status=ok`; `GET /api/v1/health` responde igual que antes y
+  `GET /api/v1/health/components` devuelve el reporte sin secretos (0 coincidencias de la
+  clave de servicio en el payload).
+- Desviaciones 1–10 de «Desviaciones respecto al diseño»: aceptadas por el revisor.
+- Pendiente inherente al entorno: confirmar la secuencia en Render en el próximo despliegue.
+
+Cierre: fila de `fase9.md` §3 pasada a ✅ (2026-12-05). Los hallazgos fuera de alcance pasan al
+semillero §6 de `fase9.md`.
