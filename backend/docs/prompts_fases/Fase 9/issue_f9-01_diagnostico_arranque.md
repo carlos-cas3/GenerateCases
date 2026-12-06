@@ -1,6 +1,6 @@
 # Issue F9-01 — Diagnóstico de arranque: verificación de componentes y logs de inicio
 
-> **Estado:** 🔲 sin empezar (2026-12-05).
+> **Estado:** ✅ revisado y cerrado (2026-12-05).
 > **Prioridad:** alta — es la primera brecha de operación reportada de la Fase 9.
 > **Depende de:** nada; es autónomo respecto de las fases 7 y 8 (no toca pipeline ni RPC).
 > **Tipo:** observabilidad / operación. No cambia ningún contrato de negocio ni la base de datos.
@@ -359,19 +359,28 @@ checks se prueban con fakes que el runner recibe por parámetro).
 
 ## 9. Criterios de cierre
 
-- [ ] Arrancar con config real produce la secuencia de logs de §4.5 (una línea por paso).
-- [ ] Con Supabase caído y `STARTUP_CHECKS=soft`, el backend arranca `degraded` y
+- [x] Arrancar con config real produce la secuencia de logs de §4.5 (una línea por paso).
+      *Verificado con fakes (`test_main_startup.py`), demo local con fakes y **demo local con
+      config real** (revisión 2026-12-05: Supabase real — ping a `documents` y listado del
+      bucket —, Ollama local con `llm_model` presente, embeddings locales; secuencia íntegra y
+      `Servicio iniciado checks=ok:4 ms_total=8131 status=ok`). La verificación en Render queda
+      para el próximo despliegue, donde ese entorno se materializa.*
+- [x] Con Supabase caído y `STARTUP_CHECKS=soft`, el backend arranca `degraded` y
       `/health/components` muestra `supabase_db`/`supabase_storage` en `error` con detalle.
-- [ ] Con `STARTUP_CHECKS=strict` y un componente caído, el proceso muere con el resumen
+      *(con fakes: `test_soft_mode_keeps_service_up_when_a_component_fails`)*
+- [x] Con `STARTUP_CHECKS=strict` y un componente caído, el proceso muere con el resumen
       `Arranque fallido componentes_error=…` (no solo el traceback).
-- [ ] `GET /api/v1/health` responde igual que antes (regresión cubierta).
-- [ ] `GET /api/v1/health/components` existe y su payload no contiene secretos.
-- [ ] Con Ollama caído y `LLM_PROVIDER=ollama`, el reporte marca `llm` en `error`
-      (verificación `/api/tags`, sin inferencia).
-- [ ] `python -m pytest -q` verde con los tests nuevos de §6; `pytest -m integration` sigue
+      *(con fakes: `test_strict_mode_aborts_without_report`)*
+- [x] `GET /api/v1/health` responde igual que antes (regresión cubierta; tests existentes sin edits).
+- [x] `GET /api/v1/health/components` existe y su payload no contiene secretos.
+- [x] Con Ollama caído y `LLM_PROVIDER=ollama`, el reporte marca `llm` en `error`
+      (verificación `/api/tags`, sin inferencia). *(`httpx.MockTransport` en
+      `test_startup_checks.py` + demo local contra puerto cerrado)*
+- [x] `python -m pytest -q` verde con los tests nuevos de §6; `pytest -m integration` sigue
       siendo opcional y no lo necesita este issue.
-- [ ] `.env.example` documenta las dos variables nuevas.
-- [ ] Fila de F9-01 en la tabla índice de `fase9.md` actualizada a ✅ con fecha.
+- [x] `.env.example` documenta las dos variables nuevas.
+- [x] Fila de F9-01 en la tabla índice de `fase9.md` actualizada a ✅ con fecha.
+      *(pasada a ✅ por el revisor el 2026-12-05)*
 
 ---
 
@@ -389,3 +398,137 @@ checks se prueban con fakes que el runner recibe por parámetro).
 | `ai_service/pipeline/orchestrator.py:62-114` | Convención de logs `clave=valor` a seguir. |
 | `tests/conftest.py` | Patrón de fakes inyectados que usan los tests nuevos. |
 | `docs/prompts_fases/Fase 8/fase8.md` | Precedente de gating por entorno (D-F8-2) reutilizable para los modos. |
+
+---
+
+## 11. Estado de implementación
+
+**Fecha:** 2026-12-05 · **Rama:** `revision_fase9` · **Estado:** ✅ revisado y cerrado (2026-12-05; sin merge aún).
+Implementado en el orden de §4.8, con la suite verde en cada paso.
+
+### Archivos tocados (solo los de la tabla §5)
+
+| Archivo | Cambio |
+|---|---|
+| `ai_service/schemas/common.py` | `ComponentStatus` y `StartupReport` (componentes en tupla). |
+| `ai_service/config.py` | `startup_checks: off\|soft\|strict = "soft"` y `startup_check_timeout_seconds = 45.0` (`gt=0`). |
+| `ai_service/core/errors.py` | `StartupCheckError(report)` (no hereda de `AppError`); mensaje `Arranque fallido componentes_error=…`. |
+| `ai_service/core/startup_checks.py` | **Nuevo.** Runner `run_startup_checks(settings, components)`; sondas `supabase_db_check` (`select id from documents limit 1`, D-2), `supabase_storage_check` (`list` de 1 elemento), `ollama_check` (`GET /api/tags` + presencia de `llm_model`), `config_only_component`, `llm_component`, `embeddings_component`; `wait_for` por check y `gather` en paralelo; `add_component`, `summarize`, `describe_error` (tacha secretos y trunca a 200 caracteres). |
+| `ai_service/main.py` | Línea `Arranque iniciado …`; helper `_StartupStep` (log `Componente construido component=… ms=… result=ok` o `Arranque fallido en construcción component=…` con traceback y re-raise); `Componente inyectado component=…` para lo inyectado; checks tras construir y antes de la recuperación; `Recuperación de arranque generaciones_interrumpidas=N ms=…`; `app.state.startup_report`; línea final `Servicio iniciado checks=… ms_total=… status=…` (WARNING si `degraded`). |
+| `ai_service/api/routes/health.py` | `GET /health/components` (`getHealthComponents`) lee `app.state.startup_report`; `/health` sin cambios. |
+| `.env.example` | `STARTUP_CHECKS` y `STARTUP_CHECK_TIMEOUT_SECONDS` documentadas. |
+| `docs/openapi.yaml` | Operación `getHealthComponents` y esquemas `ComponentStatus` / `StartupReport` (los tests validan el payload contra ellos). |
+| `tests/test_startup_checks.py` | **Nuevo** (25 tests): contratos, defaults, ok/error/timeout/paralelo/off/strict/config_only, secretos, sondas de Ollama (`MockTransport`) y Supabase (fake). |
+| `tests/test_main_startup.py` | **Nuevo** (12 tests): logs por paso (`caplog`), conteo de recuperación, soft degradado, strict sin reporte, off, stub sin verificación, fallo de construcción con componente, fallo de recuperación por modo. |
+| `tests/test_health_components.py` | **Nuevo** (4 tests): reporte del arranque validado contra `openapi.yaml`, cacheado (sin red por petición), modo `off` con `skipped`, payload sin secretos. |
+
+No se tocó: `supabase/schema.sql`, RPC, orquestador, contratos del pipeline, `/health`,
+`services/pipeline_runs.py`, `clients/*`, `tests/conftest.py` ni los tests existentes.
+
+### Output real de pytest
+
+```text
+$ python -m pytest -q
+........................................................................ [ 90%]
+...........................................................              [100%]
+635 passed, 15 deselected in 34.00s
+
+$ python -m pytest -q tests/test_startup_checks.py tests/test_main_startup.py tests/test_health_components.py
+41 passed in 5.18s
+```
+
+Antes del issue: `594 passed, 15 deselected`. No se ejecutó `-m integration/e2e/llm`
+(gating de Fase 8, D-F8-3).
+
+### Demo local (fakes, sin servicios reales)
+
+Supabase fake con la base caída y `LLM_PROVIDER=ollama` apuntando a un puerto cerrado
+(`STARTUP_CHECK_TIMEOUT_SECONDS=5`):
+
+```text
+INFO ai_service.main Arranque iniciado pipeline_stages=real llm_provider=ollama embeddings_provider=local checks=soft
+INFO ai_service.main Componente construido component=supabase_db ms=0 result=ok
+INFO ai_service.main Componente construido component=supabase_storage bucket=docs_testgen ms=0 result=ok
+INFO ai_service.main Componente construido component=llm provider=ollama ms=371 result=ok
+INFO ai_service.main Componente inyectado component=embeddings result=ok
+INFO ai_service.main Componente inyectado component=clustering result=ok
+INFO ai_service.main Componente inyectado component=extractor result=ok
+ERROR ai_service.core.startup_checks Verificación component=supabase_db check=ping ms=54 result=error detail="RuntimeError: proyecto pausado"
+INFO ai_service.core.startup_checks Verificación component=supabase_storage check=bucket_list ms=54 result=ok detail="bucket=docs_testgen"
+ERROR ai_service.core.startup_checks Verificación component=llm check=ollama_tags ms=2099 result=error detail="ConnectError: All connection attempts failed"
+INFO ai_service.main Recuperación de arranque generaciones_interrumpidas=0 ms=0
+INFO ai_service.main Componente construido component=pipeline stages=real ms=0 result=ok
+WARNING ai_service.main Servicio iniciado checks=ok:1 error:2 ms_total=2489 status=degraded
+```
+
+### Decisiones aplicadas
+
+- D-1 (`soft` por defecto), D-2 (`select id from documents limit 1`), D-5 (sin `?refresh`):
+  implantadas tal cual.
+- D-3 (OpenAI/Anthropic `config_only`), D-4 (solo cronometrar la carga del modelo local, sin
+  `encode()`), D-6 (endpoint público, sin secretos): según la recomendación de §7, sin desviación.
+
+### Desviaciones respecto al diseño
+
+1. **README no actualizado.** §4.8 paso 6 menciona un README corto, pero `README.md` no está en
+   la tabla §5 (vinculante). La documentación operativa quedó en `.env.example` y
+   `docs/openapi.yaml`. Si se quiere, se añade en la revisión o en otro issue.
+2. **Check de Ollama con un `httpx.AsyncClient` propio y efímero** (misma `LLM_BASE_URL`), no el
+   del `OllamaLlmClient`: ese cliente es privado (`_client`) y `clients/ollama_llm.py` está fuera
+   de §5. El efecto es el mismo (`GET /api/tags`, sin inferencia); se cierra al terminar.
+3. **Modelo ausente en Ollama = `error`** (§4.2 lo dejaba «opcional»): `llm_model` no descargado
+   es justo el fallo que la tabla dice detectar. Acepta el tag implícito `:latest`.
+4. **Recuperación en modo `soft`.** Para cumplir el criterio «Supabase caído + `soft` → arranca
+   `degraded`», un fallo de `recover_interrupted_generations` ya no mata el arranque en `soft`:
+   se registra con `component=recovery` y se añade al reporte como componente `recovery` en
+   `error`. En `off` y `strict` se registra `Arranque fallido en construcción component=recovery`
+   y se re-lanza (comportamiento previo + log).
+5. **Agregado con `skipped`.** `degraded` si hay algún `error`, o algún `skipped` en `soft` (§4.1).
+   En `off` todos son `skipped` y el agregado queda `ok` (si no, `off` siempre saldría
+   `degraded`); el campo `mode` deja claro que no se verificó nada.
+6. **Logger de las líneas `Verificación …`**: `ai_service.core.startup_checks` (el runner), no
+   `ai_service.main` como en el ejemplo de §4.5. El resto de líneas sí salen de `ai_service.main`.
+7. **Componentes inyectados** dejan la línea `Componente inyectado component=… result=ok` (sin
+   `ms=`), para que el mapa de logs muestre todos los pasos aunque no se construyan.
+8. **Detalle de timeout**: `timeout: sin respuesta en 45 s` (empieza por `timeout`, como pide
+   §6.1, y lleva el plazo como el ejemplo de §4.5).
+9. **Secretos**: además de no incluirlos nunca, `describe_error` tacha (`***`) los valores de
+   `SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY` y `EMBEDDINGS_API_KEY` si un mensaje de excepción
+   los arrastra. El traceback de `logger.exception` en un fallo de construcción se conserva sin
+   tachar (§4.7 pide conservarlo).
+10. **`ComponentStatus` en `openapi.yaml`** declara los cuatro campos como `required` (con
+    `latency_ms`/`detail` nulables), porque Pydantic siempre los serializa.
+
+### Hallazgos fuera de alcance (candidatos a F9-02, no arreglados aquí)
+
+- **`PIPELINE_STAGES=stub` sin inyección sigue construyendo Supabase y las factories de LLM y
+  embeddings** (incluida la carga del modelo local). Siguiendo §4.3 al pie de la letra, en `stub`
+  no se verifica nada, aunque Supabase sí se use para generaciones/documentos; el log lo indica
+  (`Verificación omitida pipeline_stages=stub componentes=N`). Valorar verificar Supabase también
+  en `stub` y/o no construir LLM/embeddings que las etapas stub no usan.
+- **`recover_interrupted_generations` solo registra una línea por generación**, no el conteo; el
+  conteo se registra ahora desde `main.py` sin tocar `services/pipeline_runs.py`.
+- **Logs en consola de Windows**: los acentos salen mal en la consola cp1252 (`Verificaci�n`);
+  es cosa de la consola, no del formato, pero conviene tenerlo en cuenta con `LOG_LEVEL`
+  (semillero §6).
+
+### Revisión y cierre (2026-12-05)
+
+Revisión en sesión nueva contra este `.md` (flujo §2 de la fase); todo verificado en vivo, no
+solo leído.
+
+- Suite rápida re-ejecutada: `635 passed, 15 deselected` (coincide con lo declarado arriba; +41
+  tests respecto de los 594 previos al issue).
+- Diff del commit `99d6ed0`: solo los archivos de la tabla §5 más los dos docs de la fase;
+  ningún «No tocar» en el diff (regresión de `/health` intacta, tests existentes sin edits).
+- Demo con config real (local): arranque completo con Supabase real (ping `documents` ok,
+  bucket `docs_testgen` listado), Ollama en 11434 con `llm_model` presente y modelo local de
+  embeddings cargado; secuencia de §4.5 íntegra, final `Servicio iniciado checks=ok:4
+  ms_total=8131 status=ok`; `GET /api/v1/health` responde igual que antes y
+  `GET /api/v1/health/components` devuelve el reporte sin secretos (0 coincidencias de la
+  clave de servicio en el payload).
+- Desviaciones 1–10 de «Desviaciones respecto al diseño»: aceptadas por el revisor.
+- Pendiente inherente al entorno: confirmar la secuencia en Render en el próximo despliegue.
+
+Cierre: fila de `fase9.md` §3 pasada a ✅ (2026-12-05). Los hallazgos fuera de alcance pasan al
+semillero §6 de `fase9.md`.

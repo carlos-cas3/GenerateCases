@@ -1,8 +1,10 @@
 """Punto de entrada de la aplicación FastAPI."""
 
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from types import TracebackType
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,10 +18,23 @@ from ai_service.clients.llm import LlmClient  # puerto
 from ai_service.clients.storage import DocumentStorage  # puerto
 from ai_service.config import Settings, get_settings
 from ai_service.core.logging import configure_logging
+from ai_service.core.startup_checks import (
+    StartupComponent,
+    add_component,
+    describe_error,
+    embeddings_component,
+    llm_component,
+    run_startup_checks,
+    secret_values,
+    summarize,
+    supabase_db_check,
+    supabase_storage_check,
+)
 from ai_service.pipeline.stages import build_real_stages, build_stub_stages
 from ai_service.repositories.documents import DocumentsRepository  # puerto
 from ai_service.repositories.generations import GenerationsRepository  # puerto
 from ai_service.repositories.pipeline_results import PipelineResultsRepository  # puerto
+from ai_service.schemas.common import ComponentStatus
 from ai_service.schemas.generations import StageKey
 from ai_service.services.documents import DocumentsService
 from ai_service.services.generations import GenerationsService
@@ -28,6 +43,49 @@ from ai_service.services.pipeline_runs import PipelineRunService, recover_interr
 logger = logging.getLogger(__name__)
 
 API_PREFIX = "/api/v1"
+
+
+class _StartupStep:
+    """Cronometra un paso de construcción del arranque y deja su línea `component=… ms=… result=…`.
+
+    Si el paso falla, registra el componente culpable con el traceback original y no suprime la
+    excepción (§4.7): el arranque muere igual, pero el log dice qué falló.
+    """
+
+    def __init__(self, component: str, secrets: tuple[str, ...], **fields: object) -> None:
+        self.component = component
+        self.ms = 0
+        self._secrets = secrets
+        self._fields = "".join(f" {key}={value}" for key, value in fields.items())
+        self._started = 0.0
+
+    def __enter__(self) -> "_StartupStep":
+        self._started = time.perf_counter()
+        return self
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        self.ms = _elapsed_ms(self._started)
+        if exc is None:
+            logger.info(
+                "Componente construido component=%s%s ms=%d result=ok", self.component, self._fields, self.ms
+            )
+        elif isinstance(exc, Exception):
+            logger.error(
+                'Arranque fallido en construcción component=%s%s ms=%d result=error detail="%s"',
+                self.component, self._fields, self.ms, describe_error(exc, self._secrets),
+                exc_info=(exc_type, exc, tb),
+            )
+
+
+def _log_injected(component: str) -> None:
+    """Componente inyectado por parámetro: no se construye ni se verifica (regla de inyección)."""
+    logger.info("Componente inyectado component=%s result=ok", component)
+
+
+def _elapsed_ms(started: float) -> int:
+    return int((time.perf_counter() - started) * 1000)
 
 
 def create_app(
@@ -54,6 +112,15 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        started = time.perf_counter()
+        logger.info(
+            "Arranque iniciado pipeline_stages=%s llm_provider=%s embeddings_provider=%s checks=%s",
+            app_settings.pipeline_stages, app_settings.llm_provider, app_settings.embeddings_provider,
+            app_settings.startup_checks,
+        )
+        secrets = secret_values(app_settings)
+        # Solo se verifica lo que el propio lifespan construye; lo inyectado no (F9-01 §4.3).
+        checks: list[StartupComponent] = []
         real_stages = app_settings.pipeline_stages == "real"
         generations_repo = generations_repository
         documents_repo = documents_repository
@@ -67,12 +134,21 @@ def create_app(
             from ai_service.repositories.supabase_generations import SupabaseGenerationsRepository  # adaptador
             from ai_service.repositories.supabase_pipeline_results import SupabasePipelineResultsRepository  # adaptador
 
-            client = create_supabase_client(app_settings)
-            generations_repo = generations_repo or SupabaseGenerationsRepository(client)
-            documents_repo = documents_repo or SupabaseDocumentsRepository(client)
-            storage = storage or SupabaseDocumentStorage(client, app_settings.documents_bucket)
-            if needs_results:
-                results_repo = SupabasePipelineResultsRepository(client)
+            with _StartupStep("supabase_db", secrets):
+                client = create_supabase_client(app_settings)
+                generations_repo = generations_repo or SupabaseGenerationsRepository(client)
+                documents_repo = documents_repo or SupabaseDocumentsRepository(client)
+                if needs_results:
+                    results_repo = SupabasePipelineResultsRepository(client)
+            checks.append(supabase_db_check(client))
+            if storage is None:
+                with _StartupStep("supabase_storage", secrets, bucket=app_settings.documents_bucket):
+                    storage = SupabaseDocumentStorage(client, app_settings.documents_bucket)
+                checks.append(supabase_storage_check(client, app_settings.documents_bucket))
+            else:
+                _log_injected("supabase_storage")
+        else:
+            _log_injected("supabase_db")
 
         # Quien construye, cierra (R-FA-7): solo se registran los clientes de las factories,
         # y en orden inverso, aunque el arranque falle a mitad.
@@ -81,22 +157,36 @@ def create_app(
             if llm is None:
                 from ai_service.clients.llm_factory import LlmClientFactory  # factory (R-FA-5)
 
-                llm = LlmClientFactory.create(app_settings)
+                with _StartupStep("llm", secrets, provider=app_settings.llm_provider):
+                    llm = LlmClientFactory.create(app_settings)
                 closers.push_async_callback(llm.aclose)
+                checks.append(llm_component(app_settings))
+            else:
+                _log_injected("llm")
 
             embeddings = embeddings_client
             if embeddings is None:
                 from ai_service.clients.embeddings_factory import EmbeddingsClientFactory  # factory (R-FA-5)
 
-                embeddings = EmbeddingsClientFactory.create(app_settings)
+                with _StartupStep(
+                    "embeddings", secrets,
+                    provider=app_settings.embeddings_provider, model=app_settings.embeddings_model,
+                ) as step:
+                    embeddings = EmbeddingsClientFactory.create(app_settings)
                 closers.push_async_callback(embeddings.aclose)
+                checks.append(embeddings_component(app_settings, step.ms))
+            else:
+                _log_injected("embeddings")
 
             clustering = clustering_client
             if clustering is None:
                 from ai_service.clients.clustering_factory import ClusteringClientFactory  # factory (R-FA-5)
 
-                clustering = ClusteringClientFactory.create(app_settings)
+                with _StartupStep("clustering", secrets, algorithm=app_settings.clustering_algorithm):
+                    clustering = ClusteringClientFactory.create(app_settings)
                 closers.push_async_callback(clustering.aclose)
+            else:
+                _log_injected("clustering")
 
             document_extractor = extractor
             if document_extractor is None:
@@ -107,13 +197,16 @@ def create_app(
                 from ai_service.clients.txt_extractor import TxtDocumentExtractor  # adaptador
                 from ai_service.pipeline.contracts.common import FileType
 
-                document_extractor = CompositeDocumentExtractor(
-                    {
-                        FileType.TXT: TxtDocumentExtractor(),
-                        FileType.PDF: PdfDocumentExtractor(),
-                        FileType.DOCX: DocxDocumentExtractor(),
-                    }
-                )
+                with _StartupStep("extractor", secrets):
+                    document_extractor = CompositeDocumentExtractor(
+                        {
+                            FileType.TXT: TxtDocumentExtractor(),
+                            FileType.PDF: PdfDocumentExtractor(),
+                            FileType.DOCX: DocxDocumentExtractor(),
+                        }
+                    )
+            else:
+                _log_injected("extractor")
 
             # Las etapas los reciben por constructor (`build_real_stages`; P2 y P6 comparten el LLM).
             # Nadie más debe leerlos de aquí.
@@ -122,25 +215,52 @@ def create_app(
             app.state.clustering_client = clustering
             app.state.extractor = document_extractor
 
-            # Supone un único proceso: nada activo puede seguir vivo tras el arranque.
-            await recover_interrupted_generations(generations_repo)
+            # Una sola vez por arranque, en paralelo; `strict` aborta aquí con StartupCheckError.
+            # Con `stub` no se verifica nada (F9-01 §4.3): solo quedan los logs de construcción.
+            if not real_stages and checks:
+                logger.info("Verificación omitida pipeline_stages=stub componentes=%d", len(checks))
+            report = await run_startup_checks(app_settings, checks if real_stages else ())
 
-            if real_stages:
-                assert results_repo is not None
-                stages = build_real_stages(
-                    app_settings,
-                    documents=documents_repo,
-                    storage=storage,
-                    extractor=document_extractor,
-                    llm_client=llm,
-                    results=results_repo,
-                    embeddings_client=embeddings,
-                    clustering_client=clustering,
+            # Supone un único proceso: nada activo puede seguir vivo tras el arranque.
+            recovery_started = time.perf_counter()
+            try:
+                interrupted = await recover_interrupted_generations(generations_repo)
+            except Exception as exc:
+                detail = describe_error(exc, secrets)
+                ms = _elapsed_ms(recovery_started)
+                if app_settings.startup_checks != "soft":
+                    logger.exception(
+                        'Arranque fallido en construcción component=recovery ms=%d result=error detail="%s"', ms, detail
+                    )
+                    raise
+                # `soft`: el servicio sigue vivo y declara el fallo en /health/components.
+                logger.exception('Recuperación de arranque component=recovery ms=%d result=error detail="%s"', ms, detail)
+                report = add_component(
+                    report, ComponentStatus(name="recovery", status="error", latency_ms=ms, detail=detail)
                 )
             else:
-                stages = build_stub_stages(
-                    app_settings.pipeline_stub_delay_seconds, app_settings.pipeline_stub_fail_at_stage
+                logger.info(
+                    "Recuperación de arranque generaciones_interrumpidas=%d ms=%d",
+                    len(interrupted), _elapsed_ms(recovery_started),
                 )
+
+            with _StartupStep("pipeline", secrets, stages=app_settings.pipeline_stages):
+                if real_stages:
+                    assert results_repo is not None
+                    stages = build_real_stages(
+                        app_settings,
+                        documents=documents_repo,
+                        storage=storage,
+                        extractor=document_extractor,
+                        llm_client=llm,
+                        results=results_repo,
+                        embeddings_client=embeddings,
+                        clustering_client=clustering,
+                    )
+                else:
+                    stages = build_stub_stages(
+                        app_settings.pipeline_stub_delay_seconds, app_settings.pipeline_stub_fail_at_stage
+                    )
             # Parada limpia tras la etapa N (calibración, calibracion_stop.md). None = run completo.
             stop_after = (
                 StageKey(app_settings.pipeline_stop_after_stage)
@@ -159,7 +279,12 @@ def create_app(
                 storage=storage,
                 max_upload_size_bytes=app_settings.max_upload_size_bytes,
             )
-            logger.info("Servicio iniciado")
+            app.state.startup_report = report
+            logger.log(
+                logging.INFO if report.status == "ok" else logging.WARNING,
+                "Servicio iniciado checks=%s ms_total=%d status=%s",
+                summarize(report), _elapsed_ms(started), report.status,
+            )
             yield
 
     app = FastAPI(title="TestGen API", version="2.0.0", lifespan=lifespan)
