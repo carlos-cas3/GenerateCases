@@ -1,6 +1,7 @@
 # Issue F10-02 — P1: calidad de colocación de campos (rol / objetivo / beneficio)
 
-> **Estado:** 🔲 sin empezar.
+> **Estado:** 🟡 script y muestra fijada (2026-12-06) — **falta la revisión humana** de la muestra
+> con los criterios de §4.2 (la hace el equipo, no el agente) y pegar su tabla en §11.4. El ✅ lo pone el revisor.
 > **Prioridad:** media — F10-01 cerró la captura (100 % esperado tras su held-out); este issue
 > mide si lo capturado quedó **colocado** en el campo correcto y decide si P1 marca sospechas
 > de campo en runtime.
@@ -193,5 +194,143 @@ enumeración de frases (anti-sobreajuste, mismo principio de F10-01 §8).
 
 ## 11. Estado de implementación
 
-Pendiente — lo llena el implementador al terminar (cabecera 🟡, checklist, output real de
-pytest), según el flujo de Fase 9 §2.
+**Fecha:** 2026-12-06 · **Rama:** `revision_fase10` (base `e2793b2`) · **Hecho:** paso 1 (§4.1) —
+script de auditoría + volcado + muestra fijada. **Pendiente:** revisión a ojo de la muestra
+(humana, §4.2), tabla de errores, D-1/D-2. La revisión NO la hizo el agente que implementó el
+script.
+
+### 11.1 Archivos tocados
+
+| Archivo | Cambio |
+|---|---|
+| `scripts/eval_p1_fields.py` | **Nuevo.** Volcado por HU (`doc`, `code`, `pos`, `flags`, `marcador`, `rol`, `objetivo`, `beneficio`) en `clave=valor`, resumen por doc con conteo por flag, `--sample N --seed S` (todas las sospechosas + N limpias al azar, orden estable) y `--sheet RUTA` (TSV de revisión con columnas vacías de veredicto por campo). Reutiliza `segment`/`doc_label` del banco de F10-01 (→ `NormalizeStage.segment`); default `--versions v3`. |
+| `tests/test_eval_p1_fields.py` | **Nuevo.** Filas exactas del fixture en v3, resumen v2/v3, un caso por flag (dispara / no dispara), `NO_STORIES_FOUND`, muestra reproducible que conserva todas las sospechosas, CLI + hoja TSV. 18 tests. |
+
+No tocados: `p1_statement.py`, `p1_normalize.py`, `contracts/`, P2–P7 (D-1 sigue abierta).
+
+**Flags = heurísticas de la sonda §1.2, formalizadas.** Umbrales elegidos para reproducir la
+sonda del revisor exactamente: `rol_vacio_o_largo` = rol vacío o **> 7 palabras**;
+`objetivo_vacio_o_corto` = objetivo vacío o **< 3 palabras**; `verbo_deseo_en_objetivo` = la misma
+clase `_V3_WISH_VERB` del parser como palabra completa; `beneficio_contiene_para`/`_como` =
+`\bpara\b`/`\bcomo\b` (no dispara con «comparar»/«separar»); `beneficio_igual_objetivo`
+sin distinguir mayúsculas. Sobre los 3 docs de calibración el script da **los mismos 7 conteos y
+`sospechosas_union=12/189`** que §1.2, con las mismas HU citadas allí (US21 HU-012/024/053/074,
+US24 HU-003/018…). Con `rol > 6` saldrían 16 y con `> 5` 50: el umbral importa y queda fijado aquí.
+
+### 11.2 Muestra fijada ANTES de revisar
+
+Comando (corpus local de 4 docs: los 3 de calibración + **US28 held-out**, que ya estaba
+convertido al fijarse la muestra → entra como doc adicional según §4.2; solo `v3`, el default
+desde F10-01 D-3):
+
+```text
+py scripts/eval_p1_fields.py --sample 30 --seed 20261206 --sheet datasets/pyunml/auditoria_f10-02_muestra.tsv
+```
+
+Resumen y cabecera de la muestra (salida real):
+
+```text
+resumen doc=U27 version=v3 historias=34 rol_con_coma=0 rol_vacio_o_largo=0 verbo_deseo_en_objetivo=0 objetivo_vacio_o_corto=0 beneficio_contiene_para=1 beneficio_contiene_como=0 beneficio_igual_objetivo=0 sospechosas_union=1
+resumen doc=US21 version=v3 historias=115 rol_con_coma=0 rol_vacio_o_largo=1 verbo_deseo_en_objetivo=1 objetivo_vacio_o_corto=0 beneficio_contiene_para=6 beneficio_contiene_como=0 beneficio_igual_objetivo=0 sospechosas_union=8
+resumen doc=US24 version=v3 historias=40 rol_con_coma=0 rol_vacio_o_largo=0 verbo_deseo_en_objetivo=0 objetivo_vacio_o_corto=0 beneficio_contiene_para=1 beneficio_contiene_como=2 beneficio_igual_objetivo=0 sospechosas_union=3
+resumen doc=US28 version=v3 historias=30 rol_con_coma=0 rol_vacio_o_largo=0 verbo_deseo_en_objetivo=0 objetivo_vacio_o_corto=1 beneficio_contiene_para=0 beneficio_contiene_como=0 beneficio_igual_objetivo=0 sospechosas_union=1
+muestra seed=20261206 sospechosas=13 limpias=30 total=43 de=219
+```
+
+US28 agrega 1 sospechosa (HU-028, objetivo de 2 palabras «recibir notificaciones»), así que la
+muestra es **13 sospechosas + 30 limpias = 43 HU** (no 12 + 30 como decía §2.2 con 3 docs).
+La copia duplicada US21 HU-115 (= HU-107, §8) salió entre las limpias: se revisa y se cuenta como
+copia; HU-107 no está en la muestra.
+
+Lista fijada (orden doc/posición; «Historia» = `## Historia N` del doc):
+
+| # | Doc | Código | Historia | Flags | Marcador |
+|---|---|---|---|---|---|
+| 1 | U27 | HU-006 | 6 | limpia | — |
+| 2 | U27 | HU-016 | 16 | limpia | — |
+| 3 | U27 | HU-018 | 18 | limpia | para |
+| 4 | U27 | HU-025 | 25 | sospechosa: `beneficio_contiene_para` | para |
+| 5 | US21 | HU-006 | 6 | limpia | para que |
+| 6 | US21 | HU-012 | 12 | sospechosa: `beneficio_contiene_para` | para |
+| 7 | US21 | HU-021 | 21 | limpia | para |
+| 8 | US21 | HU-024 | 24 | sospechosa: `beneficio_contiene_para` | de modo que |
+| 9 | US21 | HU-032 | 32 | limpia | — |
+| 10 | US21 | HU-039 | 39 | limpia | para |
+| 11 | US21 | HU-048 | 48 | limpia | para |
+| 12 | US21 | HU-049 | 49 | limpia | para |
+| 13 | US21 | HU-051 | 51 | limpia | — |
+| 14 | US21 | HU-052 | 52 | limpia | para |
+| 15 | US21 | HU-053 | 53 | sospechosa: `beneficio_contiene_para` | para |
+| 16 | US21 | HU-060 | 60 | limpia | de modo que |
+| 17 | US21 | HU-070 | 70 | limpia | para que |
+| 18 | US21 | HU-072 | 72 | limpia | para |
+| 19 | US21 | HU-074 | 74 | sospechosa: `rol_vacio_o_largo` | — |
+| 20 | US21 | HU-075 | 75 | limpia | de modo que |
+| 21 | US21 | HU-084 | 84 | sospechosa: `verbo_deseo_en_objetivo` | para |
+| 22 | US21 | HU-089 | 89 | limpia | — |
+| 23 | US21 | HU-092 | 92 | limpia | para |
+| 24 | US21 | HU-100 | 100 | limpia | para |
+| 25 | US21 | HU-102 | 102 | sospechosa: `beneficio_contiene_para` | de modo que |
+| 26 | US21 | HU-103 | 103 | limpia | para |
+| 27 | US21 | HU-108 | 108 | sospechosa: `beneficio_contiene_para` | para |
+| 28 | US21 | HU-109 | 109 | sospechosa: `beneficio_contiene_para` | para |
+| 29 | US21 | HU-115 | 115 | limpia | — |
+| 30 | US24 | HU-003 | 3 | sospechosa: `beneficio_contiene_como` | para |
+| 31 | US24 | HU-014 | 14 | limpia | — |
+| 32 | US24 | HU-018 | 18 | sospechosa: `beneficio_contiene_como` | para |
+| 33 | US24 | HU-024 | 24 | limpia | para |
+| 34 | US24 | HU-025 | 25 | limpia | para que |
+| 35 | US24 | HU-026 | 26 | sospechosa: `beneficio_contiene_para` | para que |
+| 36 | US24 | HU-027 | 27 | limpia | de modo que |
+| 37 | US24 | HU-028 | 28 | limpia | — |
+| 38 | US24 | HU-031 | 31 | limpia | — |
+| 39 | US24 | HU-039 | 39 | limpia | para |
+| 40 | US28 | HU-001 | 1 | limpia | de modo que |
+| 41 | US28 | HU-012 | 12 | limpia | de modo que |
+| 42 | US28 | HU-017 | 17 | limpia | de modo que |
+| 43 | US28 | HU-028 | 28 | sospechosa: `objetivo_vacio_o_corto` | para |
+
+**Material de revisión (local, no se commitea — datos de terceros, `datasets/README.md`):**
+
+- `datasets/pyunml/auditoria_f10-02_muestra.tsv` — hoja de revisión: las 43 HU con campos
+  parseados, texto original y columnas vacías `veredicto_rol` / `veredicto_objetivo` /
+  `veredicto_beneficio` (`ok` / `error` / `dudoso`) y `nota`. Abre en Excel/Sheets (UTF-8 con BOM).
+- `datasets/pyunml/auditoria_f10-02_muestra.txt` — la misma muestra en `clave=valor` (salida de consola).
+- `datasets/pyunml/auditoria_f10-02_volcado_completo.txt` — volcado de las 219 HU sin muestrear.
+
+Se regeneran idénticos con el comando de arriba (semilla fija, parser determinista).
+
+### 11.3 Output real de pytest
+
+```text
+$ python -m pytest -q tests/test_eval_p1_fields.py
+..................                                                       [100%]
+18 passed
+
+$ python -m pytest -q
+........................................................................ [ 10%]
+........................................................................ [ 21%]
+........................................................................ [ 32%]
+........................................................................ [ 42%]
+........................................................................ [ 53%]
+........................................................................ [ 64%]
+........................................................................ [ 74%]
+........................................................................ [ 85%]
+........................................................................ [ 96%]
+...........................                                              [100%]
+675 passed, 15 deselected in 43.72s
+```
+
+(657 → 675: +18 de `test_eval_p1_fields.py`; el resto, igual que tras el flip de F10-01 §11.5.)
+
+### 11.4 Tabla de la auditoría (pendiente — revisión humana)
+
+La llenan quienes revisan con los criterios de §4.2 sobre la hoja TSV; luego se pega aquí en el
+formato de §2.3:
+
+```text
+revisadas=43 errores_rol=… errores_objetivo=… errores_beneficio=… dudosos=… falsos_positivos_flags=…
+```
+
+Con ella en mano el responsable decide D-1 (reglas de sanidad runtime) y D-2 (umbral que exige
+tocar la colocación del parser).

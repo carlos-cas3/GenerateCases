@@ -1,9 +1,8 @@
 # Issue F10-01 — P1: lectura y recogida de HUs simples del corpus real
 
-> **Estado:** 🟡 implementado; **D-2 y D-3 decididos por el responsable (2026-12-06): adoptar el
-> candidato A (versión canónica) y mover el default a `v3`** — ejecución y cierre completos en
-> §11.5 (held-out US28 + flip del default). Falta la fila held-out y el flip (el raw de US28 lo
-> entrega el responsable al implementador); el ✅ lo pone el revisor.
+> **Estado:** 🟡 held-out listo — **D-2 y D-3 decididos por el responsable (2026-12-06): adoptar el
+> candidato A (versión canónica) y mover el default a `v3`**. Held-out US28 corrido (v3 30/30,
+> v2 12/30) y default `P1_RULES_VERSION=v3` aplicado; evidencia en §11.5. El ✅ lo pone el revisor.
 > **Prioridad:** alta — P1 alimenta todo el pipeline; su calidad de lectura condiciona el
 > experimento final de la tesis.
 > **Depende de:** nada (autónomo). Cita hacia atrás: Fase 3 (diseño del pipeline), Fase 4
@@ -249,11 +248,11 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
       *(Decidida por el responsable 2026-12-06: **adoptar A, versión canónica**, con la tabla
       §11.2 en mano — captura 100 % en los 3 docs (189/189), beneficio 130 vs 104, sin perder
       casos capturados. Registrada en §7 D-2/D-3 y en §11.2.)*
-- [ ] Si se adoptó: captura ≥ 99 % por doc, tests nuevos verdes, versionado según §4.3,
+- [x] Si se adoptó: captura ≥ 99 % por doc, tests nuevos verdes, versionado según §4.3,
       `.env.example`/`config.py` actualizados si cambió algún default.
-      *(Adopción decidida (criterio anterior). A ya cumple captura 100 % por doc, tests nuevos
-      verdes y versionado §4.3 como refinamiento de v3. Faltan los pasos finales de §11.5:
-      fila held-out de US28 y, con ella, el flip del default en `config.py` + `.env.example`.)*
+      *(A cumple captura 100 % por doc en los 3 docs y en el held-out US28 (30/30), tests nuevos
+      verdes, versionado §4.3 como refinamiento de v3. Default movido a `v3` en `config.py` +
+      `.env.example` con nota de rollback — §11.5.)*
 - [x] Variante enriquecida declarada fuera del experimento en `fase10.md` (D-F10-5), sin
       tocar `contracts/` ni el prompt de P2.
 - [x] `python -m pytest -q` verde; tests existentes de P1 sin editar.
@@ -448,3 +447,105 @@ Proceso exacto (implementador):
 8. Actualizar la cabecera de este issue a «🟡 held-out listo» y la fila de `fase10.md` §3 con
    «held-out US28 + default v3 aplicados». El ✅ lo pone el revisor en sesión nueva, no el
    implementador.
+
+#### Resultado del held-out (implementador, 2026-12-06)
+
+**Pasos 1–3 (insumo y procedencia).** Raw entregado por el responsable en
+`datasets/pyunml/raw/US28.txt` (ignorado por `.gitignore`). `convert.py` editado en `RAW`/`OUT`
+(y docstring alineado, como pedía el semillero de `fase10.md` §5) → `30 historias ->
+…calibration_doc_US28.txt`; regenerarlo da el mismo sha256 (determinista). Procedencia en
+`bitacora/p1.md`:
+
+| Doc | sha256 raw | HU | sha256 doc |
+|---|---|---|---|
+| `calibration_doc_US28.txt` | `063edcb5efaa00a7d1cf6e3e3b4e4de47483ff8dddcd9cf2144651fd92714992` | 30 | `43238124a7af1a5060438a5eba6d7018af002e74d443d345b9efccde4ad46992` |
+
+Cotejo anti-repetición: ni el sha256 raw ni el del doc coinciden con US21/US24/U27; además,
+comparando por texto de la declaración, sus 30 HUs son únicas y ninguna aparece en los otros 3
+docs (el único duplicado del corpus sigue siendo US21 107 = 115).
+
+**Pasos 4–5 (banco sobre el doc nuevo).** Salida completa de
+`py scripts/eval_p1_capture.py datasets/pyunml/calibration_doc_US28.txt --versions v2 v3 --detail`
+(con `PYTHONIOENCODING=utf-8` para que la consola de Windows no rompa los acentos; el
+truncado de las líneas de fragmento es del propio script):
+
+```text
+doc=US28 version=v2 historias=30 capturadas=12 fragmentos=18 con_beneficio=11 missing_benefit=1
+  fragmento pos=1: ## Historia 1 Como IFA, queremos poder definir y cambiar las políticas de las ligas, de modo que podamos controlar cómo se ejecutan los juegos.
+  fragmento pos=2: ## Historia 2 Como IFA, queremos poder definir la política presupuestaria por temporada, de modo que tengamos autoridad sobre las especificaciones de los presup
+  fragmento pos=3: ## Historia 3 Como IFA, queremos poder ver las especificaciones de los presupuestos de los equipos en tiempo real, para que podamos monitorear que cumplen con l
+  fragmento pos=4: ## Historia 4 Como IFA, queremos poder asignar árbitros a diferentes ligas, para que podamos planificar los horarios.
+  fragmento pos=5: ## Historia 5 Como IFA, queremos la grabación digital en tiempo real de los datos de los eventos del juego por parte de los árbitros, para que toda la informaci
+  fragmento pos=6: ## Historia 6 Como IFA, queremos una programación automática que considere la política de programación y las restricciones de las partes interesadas, para evita
+  fragmento pos=7: ## Historia 7 Como IFA, queremos poder monitorear el uso de los diferentes recursos por parte de los grupos de interés, para que haya una transparencia constant
+  fragmento pos=8: ## Historia 8 Como IFA, queremos que el sistema sea ampliable, de modo que se puedan agregar nuevos usuarios al sistema.
+  fragmento pos=9: ## Historia 9 Como IFA, queremos que el sistema admita al menos 50 000 usuarios, para que no se bloquee durante las horas pico.
+  fragmento pos=10: ## Historia 10 Como IFA, queremos poder comunicarnos con todas las partes interesadas a través del sistema sobre cosas como cancelaciones de juegos, para que to
+  fragmento pos=11: ## Historia 11 Como equipo, queremos poder gestionar nuestros propios recursos, para que podamos tomar las decisiones relacionadas con nuestros recursos.
+  fragmento pos=12: ## Historia 12 Como equipo, queremos poder crear nuestra propia página de redes sociales para el equipo, de modo que podamos crear contenido personal.
+  fragmento pos=13: ## Historia 13 Como equipo, queremos poder crear páginas de redes sociales para nuestros diferentes jugadores, para que puedan mantenerse en contacto con los fa
+  fragmento pos=14: ## Historia 14 Como equipo, queremos poder crear páginas de redes sociales para nuestros diferentes entrenadores, para que puedan mantenerse en contacto con la 
+  fragmento pos=15: ## Historia 15 Como equipo, queremos poder administrar nuestra propia página de redes sociales, para que podamos actualizar a nuestros fanáticos sobre lo que co
+  fragmento pos=16: ## Historia 16 Como equipo, queremos poder registrar cada transacción, ingresos y gastos en el sistema, para no tener que enviar informes separados a la IFA.
+  fragmento pos=17: ## Historia 17 Como equipo, queremos poder elegir un administrador para una red social, de modo que podamos manejar la gestión de nuestro contenido.
+  fragmento pos=18: ## Historia 18 Como equipo, queremos poder comunicarnos con otras partes interesadas a través del sistema, de modo que no tengamos que utilizar métodos de comun
+  sin_beneficio HU-002: Como árbitro, quiero que el sistema conozca mi horario y restricciones, de modo que no se me haga doble reserva.
+doc=US28 version=v3 historias=30 capturadas=30 fragmentos=0 con_beneficio=30 missing_benefit=0
+```
+
+**Paso 6 (lectura acordada).**
+
+- `v3 capturadas = historias` → **30/30 (100 %)**: A validado fuera de muestra; §2.2 se cumple
+  también en held-out. No hizo falta ampliar `_V3_WISH_VERB` ni parchear nada.
+- `v2` = **12/30 (40 %)**: los 18 fragmentos son exactamente las 18 HUs con «queremos» (Historias
+  1–18; `grep -c queremos` = 18), que es el motivo histórico del descarte de US28
+  (`datasets/README.md:21`). Esa diferencia v2 vs v3 (+18 HU) es la evidencia de adopción del
+  held-out.
+- Beneficio: v3 detecta **30/30** (`missing_benefit=0`); v2 11 de sus 12 capturadas. La única HU
+  sin beneficio en v2 (HU-002, «de modo que…») sí lo tiene en v3 (nivel 4), igual que en US21.
+
+| Doc | HU | Captura v2 | Captura **A (v3)** | Beneficio v2 | Beneficio **A (v3)** |
+|---|---|---|---|---|---|
+| US28 (held-out) | 30 | 12 (40 %) | **30 (100 %)** | 11 | **30** |
+
+**Paso 7 (flip del default, D-3).**
+
+| Archivo | Cambio |
+|---|---|
+| `ai_service/config.py` | `p1_rules_version` default `"v2"` → `"v3"`, con comentario de rollback. |
+| `.env.example` | `P1_RULES_VERSION=v3` + nota: rollback sin revertir commits con `P1_RULES_VERSION=v2`. |
+| `tests/test_stages_wiring.py` | **Editados 2 asserts existentes** que fijaban el default v2 (ver desviación abajo). |
+| `datasets/pyunml/convert.py` | `RAW`/`OUT` → US28 y docstring alineado (paso 2). |
+| `docs/calibracion_resultados/bitacora/p1.md` | Fila de procedencia US28 + nota held-out (paso 3). |
+
+Desviación (7): **se editaron tests existentes**, contra la letra de §2.4/§9 («tests existentes
+sin editar»). `tests/test_stages_wiring.py::test_build_p1_config_accepts_v3_and_default_stays_v2`
+afirmaba `default == "v2"` (y `test_build_configs_from_settings` lo repetía en su tupla): es la
+decisión anterior codificada como test, así que D-3 no puede aplicarse sin cambiarlo. Se renombró a
+`test_build_p1_config_default_is_v3_and_accepts_v2_rollback` (ahora fija default `v3` y que `v2`
+sigue aceptado como rollback) y se cambió `"v2"` → `"v3"` en la tupla. No se tocó ningún test de
+`test_p1_statement.py` / `test_p1_normalize.py` (fijan versiones explícitas, no el default).
+
+Nota de entorno: un `.env` local con `P1_RULES_VERSION=v2` explícito sigue mandando sobre el
+default; quien quiera el comportamiento nuevo en su máquina debe cambiarlo o quitar la línea.
+(El `.env` del implementador lo tiene así y no se tocó.)
+
+Suite completa tras el flip (con el venv del backend):
+
+```text
+$ python -m pytest -q
+........................................................................ [ 10%]
+........................................................................ [ 21%]
+........................................................................ [ 32%]
+........................................................................ [ 43%]
+........................................................................ [ 54%]
+........................................................................ [ 65%]
+........................................................................ [ 76%]
+........................................................................ [ 87%]
+........................................................................ [ 98%]
+.........                                                                [100%]
+657 passed, 15 deselected in 18.61s
+```
+
+**Paso 8.** Cabecera → «🟡 held-out listo»; fila de `fase10.md` §3 actualizada. El ✅ lo pone el
+revisor en sesión nueva.
