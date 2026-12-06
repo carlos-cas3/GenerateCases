@@ -37,7 +37,7 @@ Regla de despacho para no rediscutirlo cada vez:
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | 🔲 sin empezar | 2026-12-05 | — |
+| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | 🟡 implementado, pendiente de revisión y de D-2 (responsable) — banco + candidato A como refinamiento de v3 opt-in: captura US21 113→115; default sigue v2 | 2026-12-05 | — |
 
 ## 4. Decisiones de la fase
 

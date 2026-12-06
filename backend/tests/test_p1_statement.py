@@ -251,3 +251,83 @@ def test_contract_accepts_consistent_marker_fields() -> None:
 def test_contract_rejects_inconsistent_marker_fields(overrides: dict) -> None:
     with pytest.raises(ValidationError):
         _story(**overrides)
+
+
+# --- F10-01: verbo marcador de la cabecera v3 (candidato A, D-5) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("statement", "role", "objective", "benefit", "marker"),
+    [
+        (  # US21-H9: «deseo» en vez de «quiero»; sin beneficio
+            "Como miembro del personal de la biblioteca, deseo aplicar o eliminar un embargo de acceso a un "
+            "artículo cuando el autor del artículo me lo solicite.",
+            "miembro del personal de la biblioteca",
+            "aplicar o eliminar un embargo de acceso a un artículo cuando el autor del artículo me lo solicite",
+            None, None,
+        ),
+        (  # plural, estilo US28
+            "Como equipo de soporte, queremos exportar los registros, para revisarlos sin conexión.",
+            "equipo de soporte", "exportar los registros", "revisarlos sin conexión", "para",
+        ),
+        (
+            "Como administrador, necesito bloquear cuentas inactivas con el fin de reducir riesgos.",
+            "administrador", "bloquear cuentas inactivas", "reducir riesgos", "con el fin de",
+        ),
+        (
+            "Como usuario invitado, me gustaría ver el catálogo sin registrarme, para decidir si me registro.",
+            "usuario invitado", "ver el catálogo sin registrarme", "decidir si me registro", "para",
+        ),
+        (
+            "Como clientes, deseamos pagar en cuotas, de modo que podamos comprar más.",
+            "clientes", "pagar en cuotas", "podamos comprar más", "de modo que",
+        ),
+        (
+            "Como auditor, requiero un registro de accesos, para que haya trazabilidad.",
+            "auditor", "un registro de accesos", "haya trazabilidad", "para que",
+        ),
+    ],
+)
+def test_v3_header_accepts_wish_verb_variants(
+    statement: str, role: str, objective: str, benefit: str | None, marker: str | None
+) -> None:
+    parsed = _v3(statement)
+    assert (parsed.role, parsed.objective, parsed.benefit, parsed.benefit_marker) == (role, objective, benefit, marker)
+
+
+def test_v3_header_does_not_split_on_inner_wish_verb() -> None:
+    parsed = _v3("Como persona queriendo ayuda, quiero contactar al soporte, para que resuelvan mi incidencia.")
+    assert (parsed.role, parsed.objective, parsed.benefit) == (
+        "persona queriendo ayuda", "contactar al soporte", "resuelvan mi incidencia",
+    )
+
+    inner = _v3("Como cliente, deseo cancelar el pedido que ya no quiero, para recuperar el dinero.")
+    assert (inner.role, inner.objective, inner.benefit) == (
+        "cliente", "cancelar el pedido que ya no quiero", "recuperar el dinero",
+    )
+
+
+def test_v3_para_poder_is_weak_benefit() -> None:
+    parsed = _v3("Como analista, quiero datos clínicos para poder analizarlos.")
+    assert (parsed.objective, parsed.benefit, parsed.benefit_marker, parsed.benefit_strength) == (
+        "datos clínicos", "poder analizarlos", "para", "weak",
+    )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Como usuario, deseo",  # sin objetivo
+        "Como usuario deseo exportar los datos",  # sin coma tras el rol (fuera de la plantilla)
+        "Como usuario, quisiera exportar los datos",  # verbo fuera de la clase admitida
+        "Como usuario, desea exportar los datos",  # 3.ª persona: no es la voz de la HU
+    ],
+)
+def test_v3_header_still_rejects_non_template(statement: str) -> None:
+    assert parse_statement(statement, "v3") is None
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_legacy_versions_still_require_quiero(version: str) -> None:
+    # v1/v2 reproducen sondeos antiguos (§4.3): la variante «deseo» sigue sin reconocerse.
+    assert parse_statement("Como cliente, deseo pagar en cuotas, para comprar más.", version) is None

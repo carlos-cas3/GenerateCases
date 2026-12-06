@@ -1,5 +1,6 @@
 """P1 real (camino B: heurística sin LLM) con extractor y storage fakes."""
 
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -374,3 +375,43 @@ async def test_persist_p1_is_idempotent(store, storage, results) -> None:
     rows = store.user_stories[context.generation_id]
     assert len(rows) == 3
     assert {code: row["id"] for code, row in rows.items()} == first_ids
+
+
+# --- F10-01: fixture sintético de variantes (tests/fixtures/p1_variantes.txt) -------------
+
+VARIANTS_FIXTURE = Path(__file__).parent / "fixtures" / "p1_variantes.txt"
+
+
+@pytest.mark.parametrize(
+    ("rules_version", "captured", "with_benefit"),
+    [("v1", 5, 3), ("v2", 5, 2), ("v3", 10, 7)],
+)
+async def test_variants_fixture_capture_by_version(
+    store, storage, results, rules_version: str, captured: int, with_benefit: int
+) -> None:
+    context = _context()
+    text = VARIANTS_FIXTURE.read_text(encoding="utf-8")
+
+    result = await _stage(store, storage, results, FakeDocumentExtractor([text]), rules_version=rules_version).run(
+        context
+    )
+
+    stories = context.p1_output.user_stories
+    assert result.runtime_info["blocks_found"] == 11
+    assert len(stories) == captured
+    assert sum(s.benefit is not None for s in stories) == with_benefit
+    # El preámbulo y «Notas de la reunión» nunca se toman como HU.
+    assert all(s.original_text.startswith("## Historia") for s in stories)
+
+
+async def test_v3_recovers_deseo_story_with_missing_benefit_warning(store, storage, results) -> None:
+    context = _context()
+    text = VARIANTS_FIXTURE.read_text(encoding="utf-8")
+
+    await _stage(store, storage, results, FakeDocumentExtractor([text]), rules_version="v3").run(context)
+
+    first = context.p1_output.user_stories[0]
+    assert (first.role, first.benefit) == ("bibliotecario", None)
+    assert first.validation_status == StoryValidationStatus.VALID_WITH_WARNINGS
+    assert [i.rule_code for i in first.issues] == ["MISSING_BENEFIT"]
+    assert [f.position for f in context.p1_output.unresolved_fragments] == [1, 12]

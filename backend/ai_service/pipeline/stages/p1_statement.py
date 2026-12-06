@@ -9,6 +9,10 @@ offline (`issue_v3_p1.md`). Versionado por `P1Config.rules_version`:
 - v3: léxico de marcadores de fin en cinco niveles con prioridad (`issue_v3_p1.md` §4.1–§4.2);
   registra el marcador elegido, su fuerza y los marcadores descartados. El nivel 5 ("porque")
   está desactivado salvo que se pida explícitamente con `enable_porque=True`.
+  Refinado en F10-01 (candidato A, `Fase 10/issue_f10-01_lectura_hu_simples.md` §4.2): la
+  cabecera acepta cualquier verbo de deseo/necesidad en primera persona (singular o plural)
+  en la posición de «quiero» («deseo», «queremos», «necesito», «me gustaría», …), no solo la
+  cadena literal «quiero».
 """
 
 import re
@@ -33,7 +37,14 @@ _LEGACY_RULES: dict[str, re.Pattern[str]] = {
 }
 
 # v3: la cabecera separa rol y resto; el beneficio se busca después en el resto.
-_V3_HEADER = re.compile(r"^Como\s+(.+?),\s+quiero\s+(.+)$", re.IGNORECASE | re.DOTALL)
+# Verbo marcador (F10-01, D-5): clase cerrada de verbos de deseo/necesidad en presente de
+# indicativo, 1.ª persona singular o plural, más el condicional de cortesía con «gustar». Es una
+# regla gramatical (posición del verbo tras «Como <rol>,»), no una lista de frases del corpus.
+_V3_WISH_VERB = (
+    r"(?:quiero|queremos|dese(?:o|amos)|necesit(?:o|amos)|requiero|requerimos"
+    r"|(?:me|nos)\s+gustar[íi]a)"
+)
+_V3_HEADER = re.compile(rf"^Como\s+(.+?),\s+{_V3_WISH_VERB}\s+(.+)$", re.IGNORECASE | re.DOTALL)
 
 # Infinitivo con `no` opcional y enclítico opcional ("no perder", "usarlas", "enviarnos").
 _INFINITIVE = r"(?:no\s+)?[a-záéíóúüñ]+(?:ar|er|ir)(?:se|lo|la|le|me|te|nos|los|las)?\b"

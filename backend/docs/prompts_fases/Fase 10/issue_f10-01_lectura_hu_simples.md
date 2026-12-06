@@ -1,6 +1,7 @@
 # Issue F10-01 — P1: lectura y recogida de HUs simples del corpus real
 
-> **Estado:** 🔲 sin empezar (2026-12-05).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-06). D-2 (adopción) y D-3 (default)
+> esperan al responsable con la tabla del banco en mano (§11). Default sin cambiar (`v2`).
 > **Prioridad:** alta — P1 alimenta todo el pipeline; su calidad de lectura condiciona el
 > experimento final de la tesis.
 > **Depende de:** nada (autónomo). Cita hacia atrás: Fase 3 (diseño del pipeline), Fase 4
@@ -237,18 +238,21 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 
 ## 9. Criterios de cierre
 
-- [ ] Banco de evaluación corre sobre los 3 docs; su tabla con números reales quedó en
+- [x] Banco de evaluación corre sobre los 3 docs; su tabla con números reales quedó en
       «Estado de implementación».
-- [ ] Procedencia de los 3 docs cerrada: sha256 y raw de origen registrados en
+- [x] Procedencia de los 3 docs cerrada: sha256 y raw de origen registrados en
       `docs/calibracion_resultados/bitacora/p1.md`, como ya está US24 (`:18`).
 - [ ] Tabla del banco entregada al responsable y D-2 decidida con ella en mano: candidato
       adoptado O «se queda», registrado con los números que lo justifican.
+      *(Tabla entregada en §11; la decisión es del responsable — pendiente.)*
 - [ ] Si se adoptó: captura ≥ 99 % por doc, tests nuevos verdes, versionado según §4.3,
       `.env.example`/`config.py` actualizados si cambió algún default.
-- [ ] Variante enriquecida declarada fuera del experimento en `fase10.md` (D-F10-5), sin
+      *(Candidato A ya cumple captura 100 % por doc, tests nuevos verdes y versionado §4.3
+      como refinamiento de v3 opt-in; falta la adopción y, con ella, D-3/default.)*
+- [x] Variante enriquecida declarada fuera del experimento en `fase10.md` (D-F10-5), sin
       tocar `contracts/` ni el prompt de P2.
-- [ ] `python -m pytest -q` verde; tests existentes de P1 sin editar.
-- [ ] Fila de F10-01 en `fase10.md` §3 actualizada (el ✅ lo pone el revisor).
+- [x] `python -m pytest -q` verde; tests existentes de P1 sin editar.
+- [x] Fila de F10-01 en `fase10.md` §3 actualizada (el ✅ lo pone el revisor).
 
 ---
 
@@ -271,5 +275,121 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 
 ## 11. Estado de implementación
 
-*(La añade quien implementa al terminar: fecha, archivos tocados, tabla del banco de
-evaluación, output real de `pytest` y desviaciones. El revisor la valida antes de cerrar.)*
+**Fecha:** 2026-12-06 · **Rama:** `revision_fase10` (base `275be5d`) · **Implementa:** candidato A
+(D-1) + banco de evaluación. **D-2 y D-3 quedan abiertas para el responsable.**
+
+### 11.1 Archivos tocados
+
+| Archivo | Cambio |
+|---|---|
+| `scripts/eval_p1_capture.py` | **Nuevo.** Banco offline (§4.1): reutiliza `NormalizeStage.segment` (identificación de bloque + `p1_statement`) sin servidor/Supabase/LLM; una línea `clave=valor` por doc × versión; `--detail` lista fragmentos y HU sin beneficio. Default: `datasets/pyunml/calibration_doc_*.txt`. |
+| `ai_service/pipeline/stages/p1_statement.py` | Candidato A: la cabecera **v3** acepta el verbo marcador como clase cerrada de verbos de deseo/necesidad en 1.ª persona (`quiero/queremos`, `deseo/deseamos`, `necesito/necesitamos`, `requiero/requerimos`, `me/nos gustaría`) — `_V3_WISH_VERB`. Marcadores de beneficio sin cambios. v1/v2 intactos. |
+| `tests/fixtures/p1_variantes.txt` | **Nuevo.** Fixture sintético commiteable (10 HU + preámbulo + bloque no-HU): «deseo», «queremos», «de modo que», «para poder», sin «para», «queriendo»/«quiero» interno, «necesito», «me gustaría», «para» + complemento nominal. |
+| `tests/test_p1_statement.py` | Solo **añadidos**: variantes de verbo, verbo interno, «para poder», rechazos (sin coma, «quisiera», 3.ª persona) y v1/v2 siguen sin reconocer «deseo». |
+| `tests/test_p1_normalize.py` | Solo **añadidos**: captura/beneficio del fixture por versión y HU «deseo» recuperada con `MISSING_BENEFIT`. (+ `from pathlib import Path` en la cabecera de imports.) |
+| `tests/test_eval_p1_capture.py` | **Nuevo.** El banco sobre el fixture (filas exactas, `NO_STORIES_FOUND`, etiqueta de doc, CLI). |
+| `docs/calibracion_resultados/bitacora/p1.md` | Procedencia de los 3 docs: raw de origen, sha256 raw y doc, nº de HU; verificado que cada doc se reproduce byte a byte desde su raw. |
+| `docs/prompts_fases/Fase 10/fase10.md` | Fila F10-01 → 🟡. D-F10-5 ya estaba registrada (no se tocó). |
+
+**No tocados:** `contracts/`, `p1_normalize.py` (la identificación ya delega en el parser; no hizo
+falta hook), `config.py`/`.env.example` (ningún default cambió), P2–P7 y prompts, `startup_checks.py`
+(B no se evaluó), `main.py`, `conftest.py`.
+
+### 11.2 Tabla del banco (evidencia para D-2)
+
+Salida real de `py scripts/eval_p1_capture.py` sobre el corpus local. **Antes** = `275be5d`
+(v3 sin el refinamiento); **después** = este cambio. v1/v2 no cambian (idénticos antes/después).
+
+```text
+# antes (275be5d)
+doc=U27 version=v1 historias=34 capturadas=34 fragmentos=0 con_beneficio=21 missing_benefit=13
+doc=U27 version=v2 historias=34 capturadas=34 fragmentos=0 con_beneficio=21 missing_benefit=13
+doc=U27 version=v3 historias=34 capturadas=34 fragmentos=0 con_beneficio=22 missing_benefit=12
+doc=US21 version=v1 historias=115 capturadas=113 fragmentos=2 con_beneficio=83 missing_benefit=30
+doc=US21 version=v2 historias=115 capturadas=113 fragmentos=2 con_beneficio=66 missing_benefit=47
+doc=US21 version=v3 historias=115 capturadas=113 fragmentos=2 con_beneficio=87 missing_benefit=26
+doc=US24 version=v1 historias=40 capturadas=40 fragmentos=0 con_beneficio=18 missing_benefit=22
+doc=US24 version=v2 historias=40 capturadas=40 fragmentos=0 con_beneficio=17 missing_benefit=23
+doc=US24 version=v3 historias=40 capturadas=40 fragmentos=0 con_beneficio=21 missing_benefit=19
+
+# después (v3 = candidato A)
+doc=U27 version=v1 historias=34 capturadas=34 fragmentos=0 con_beneficio=21 missing_benefit=13
+doc=U27 version=v2 historias=34 capturadas=34 fragmentos=0 con_beneficio=21 missing_benefit=13
+doc=U27 version=v3 historias=34 capturadas=34 fragmentos=0 con_beneficio=22 missing_benefit=12
+doc=US21 version=v1 historias=115 capturadas=113 fragmentos=2 con_beneficio=83 missing_benefit=30
+doc=US21 version=v2 historias=115 capturadas=113 fragmentos=2 con_beneficio=66 missing_benefit=47
+doc=US21 version=v3 historias=115 capturadas=115 fragmentos=0 con_beneficio=87 missing_benefit=28
+doc=US24 version=v1 historias=40 capturadas=40 fragmentos=0 con_beneficio=18 missing_benefit=22
+doc=US24 version=v2 historias=40 capturadas=40 fragmentos=0 con_beneficio=17 missing_benefit=23
+doc=US24 version=v3 historias=40 capturadas=40 fragmentos=0 con_beneficio=21 missing_benefit=19
+```
+
+Resumen para decidir:
+
+| Doc | HU | Captura v2 (default) | Captura v3 antes | Captura **A** | Beneficio v2 | Beneficio v3 antes | Beneficio **A** |
+|---|---|---|---|---|---|---|---|
+| US21 | 115 | 113 (98,3 %) | 113 (98,3 %) | **115 (100 %)** | 66 | 87 | **87** |
+| US24 | 40 | 40 (100 %) | 40 (100 %) | **40 (100 %)** | 17 | 21 | **21** |
+| U27 | 34 | 34 (100 %) | 34 (100 %) | **34 (100 %)** | 21 | 22 | **22** |
+| **Total** | **189** | 187 (98,9 %) | 187 (98,9 %) | **189 (100 %)** | 104 | 130 | **130** |
+
+Lectura de la tabla:
+
+- **Captura:** A recupera las 2 HU de US21 que usan «deseo» (Historia 9 y 90, líneas `:26` y `:269`);
+  ninguna HU que v2/v3 capturaba se pierde. US24/U27 ya estaban al 100 %: ahí A empata (no puede
+  superar), así que la referencia «captura > mejor regex por doc» de D-2 solo puede cumplirse en US21.
+- **Beneficio:** A = v3 por construcción (no toca marcadores). Las 2 HU recuperadas no tienen
+  beneficio (son condiciones «cuando…»/«si…»), por eso `missing_benefit` de US21 sube 26 → 28: son
+  avisos correctos, no regresiones. Frente al default v2, A detecta +26 beneficios (104 → 130).
+- **Lo que queda sin beneficio** (`--detail`, revisado a mano): casi todo es ausencia real de
+  justificación en el dataset. Excepciones: 3 HU de US21 con «porque» (Historias 31, 32 y 67;
+  `HU-030/031/066` con la numeración de v2, que se salta la 9), nivel 5 de v3 desactivado por decisión previa (`issue_v3_p1.md` §8); y 1 con
+  «debido a» (Historia 63, `HU-062` en v2), que es causa y no finalidad. No se añadieron marcadores nuevos: no hay
+  evidencia en el corpus que lo justifique y sería sobreajuste (§8).
+- **Fixture sintético** (CI): v2 captura 5/10, A captura 10/10 (`tests/test_eval_p1_capture.py`).
+
+**Propuesta para D-2/D-3 (decide el responsable):** adoptar A y mover el default
+`P1_RULES_VERSION` de `v2` a `v3` en `config.py` + `.env.example`; rollback sin revertir commits con
+`P1_RULES_VERSION=v2`. Si la decisión es «se queda», v3 sigue opt-in (el refinamiento no afecta a v2).
+
+### 11.3 Output real de pytest
+
+```text
+$ python -m pytest -q tests/test_p1_statement.py tests/test_p1_normalize.py tests/test_eval_p1_capture.py
+........................................................................ [ 82%]
+...............                                                          [100%]
+87 passed in 0.53s
+
+$ python -m pytest -q
+........................................................................ [ 76%]
+........................................................................ [ 87%]
+........................................................................ [ 98%]
+.........                                                                [100%]
+657 passed, 15 deselected in 24.83s
+```
+
+No se corrió `pytest -m integration` (no aplica, §6). Verificación en vivo §4.5 (opcional): no se hizo.
+
+### 11.4 Desviaciones
+
+1. **A entra como refinamiento de v3, no como v4** (§4.3 admite ambas). Un `v4` obliga a editar
+   `tests/test_p1_statement.py::test_supported_versions`, que fija `{"v1","v2","v3"}`, y §2.4/§9
+   prohíben editar tests existentes. Consecuencia: los números de «v3 antes» solo quedan en §11.2
+   (corrida a `275be5d`); quien quiera reproducirlos debe hacer checkout de ese commit.
+2. **A se implementó antes de decidir D-2.** El §0 dice «solo el ganador se implementa», pero sin
+   implementarlo no hay números de A que comparar. Queda opt-in (detrás de `P1_RULES_VERSION=v3`,
+   default `v2` intacto), así que la decisión del responsable sigue siendo real; si es «se queda»
+   basta con revertir `_V3_WISH_VERB` (una regex) o dejarlo opt-in.
+3. **Candidato B (NLP) no evaluado.** D-1 lo reserva para cuando A no alcance los umbrales, y A
+   alcanza captura 100 % en los 3 docs; además spaCy no está instalado en el entorno. Si el
+   responsable quiere la comparación igualmente, hace falta un issue/paso aparte (dependencia +
+   D-F10-3).
+4. **Columna `historias` = bloques `##`**, no HU reales: en el corpus coinciden (cada `##` es una HU),
+   pero en el fixture el bloque «Notas de la reunión» cuenta como bloque y como fragmento.
+5. **Verbo marcador más amplio que lo pedido en §4.2** («quiero|deseo|necesito|gustaría»): se añadieron
+   las formas plurales (D-5: «queremos», y por simetría «deseamos», «necesitamos») y
+   «requiero/requerimos». Se excluyen a propósito «quisiera» (otra forma de cortesía) y la 3.ª persona
+   («desea»), con tests que lo fijan; ampliar es una línea si el responsable lo pide.
+6. **`convert.py` desalineado con el README** (hallazgo, fuera de alcance §3): tiene `RAW`/`OUT` fijos
+   a `US27 → calibration_doc_U27.txt` y su docstring y `datasets/README.md` siguen hablando de
+   `calibration_doc.txt`/US24. No se tocó (§3 Fuera); queda anotado en la bitácora de P1.
