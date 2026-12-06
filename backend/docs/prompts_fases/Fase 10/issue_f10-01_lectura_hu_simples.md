@@ -26,9 +26,10 @@ La tarea es doble:
 
 1. **Banco de evaluación offline**: medir con números la tasa de captura y de detección de
    beneficio del parser actual (v2 default, v3 opt-in) sobre los 3 docs del corpus local.
-2. **Comparar candidatos** (léxico v3 ampliado vs NLP local) contra umbrales acordados ANTES
-   (§7 D-2), e implementar solo el que gane. Si ninguno supera al regex actual, el cierre es
-   «evaluado: se queda» — también es un cierre válido, con la tabla de números como evidencia.
+2. **Comparar candidatos** (léxico v3 ampliado vs NLP local) y presentar la tabla al
+   responsable, que decide con los números en mano (D-2, dejada abierta por decisión del
+   responsable 2026-12-05). Solo el ganador se implementa; si ninguno supera al regex actual,
+   el cierre es «evaluado: se queda» — también es un cierre válido, con la tabla como evidencia.
 
 La variante enriquecida se declara **fuera del experimento** (soporte intacto, §4.4).
 
@@ -89,8 +90,8 @@ usa «queremos» y no matchea (`README.md:21`) — la lectura real debería tole
    en particular, **ninguna** HU perdida por variante de verbo («deseo», «queremos»).
 3. Tasa de beneficio detectado con el mecanismo adoptado ≥ la de v3 en los mismos docs.
 4. Suite rápida `python -m pytest -q` verde; tests existentes de v1/v2/v3 sin editar.
-5. La decisión «se adopta / se queda» queda tomada contra los umbrales de §7 D-2 con la tabla
-   de números reales pegada en «Estado de implementación».
+5. La decisión «se adopta / se queda» la toma el responsable con la tabla del banco en mano
+   (D-2) y queda registrada en «Estado de implementación» con los números que la justifican.
 6. La variante enriquecida queda declarada fuera del experimento (§4.4) sin tocar contratos.
 
 ---
@@ -157,6 +158,23 @@ Se registra en `fase10.md` (D-F10-5): el corpus no trae HUs enriquecidas y el ex
 final no las usa. **No se elimina nada**: `content_sections` y la rama «RF enriquecido» de P2
 quedan como están (reversibles). Este issue no las toca.
 
+### 4.5 Verificación en vivo (opcional): parar tras P1
+
+El banco de §4.1 es offline y no arranca el servidor. Si además se quiere ver a P1 de punta a
+punta (subir documento → generar), se usa la parada por etapa que ya existe:
+`PIPELINE_STOP_AFTER_STAGE=p1` (`.env.example:21-23`; `config.py:32`, alambre en
+`main.py:264-269` → `PipelineRunService(stop_after=…)` → orquestador, `pipeline_runs.py:158`).
+Con ello:
+
+- la generación corre **solo P1** (extracción + parse + persistencia de `user_stories`); las
+  etapas posteriores quedan `skipped` (`pipeline_runs.py:10`) y la generación completa con sus
+  etapas completed/skipped (`pipeline_runs.py:115`): sin llamadas al LLM, sin
+  embeddings/clustering, sin RPC de resultados de P2+;
+- lo que se revisa es la tabla `user_stories` resultante contra lo que dijo el banco offline.
+
+Requiere `PIPELINE_STAGES=real` (con `stub` las siete etapas son simuladas y esto no prueba
+nada). Es sanity check en vivo, NO evidencia para D-2 — esa es la tabla del banco.
+
 ---
 
 ## 5. Archivos que cambian
@@ -184,6 +202,8 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
   texto (no partir por «quiero» interno).
 - Banco de evaluación: ejecutable sobre los 3 docs locales; su salida (tabla) se pega en
   «Estado de implementación» como evidencia del §7 D-2.
+- En vivo (opcional): subir un doc y generar con `PIPELINE_STOP_AFTER_STAGE=p1` (§4.5);
+  sanity check de persistencia, no evidencia de adopción.
 - Regresión: `python -m pytest -q` verde; los tests de v1/v2/v3 actuales pasan sin edits.
 - No se requiere `pytest -m integration` (nada de esto toca Supabase real).
 
@@ -194,10 +214,10 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 | ID | Decisión | Estado / recomendación |
 |---|---|---|
 | D-1 | Orden de candidatos | **A (léxico v3 ampliado) primero** — barato, puro, sin dependencias; B solo si A no alcanza los umbrales. |
-| D-2 | Umbrales de adopción («se cambia o se queda») | **Propuesta a fijar por el responsable antes de implementar:** el candidato gana solo si (1) captura > mejor regex en cada doc, (2) beneficio detectado ≥ v3, (3) sin perder ningún caso que hoy v2/v3 captura. Si nadie los supera → «se queda v2/v3» y el issue cierra como evaluado-sin-cambio. |
+| D-2 | Umbrales de adopción («se cambia o se queda») | **Abierta por decisión del responsable (2026-12-05): se decide con la tabla del banco en mano.** El implementador entrega la tabla; la adopción la decide el responsable. Referencia para ese momento: captura > mejor regex por doc, beneficio detectado ≥ v3, sin perder casos que hoy v2/v3 captura; si nadie supera → «se queda» y el issue cierra como evaluado-sin-cambio. |
 | D-3 | Default tras adopción | Qué `P1_RULES_VERSION` queda por default y cómo se revierte (rollback sin revertir commits). |
 | D-4 | Enriquecida fuera del experimento | **Recomendado: sí** (registrado como D-F10-5 en `fase10.md`). |
-| D-5 | Tolerar «queremos» (plural, estilo US28) | Incluirlo en la identificación aunque US28 no sea doc de calibración: la lectura de producción no debería exigir singular. |
+| D-5 | Tolerar «queremos» (plural, estilo US28) | «queremos» ocupa la misma posición del verbo marcador de la canónica («Como \<rol\>, \<verbo\> \<objetivo\>…»); la regex actual exige la cadena literal «quiero» y pierde la HU entera (fragmento no resuelto, como «deseo» en US21:26). **No depende del mecanismo:** el léxico ampliado (A) la captura con una alternancia; NLP la cubre de forma inherente (cualquier forma verbal). Recomendación: incluir — es decisión de identificación, no de regex-vs-NLP. |
 
 ---
 
@@ -219,8 +239,10 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 
 - [ ] Banco de evaluación corre sobre los 3 docs; su tabla con números reales quedó en
       «Estado de implementación».
-- [ ] D-2 aplicado con los umbrales fijados por el responsable: candidato adoptado O «se
-      queda» documentado con los números que lo justifican.
+- [ ] Procedencia de los 3 docs cerrada: sha256 y raw de origen registrados en
+      `docs/calibracion_resultados/bitacora/p1.md`, como ya está US24 (`:18`).
+- [ ] Tabla del banco entregada al responsable y D-2 decidida con ella en mano: candidato
+      adoptado O «se queda», registrado con los números que lo justifican.
 - [ ] Si se adoptó: captura ≥ 99 % por doc, tests nuevos verdes, versionado según §4.3,
       `.env.example`/`config.py` actualizados si cambió algún default.
 - [ ] Variante enriquecida declarada fuera del experimento en `fase10.md` (D-F10-5), sin
@@ -243,6 +265,7 @@ orquestador, `main.py`, `/health*`, `conftest.py`, `services/*`, `clients/*`.
 | `docs/prompts_fases/Fase 8/issue_v3_p1.md` | v3 opt-in y su evaluación pendiente (este issue la completa). |
 | `datasets/README.md:16-21,33-39` | Corpus PyUNML, US24/US28, licencia y qué se commitea. |
 | `ai_service/config.py:66-69` | Defaults de `P1_*`. |
+| `.env.example:21-23` + `ai_service/main.py:264-269` + `ai_service/services/pipeline_runs.py:140-158` | Parada por etapa (`PIPELINE_STOP_AFTER_STAGE=p1`) para la verificación en vivo (§4.5). |
 
 ---
 
