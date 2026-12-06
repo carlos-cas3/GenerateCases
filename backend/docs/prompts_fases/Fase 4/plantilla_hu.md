@@ -35,13 +35,52 @@ Como <rol>, quiero <objetivo/acción>, para <beneficio/meta>.
 | Elemento | Marcador | Patrón (regex) | Campo del contrato |
 |---|---|---|---|
 | Inicio de HU | línea que empieza con `## ` | `^##\s+.+$` → va a `P1Config.story_delimiter_pattern` | parte el documento en bloques |
-| Declaración canónica | primera línea no vacía tras el `##`, forma "Como X, quiero Y, para Z" | `^Como\s+(.+?),\s+quiero\s+(.+?)(?:,?\s*para\s+(.+?))?\s*\.?\s*$` | `role`, `objective` (→ `action`), `benefit` (→ `goal`) |
+| Declaración canónica | primera línea no vacía tras el `##`, forma "Como X, quiero Y, para Z" | v1/v2/v3 según `P1Config.rules_version` (ver §2.1) | `role`, `objective` (→ `action`), `benefit` (→ `goal`) |
 | Sección de contenido | encabezado de nivel 3 `### ` | `^###\s+.+$` | `content_sections` (`kind` = título, `text` = cuerpo) |
 
 - `position` lo asigna P1 por orden de aparición (1, 2, 3…).
 - Los códigos `HU-xxx` **los asigna el pipeline**, no el documento.
 - La regex de la declaración canónica es parte de la heurística de P1 (no de `P1Config`); si se
   quiere configurable, se añade a `P1Config`. Hoy se versiona vía `rules_version`.
+
+### 2.1 Versiones de la declaración canónica
+
+- **`v1` (legado)** — parte en el primer `"para"`:
+
+  ```regex
+  ^Como\s+(.+?),\s+quiero\s+(.+?)(?:,?\s*\bpara\s+(.+?))?\s*\.?\s*$
+  ```
+
+  Corta complementos como `"para pacientes"` o `"para los usuarios…"` y los toma como
+  beneficio. Se conserva solo para reproducir sondeos antiguos.
+
+- **`v2` (actual)** — `"para"` solo introduce beneficio si le sigue `"que"` o un infinitivo:
+
+  ```regex
+  ^Como\s+(.+?),\s+quiero\s+(.+?)(?:,?\s*\bpara\s+(?=que\b|(?:no\s+)?[a-záéíóúüñ]+(?:ar|er|ir)\b)(.+?))?\s*\.?\s*$
+  ```
+
+  Corrige esos casos: `"para pacientes"` queda dentro del objetivo y `"…acceso, para que no se
+  filtren datos"` separa bien el beneficio. No reconoce `"de modo que"` como beneficio.
+
+- **`v3` (opt-in, evaluación pendiente)** — léxico de marcadores de fin con prioridad
+  (`Fase 8/issue_v3_p1.md`). Se activa con `P1_RULES_VERSION=v3`; el default sigue en `v2`.
+  La cabecera `^Como\s+(.+?),\s+quiero\s+(.+)$` separa el rol; en el resto se buscan marcadores:
+
+  | Nivel | Marcador | Fuerza | Guarda |
+  |---|---|---|---|
+  | 1 | `para que` | strong | — |
+  | 2 | `con el fin de`, `con el objetivo de`, `con la finalidad de`, `a fin de` (+ `que` opcional) | strong | exige `que` o infinitivo (`"con el fin de lucro"` no cuenta) |
+  | 3 | `para` + infinitivo (`no` y enclíticos admitidos) | weak | no captura nominales (`"para el administrador"`) |
+  | 4 | `de modo que`, `de manera que`, `de forma que` | weak | exige `que` |
+  | 5 | `porque` | weak | **desactivado** (solo `parse_statement(..., enable_porque=True)`) |
+
+  Gana el nivel más bajo; a igual nivel, el último. El marcador se consume completo, así que
+  `"para que haya…"` da `benefit="haya…"` (v2 daba `"que haya…"`). Cada `UserStory` lleva
+  `benefit_marker`, `benefit_strength` y `other_markers` (solo en memoria, no se persisten), y
+  `runtime_info` de P1 incluye `benefit_marker_counts`, `benefit_strength_counts` y
+  `discarded_marker_counts`. El parser vive en `ai_service/pipeline/stages/p1_statement.py`
+  (puro, invocable sin servidor ni Supabase).
 
 ---
 
