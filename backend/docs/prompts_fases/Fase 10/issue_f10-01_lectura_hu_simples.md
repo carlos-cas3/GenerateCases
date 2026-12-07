@@ -1,8 +1,9 @@
 # Issue F10-01 — P1: lectura y recogida de HUs simples del corpus real
 
-> **Estado:** 🟡 held-out listo — **D-2 y D-3 decididos por el responsable (2026-12-06): adoptar el
-> candidato A (versión canónica) y mover el default a `v3`**. Held-out US28 corrido (v3 30/30,
-> v2 12/30) y default `P1_RULES_VERSION=v3` aplicado; evidencia en §11.5. El ✅ lo pone el revisor.
+> **Estado:** ✅ cerrado (2026-12-06) — **D-2/D-3: candidato A adoptado, default `P1_RULES_VERSION=v3`**.
+> Held-out US28 (v3 30/30, v2 12/30) y captura 189/189 verificados en la revisión de cierre
+> (§11.6). Este issue cerró la **captura**; la calidad de **colocación** de lo capturado sigue
+> abierta en F10-02.
 > **Prioridad:** alta — P1 alimenta todo el pipeline; su calidad de lectura condiciona el
 > experimento final de la tesis.
 > **Depende de:** nada (autónomo). Cita hacia atrás: Fase 3 (diseño del pipeline), Fase 4
@@ -549,3 +550,30 @@ $ python -m pytest -q
 
 **Paso 8.** Cabecera → «🟡 held-out listo»; fila de `fase10.md` §3 actualizada. El ✅ lo pone el
 revisor en sesión nueva.
+
+### 11.6 Revisión y cierre (revisor, sesión nueva, 2026-12-06)
+
+Verificado en vivo, no solo contra el «Estado de implementación»:
+
+- `git show --stat 401b67f`: diff acotado a la tabla §5 del paso 7 + docs (issues, bitácora,
+  `fase10.md`, `convert.py`) y a los archivos declarados de F10-02; nada del «No tocar»
+  (`contracts/`, `p1_normalize.py`, P2–P7, `main.py`, `conftest.py`, `services/*`, `clients/*`).
+  La edición de 2 asserts de `test_stages_wiring.py` es la desviación declarada del paso 7.
+- Banco re-ejecutado sobre los 3 docs: las 9 filas idénticas a §11.2 «después» (US21 v3
+  115/115; U27 34/34; US24 40/40; v1/v2 intactas).
+- sha256 de US21/US24/U27 cotejados contra `bitacora/p1.md`: coinciden.
+  `calibration_doc_US28.txt` regenerado desde el raw local con `convert.py` → 30 historias,
+  sha256 idéntico al registrado (determinismo confirmado).
+- Banco sobre US28: v2 12/30 vs v3 30/30, beneficio 11 vs 30 — idéntico a §11.5.
+- Suite completa: `675 passed, 15 deselected` (incluye los +18 de F10-02), igual al conteo
+  declarado.
+- Hallazgo menor (no bloqueante): los artefactos locales del held-out no existían en la
+  máquina del revisor (`datasets/pyunml` está en el `.gitignore`); regenerados con los comandos
+  del issue, idénticos a lo declarado — el determinismo es la garantía de portabilidad. Nada
+  nuevo al semillero de la fase.
+- Nota operativa: el `.env` local del revisor fija `P1_RULES_VERSION=v2` (línea 23) y anula el
+  default nuevo en su runtime; pendiente decisión del responsable (valor operativo suyo).
+
+**Veredicto: PASS.** Criterios de §9 cumplidos con evidencia re-ejecutada. Fila de `fase10.md`
+§3 → ✅ (2026-12-06), autorizado por el responsable en la misma sesión. La COLOCACIÓN de campos
+de lo capturado sigue abierta en F10-02 (allí la muestra de auditoría ya está fijada).

@@ -1,7 +1,10 @@
 # Issue F10-02 — P1: calidad de colocación de campos (rol / objetivo / beneficio)
 
-> **Estado:** 🟡 script y muestra fijada (2026-12-06) — **falta la revisión humana** de la muestra
-> con los criterios de §4.2 (la hace el equipo, no el agente) y pegar su tabla en §11.4. El ✅ lo pone el revisor.
+> **Estado:** 🟡 auditoría humana hecha y decisiones tomadas (2026-12-06) — tabla en §11.4
+> (revisadas=43, 6 errores, todos de corte temprano del marcador). **D-2 decidida: sí →**
+> **F10-03**; **D-1 decidida: sí, UNA advertencia generalizada no bloqueante**, con disparador
+> definido y validado por el banco de F10-03. El issue cierra cuando F10-03 la entregue; el ✅
+> lo pone el revisor.
 > **Prioridad:** media — F10-01 cerró la captura (100 % esperado tras su held-out); este issue
 > mide si lo capturado quedó **colocado** en el campo correcto y decide si P1 marca sospechas
 > de campo en runtime.
@@ -159,8 +162,8 @@ enumeración de frases (anti-sobreajuste, mismo principio de F10-01 §8).
 
 | ID | Decisión | Estado / recomendación |
 |---|---|---|
-| D-1 | ¿Reglas de sanidad de campo en runtime? | **Abierta: la decide el responsable con la tabla de la auditoría en mano.** Recomendado: sí, no bloqueantes (mismo trato que `MISSING_BENEFIT`). |
-| D-2 | ¿Umbral de error que exige tocar la colocación del parser? | **Abierta: se define con la tabla.** Referencia: errores reales > 2 % en un campo → issue propio de corte de marcadores, con su evaluación. |
+| D-1 | ¿Reglas de sanidad de campo en runtime? | **Decidida (2026-12-06, con la tabla §11.4 en mano): sí — UNA advertencia generalizada no bloqueante** (un código, no más reglas dispersas; mismo trato que `MISSING_BENEFIT`), con disparador definido y validado contra las 43 revisadas por el banco de F10-03; P2 (etapa con LLM) la lee e interpreta el detalle — idea del responsable. Implementación y tests viajan en `issue_f10-03_corte_marcadores.md` (declarado en su tabla de archivos). |
+| D-2 | ¿Umbral de error que exige tocar la colocación del parser? | **Decidida (2026-12-06): sí — objetivo 14,0 % y beneficio 11,6 % superan la referencia de 2 %** → `issue_f10-03_corte_marcadores.md` (banco de evaluación como PASO 1: los 6 errores como semilla, las 43 revisadas como regresión, captura 189/189 intacta). |
 
 ## 8. Riesgos
 
@@ -174,11 +177,17 @@ enumeración de frases (anti-sobreajuste, mismo principio de F10-01 §8).
 
 ## 9. Criterios de cierre
 
-- [ ] Auditoría corrida; lista de la muestra fijada antes de revisar; tabla de errores por
-      campo pegada en §11.
-- [ ] D-1 y D-2 decididas por el responsable con la tabla en mano.
+- [x] Auditoría corrida; lista de la muestra fijada antes de revisar; tabla de errores por
+      campo pegada en §11. *(Revisión humana del responsable, 2026-12-06: §11.4 con sus notas;
+      veredictos por campo en la hoja local `auditoria_f10-02_muestra.tsv`.)*
+- [x] D-1 y D-2 decididas por el responsable con la tabla en mano. *(2026-12-06, §7: D-2 sí →
+      F10-03; D-1 sí, una sola advertencia generalizada, disparador validado por el banco de
+      F10-03.)*
 - [ ] Si D-1 es sí: reglas no bloqueantes implementadas, tests por regla verdes, suite verde.
-- [ ] Fila de `fase10.md` §3 actualizada (el ✅ lo pone el revisor).
+      *(Pendiente a propósito: la advertencia generalizada se implementa y mide en
+      `issue_f10-03_corte_marcadores.md` (§4.3 de ese issue); este issue cierra cuando eso
+      ocurra.)*
+- [x] Fila de `fase10.md` §3 actualizada (el ✅ lo pone el revisor).
 
 ## 10. Referencias
 
@@ -323,14 +332,41 @@ $ python -m pytest -q
 
 (657 → 675: +18 de `test_eval_p1_fields.py`; el resto, igual que tras el flip de F10-01 §11.5.)
 
-### 11.4 Tabla de la auditoría (pendiente — revisión humana)
+### 11.4 Tabla de la auditoría (revisión humana del responsable, 2026-12-06)
 
-La llenan quienes revisan con los criterios de §4.2 sobre la hoja TSV; luego se pega aquí en el
-formato de §2.3:
+Revisó el responsable sobre la muestra fijada de §11.2, con los criterios de §4.2; veredictos
+y notas transcritos a la hoja TSV desde sus anotaciones (`datasets/pyunml/anotaciones_auditoria.txt`
+y `datasets/pyunml/auditoria_f10-02_muestra.tsv`, locales, no commiteables — datos de terceros).
 
 ```text
-revisadas=43 errores_rol=… errores_objetivo=… errores_beneficio=… dudosos=… falsos_positivos_flags=…
+revisadas=43 errores_rol=0 errores_objetivo=6 errores_beneficio=5 dudosos=0 falsos_positivos_flags=11
+tasa_rol=0,0 % tasa_objetivo=14,0 % (6/43) tasa_beneficio=11,6 % (5/43)
 ```
 
-Con ella en mano el responsable decide D-1 (reglas de sanidad runtime) y D-2 (umbral que exige
-tocar la colocación del parser).
+Los 6 errores (5 en US21, 1 en US24; 0 en U27/US28) son de la MISMA clase: **corte temprano
+del marcador** — el parser parte en el primer «para / para que» interno y el objetivo real
+seguía ahí:
+
+| # (muestra) | Doc | HU | Flag previo | Veredicto | Nota del revisor |
+|---|---|---|---|---|---|
+| 6 | US21 | HU-012 | `beneficio_contiene_para` | obj=error ben=error | el «para» de ahí va al objetivo; no hay beneficio explícito |
+| 9 | US21 | HU-032 | — | obj=error ben=error | obj solo hasta «…búsqueda de Google»; «porque ese es mi boleto al estrellato» es el beneficio |
+| 11 | US21 | HU-048 | — | obj=error | obj solo hasta «un tema en particular»; «que puedo usar» no va en el objetivo |
+| 24 | US21 | HU-100 | — | obj=error ben=error | objetivo cortado; el ben describe parte del objetivo, no la finalidad |
+| 26 | US21 | HU-103 | — | obj=error ben=error | objetivo corto; el ben describe la funcionalidad (parte del objetivo) |
+| 35 | US24 | HU-026 | `beneficio_contiene_para` | obj=error ben=error | el ben se comió parte del obj: obj=«poder restringir los componentes para que los pacientes no los vean», ben el resto |
+
+Ok con nota (observaciones del dataset, no del parser): «??» en HU-021/HU-060 (artefacto de
+conversión del raw); HU-074 trae dos HU en una sola; HU-115 duplicada (Historia 107, §8).
+
+**Calidad de los flags (evidencia para D-1):** dispararon en 13 HU y solo 2 eran errores
+reales (precisión 2/13); dejaron pasar 4 de los 6 errores (sensibilidad 2/6). El error
+dominante — corte temprano — casi nunca deja otro «para/como» dentro del beneficio, y los
+falsos positivos son español normal («para ellos», «como referencia») que seguiría disparando
+aunque el parser se arreglara: las heurísticas de §1.2 tal como están NO discriminan.
+
+**Lectura frente a D-2 (referencia: errores reales > 2 % por campo):** objetivo 14,0 % y
+beneficio 11,6 % superan el umbral con holgura → procede el issue propio del corte del
+marcador (§3 Fuera de este issue), con banco de evaluación como PASO 1 y estos 6 casos como
+semilla; la revisión de HU-032 aporta además evidencia sobre marcadores causales («porque»,
+nivel 5 hoy desactivado por `issue_v3_p1.md` §8).

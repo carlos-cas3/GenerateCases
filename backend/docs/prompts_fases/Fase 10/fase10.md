@@ -37,8 +37,9 @@ Regla de despacho para no rediscutirlo cada vez:
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | 🟡 held-out US28 + default v3 aplicados (2026-12-06): A adoptado (D-2), held-out US28 v3 30/30 vs v2 12/30, `P1_RULES_VERSION` default `v3` (D-3; rollback `v2`), suite 657 passed — evidencia en §11.5 del issue; ✅ tras revisión | 2026-12-05 | — |
-| F10-02 | P1: calidad de colocación de campos (rol/objetivo/beneficio) — auditoría manual por muestreo (12 sospechosas + muestra al azar), tasa de error por campo, decisión sobre reglas de sanidad runtime no bloqueantes | [issue_f10-02_calidad_campos_p1.md](issue_f10-02_calidad_campos_p1.md) | media | 🟡 script `eval_p1_fields.py` + muestra fijada (13 sospechosas + 30 limpias de 219 HU, 4 docs con US28, seed 20261206) — falta revisión humana de la muestra (§4.2) y su tabla en §11.4; D-1/D-2 abiertas | 2026-12-06 | — |
+| F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | ✅ cerrado (2026-12-06): A adoptado (D-2), held-out US28 v3 30/30 vs v2 12/30, `P1_RULES_VERSION` default `v3` (D-3; rollback `v2`), suite verde — banco/sha256/held-out/suite re-verificados en vivo (revisión y cierre §11.6 del issue) | 2026-12-05 | 2026-12-06 |
+| F10-02 | P1: calidad de colocación de campos (rol/objetivo/beneficio) — auditoría manual por muestreo (12 sospechosas + muestra al azar), tasa de error por campo, decisión sobre reglas de sanidad runtime no bloqueantes | [issue_f10-02_calidad_campos_p1.md](issue_f10-02_calidad_campos_p1.md) | media | 🟡 auditoría humana hecha y decisiones tomadas (2026-12-06): revisadas=43, errores_rol=0, errores_objetivo=6 (14,0 %), errores_beneficio=5 (11,6 %), todos corte temprano del marcador — tabla en §11.4 del issue. D-2 decidida: sí → F10-03. D-1 decidida: sí, UNA advertencia generalizada no bloqueante, disparador definido y validado por el banco de F10-03 (implementación viaja allí); el issue cierra cuando F10-03 la entregue | 2026-12-06 | — |
+| F10-03 | P1: corte del marcador de beneficio (corte temprano) — banco de evaluación con reglas de corte candidatas vs actual; semilla = los 6 errores de la auditoría F10-02 §11.4, regresión = las 43 HU revisadas y la captura 189/189; incluye la advertencia generalizada (D-1 de F10-02) y la medición de «porque» (nivel 5, flag existente) | [issue_f10-03_corte_marcadores.md](issue_f10-03_corte_marcadores.md) | alta | 🔲 abierta, sin implementar (creada con las decisiones D-1/D-2 de F10-02) | 2026-12-06 | — |
 
 ## 4. Decisiones de la fase
 
@@ -79,6 +80,14 @@ Regla de despacho para no rediscutirlo cada vez:
   Historias 107 y 115 son idénticas; censo real 188 HUs únicas (detalle y cita literal en
   `docs/calibracion_resultados/bitacora/p1.md`). Sin acción sobre el parser (ambas copias se
   leen correctamente); importa para cualquier conteo o muestreo del corpus.
+- **Guía de calidad de entrada para el usuario (idea del responsable, 2026-12-06):** decirle
+  ANTES de subir qué forma del documento da mejores resultados (una HU por encabezado `## `,
+  frase canónica «Como …, quiero …, para …», marcador de beneficio explícito, evitar «para»
+  internos dentro del objetivo). Una mejor entrada se propaga a todo el pipeline aguas abajo y
+  hace el sistema transparente con el usuario (pista en la vista de subida del SPA y/o sección
+  de docs). No sustituye a F10-03 (el corpus de la tesis es de terceros y no cambia);
+  complementa para documentos subidos por usuarios reales. Madura aquí; promociona a issue
+  cuando se defina su forma (vista de subida, docs, o ambos).
 
 ## 6. Criterios de cierre de la fase
 
@@ -93,5 +102,12 @@ Regla de despacho para no rediscutirlo cada vez:
 Sin movimientos globales (2026-12-05). 2026-12-06, revisión de F10-01: banco verificado en
 vivo (captura v3 189/189, sha256 de procedencia y suite cuadran), D-2/D-3 decididos por el
 responsable (adoptar A, default `v3` tras el held-out US28 de F10-01 §11.5) y se creó F10-02
-(calidad de colocación de campos). Cada issue cerrado actualiza su fila en §3 y, si cambia el
-panorama global, esta sección.
+(calidad de colocación de campos). F10-01 cerrado ✅ (2026-12-06): la revisión en sesión nueva
+re-ejecutó banco, sha256, held-out y suite en vivo (§11.6 del issue). La auditoría humana de
+F10-02 quedó registrada (§11.4 del issue, veredictos en la hoja local) y sus D-1/D-2 se
+decidieron el mismo día: D-2 sí abre F10-03 (corte del marcador) y D-1 sí-generalizada se
+ejecuta allí; F10-02 cierra cuando F10-03 entregue la advertencia. Cada issue cerrado
+actualiza su fila en §3 y, si cambia el panorama global, esta sección.
+Mapa de evidencias citables (afirmación → número → fuente → comando → commit), para redactar
+la tesis sin rebuscar: [evidencias_fase10.md](evidencias_fase10.md) — se actualiza en la
+misma pasada del ✅ de cada issue (creado en la revisión de F10-01/F10-02, 2026-12-06).
