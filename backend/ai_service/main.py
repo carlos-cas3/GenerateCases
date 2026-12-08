@@ -17,10 +17,12 @@ from ai_service.clients.extractor import DocumentTextExtractor  # puerto
 from ai_service.clients.llm import LlmClient  # puerto
 from ai_service.clients.storage import DocumentStorage  # puerto
 from ai_service.config import Settings, get_settings
+from ai_service.core.errors import ConfigurationError
 from ai_service.core.logging import configure_logging
 from ai_service.core.startup_checks import (
     StartupComponent,
     add_component,
+    config_error_component,
     describe_error,
     embeddings_component,
     llm_component,
@@ -82,6 +84,21 @@ class _StartupStep:
 def _log_injected(component: str) -> None:
     """Componente inyectado por parámetro: no se construye ni se verifica (regla de inyección)."""
     logger.info("Componente inyectado component=%s result=ok", component)
+
+
+def _degraded_detail_or_raise(
+    settings: Settings, component: str, exc: ConfigurationError, secrets: tuple[str, ...]
+) -> str:
+    """Política única ante credenciales ausentes del LLM/embeddings (F9-02 D-1).
+
+    Fuera de `soft` re-lanza: el aborto de F9-01 §4.7 queda intacto. En `soft` registra la
+    degradación y devuelve el detail (secretos tachados) para el cliente de reserva y el reporte.
+    """
+    if settings.startup_checks != "soft":
+        raise exc
+    detail = describe_error(exc, secrets)
+    logger.warning('Arranque degradado component=%s detail="%s"', component, detail)
+    return detail
 
 
 def _elapsed_ms(started: float) -> int:
@@ -157,10 +174,19 @@ def create_app(
             if llm is None:
                 from ai_service.clients.llm_factory import LlmClientFactory  # factory (R-FA-5)
 
-                with _StartupStep("llm", secrets, provider=app_settings.llm_provider):
-                    llm = LlmClientFactory.create(app_settings)
+                try:
+                    with _StartupStep("llm", secrets, provider=app_settings.llm_provider):
+                        llm = LlmClientFactory.create(app_settings)
+                except ConfigurationError as exc:
+                    # `soft`: arranca sin LLM; la generación fallará en P2 (F9-02).
+                    from ai_service.clients.unconfigured import UnconfiguredLlmClient
+
+                    detail = _degraded_detail_or_raise(app_settings, "llm", exc, secrets)
+                    llm = UnconfiguredLlmClient(detail)
+                    checks.append(config_error_component("llm", detail))
+                else:
+                    checks.append(llm_component(app_settings))
                 closers.push_async_callback(llm.aclose)
-                checks.append(llm_component(app_settings))
             else:
                 _log_injected("llm")
 
@@ -168,13 +194,23 @@ def create_app(
             if embeddings is None:
                 from ai_service.clients.embeddings_factory import EmbeddingsClientFactory  # factory (R-FA-5)
 
-                with _StartupStep(
+                step = _StartupStep(
                     "embeddings", secrets,
                     provider=app_settings.embeddings_provider, model=app_settings.embeddings_model,
-                ) as step:
-                    embeddings = EmbeddingsClientFactory.create(app_settings)
+                )
+                try:
+                    with step:
+                        embeddings = EmbeddingsClientFactory.create(app_settings)
+                except ConfigurationError as exc:
+                    # `soft`: arranca sin embeddings; la generación fallará en P3 (F9-02).
+                    from ai_service.clients.unconfigured import UnconfiguredEmbeddingsClient
+
+                    detail = _degraded_detail_or_raise(app_settings, "embeddings", exc, secrets)
+                    embeddings = UnconfiguredEmbeddingsClient(detail)
+                    checks.append(config_error_component("embeddings", detail))
+                else:
+                    checks.append(embeddings_component(app_settings, step.ms))
                 closers.push_async_callback(embeddings.aclose)
-                checks.append(embeddings_component(app_settings, step.ms))
             else:
                 _log_injected("embeddings")
 

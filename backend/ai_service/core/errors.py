@@ -86,11 +86,32 @@ class LlmContextLengthError(LlmError):
     default_message = "El prompt supera el límite de contexto del modelo."
 
 
+class LlmNotConfiguredError(LlmError):
+    """El LLM no se pudo construir al arrancar (credenciales ausentes, `soft`; F9-02).
+
+    Lo lanza `UnconfiguredLlmClient` en cada uso. Las etapas lo tratan como un proveedor caído;
+    el código solo distingue la causa en sus logs (el stage sigue fallando con `LLM_UNAVAILABLE`).
+    """
+
+    code = "LLM_NOT_CONFIGURED"
+    default_message = "El modelo de lenguaje no está configurado."
+
+
 class EmbeddingsError(AppError):
     """Fallo en la generación de embeddings. Los adaptadores lo lanzan; P3 lo captura."""
 
     code = "EMBEDDING_PROVIDER_UNAVAILABLE"
     default_message = "Falló la generación de embeddings."
+
+
+class EmbeddingsNotConfiguredError(EmbeddingsError):
+    """El cliente de embeddings no se pudo construir al arrancar (credenciales ausentes, `soft`; F9-02).
+
+    Lo lanza `UnconfiguredEmbeddingsClient` en cada uso; P3 lo trata como un proveedor caído.
+    """
+
+    code = "EMBEDDINGS_NOT_CONFIGURED"
+    default_message = "El proveedor de embeddings no está configurado."
 
 
 class EmbeddingsDimensionError(EmbeddingsError):

@@ -22,6 +22,7 @@ from ai_service.clients.embeddings_fake import FakeEmbeddingsClient
 from ai_service.clients.hdbscan_clustering import HDBSCANClusteringClient
 from ai_service.clients.local_embeddings import LocalEmbeddingsClient
 from ai_service.clients.openai_embeddings import OpenAIEmbeddingsClient
+from ai_service.clients.unconfigured import UnconfiguredEmbeddingsClient
 from ai_service.config import Settings
 from ai_service.core.errors import (
     ClusteringError,
@@ -29,6 +30,7 @@ from ai_service.core.errors import (
     EmbeddingsDimensionError,
     EmbeddingsError,
     EmbeddingsInvalidVectorError,
+    EmbeddingsNotConfiguredError,
 )
 from ai_service.main import create_app
 from tests.conftest import make_settings
@@ -375,7 +377,9 @@ def test_factory_built_clients_are_closed_on_shutdown(store: Any) -> None:
     assert embeddings._client.is_closed()
 
 
-def test_app_startup_fails_without_embeddings_configuration(store: Any) -> None:
+@pytest.mark.parametrize("mode", ["off", "strict"])
+def test_app_startup_fails_without_embeddings_configuration(store: Any, mode: str) -> None:
+    # En `soft` arranca degradado (F9-02, `test_main_startup.py`); fuera de `soft` aborta.
     from fastapi.testclient import TestClient
 
     from ai_service.clients.llm_fake import FakeLlmClient
@@ -384,7 +388,7 @@ def test_app_startup_fails_without_embeddings_configuration(store: Any) -> None:
 
     llm = FakeLlmClient()
     app = create_app(
-        make_settings(embeddings_provider="openai", embeddings_api_key=""),
+        make_settings(embeddings_provider="openai", embeddings_api_key="", startup_checks=mode),
         generations_repository=InMemoryGenerationsRepository(store),
         documents_repository=InMemoryDocumentsRepository(store),
         documents_storage=FakeDocumentStorage(),
@@ -393,3 +397,15 @@ def test_app_startup_fails_without_embeddings_configuration(store: Any) -> None:
     with pytest.raises(ConfigurationError, match="EMBEDDINGS_API_KEY"), TestClient(app):
         pass
     assert llm.closed is False  # inyectado: no lo cierra la app
+
+
+async def test_unconfigured_embeddings_client_raises_on_use_and_closes_as_noop() -> None:
+    client = UnconfiguredEmbeddingsClient("ConfigurationError: EMBEDDINGS_API_KEY es obligatoria.")
+
+    with pytest.raises(EmbeddingsNotConfiguredError) as raised:
+        await client.embed(EmbeddingsRequest(texts=("RF",), model="m"))
+
+    assert isinstance(raised.value, EmbeddingsError)  # P3 lo trata como un proveedor caído
+    assert raised.value.code == "EMBEDDINGS_NOT_CONFIGURED"
+    assert "EMBEDDINGS_API_KEY es obligatoria" in raised.value.message
+    assert await client.aclose() is None

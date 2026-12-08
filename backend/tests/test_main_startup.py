@@ -229,3 +229,89 @@ def test_recovery_failure_outside_soft_aborts(store: InMemoryStore, mode: str, c
     with pytest.raises(RuntimeError, match="Supabase no respondió"), TestClient(app):
         pass
     assert "Arranque fallido en construcción component=recovery" in caplog.text
+
+
+# ------------------------------------------------------------------ F9-02: credenciales opcionales en `soft`
+def _app_without(store: InMemoryStore, *, inject_llm: bool, inject_embeddings: bool, **overrides: Any) -> FastAPI:
+    """App real con Supabase y extractor/clustering inyectados; LLM y/o embeddings por factory."""
+    values: dict[str, Any] = {"pipeline_stages": "real", "llm_model": "m", **overrides}
+    return create_app(
+        make_settings(**values),
+        generations_repository=InMemoryGenerationsRepository(store),
+        documents_repository=InMemoryDocumentsRepository(store),
+        documents_storage=FakeDocumentStorage(),
+        pipeline_results_repository=InMemoryPipelineResultsRepository(store),
+        llm_client=FakeLlmClient() if inject_llm else None,
+        embeddings_client=FakeEmbeddingsClient() if inject_embeddings else None,
+        clustering_client=FakeClusteringClient(),
+        extractor=FakeDocumentExtractor(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider", "missing"),
+    [
+        ("openai", "LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai."),
+        ("anthropic", "LLM_API_KEY es obligatoria cuando LLM_PROVIDER=anthropic."),
+        ("ollama", "LLM_BASE_URL es obligatoria cuando LLM_PROVIDER=ollama."),
+    ],
+)
+def test_llm_without_api_key_starts_degraded_in_soft_mode(
+    store: InMemoryStore, provider: str, missing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    app = _app_without(
+        store, inject_llm=False, inject_embeddings=True,
+        llm_provider=provider, llm_api_key="", llm_base_url="", startup_checks="soft",
+    )
+
+    with TestClient(app) as client:
+        assert client.get("/api/v1/health").json() == {"status": "ok"}
+        body = client.get("/api/v1/health/components").json()
+
+    detail = f"ConfigurationError: {missing}"
+    assert body["status"] == "degraded"
+    assert body["components"] == [{"name": "llm", "status": "error", "latency_ms": None, "detail": detail}]
+    messages = _messages(caplog)
+    assert any(m.startswith(f"Arranque fallido en construcción component=llm provider={provider} ") for m in messages)
+    assert f'Arranque degradado component=llm detail="{detail}"' in messages
+    assert any(m.startswith("Verificación component=llm check=config ms=- result=error") for m in messages)
+    final = [r for r in caplog.records if r.getMessage().startswith("Servicio iniciado")][-1]
+    assert final.levelno == logging.WARNING
+    assert "checks=error:1" in final.getMessage()
+    assert final.getMessage().endswith("status=degraded")
+
+
+def test_remote_embeddings_without_api_key_starts_degraded_in_soft_mode(
+    store: InMemoryStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    app = _app_without(
+        store, inject_llm=True, inject_embeddings=False, embeddings_provider="openai", embeddings_api_key=""
+    )
+
+    with TestClient(app) as client:
+        body = client.get("/api/v1/health/components").json()
+
+    assert body["status"] == "degraded"
+    assert [(c["name"], c["status"]) for c in body["components"]] == [("embeddings", "error")]
+    assert body["components"][0]["detail"].startswith("ConfigurationError: EMBEDDINGS_API_KEY")
+    assert any(m.startswith("Arranque degradado component=embeddings ") for m in _messages(caplog))
+
+
+@pytest.mark.parametrize("mode", ["off", "strict"])
+def test_llm_without_api_key_aborts_outside_soft_mode(
+    store: InMemoryStore, mode: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    app = _app_without(
+        store, inject_llm=False, inject_embeddings=True, llm_provider="openai", llm_api_key="", startup_checks=mode
+    )
+
+    with pytest.raises(ConfigurationError, match="LLM_API_KEY"), TestClient(app):
+        pass
+
+    messages = _messages(caplog)
+    assert any(m.startswith("Arranque fallido en construcción component=llm ") for m in messages)
+    assert not any(m.startswith("Arranque degradado") for m in messages)
+    assert not hasattr(app.state, "startup_report")
