@@ -38,8 +38,9 @@ Regla de despacho para no rediscutirlo cada vez:
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
 | F10-01 | P1: lectura y recogida de HUs simples del corpus real — banco de evaluación, regex v2/v3 vs léxico ampliado vs NLP, umbrales pre-acordados (D-2); variante enriquecida fuera del experimento (D-F10-5) | [issue_f10-01_lectura_hu_simples.md](issue_f10-01_lectura_hu_simples.md) | alta | ✅ cerrado (2026-12-06): A adoptado (D-2), held-out US28 v3 30/30 vs v2 12/30, `P1_RULES_VERSION` default `v3` (D-3; rollback `v2`), suite verde — banco/sha256/held-out/suite re-verificados en vivo (revisión y cierre §11.6 del issue) | 2026-12-05 | 2026-12-06 |
-| F10-02 | P1: calidad de colocación de campos (rol/objetivo/beneficio) — auditoría manual por muestreo (12 sospechosas + muestra al azar), tasa de error por campo, decisión sobre reglas de sanidad runtime no bloqueantes | [issue_f10-02_calidad_campos_p1.md](issue_f10-02_calidad_campos_p1.md) | media | 🟡 auditoría humana hecha y decisiones tomadas (2026-12-06): revisadas=43, errores_rol=0, errores_objetivo=6 (14,0 %), errores_beneficio=5 (11,6 %), todos corte temprano del marcador — tabla en §11.4 del issue. D-2 decidida: sí → F10-03. D-1 decidida: sí, UNA advertencia generalizada no bloqueante, disparador definido y validado por el banco de F10-03 (implementación viaja allí); el issue cierra cuando F10-03 la entregue. 2026-12-07: advertencia entregada en F10-03 (`P1_FIELD_SUSPECT`, D-4) — pendiente del ✅ del revisor junto con F10-03 | 2026-12-06 | — |
-| F10-03 | P1: corte del marcador de beneficio (corte temprano) — banco de evaluación con reglas de corte candidatas vs actual; semilla = los 6 errores de la auditoría F10-02 §11.4, regresión = las 43 HU revisadas y la captura 189/189; incluye la advertencia generalizada (D-1 de F10-02) y la medición de «porque» (nivel 5, flag existente) | [issue_f10-03_corte_marcadores.md](issue_f10-03_corte_marcadores.md) | alta | 🟡 implementado (2026-12-07), pendiente de revisión: banco 219 HU / 43 revisadas; D-1 regla B+B2+C+E+D (arreglados 6/6, rotos 0/37, captura 219/219 intacta); D-2 v4 nueva, default `P1_RULES_VERSION=v4` (rollback `v3`); D-3 «porque» activo en v4; D-4 advertencia `P1_FIELD_SUSPECT` (cobertura < 20 %, precisión 1.00 / sensibilidad 0.50 sobre las 43); suite 708 passed — §11 del issue | 2026-12-06 | — |
+| F10-02 | P1: calidad de colocación de campos (rol/objetivo/beneficio) — auditoría manual por muestreo (12 sospechosas + muestra al azar), tasa de error por campo, decisión sobre reglas de sanidad runtime no bloqueantes | [issue_f10-02_calidad_campos_p1.md](issue_f10-02_calidad_campos_p1.md) | media | ✅ cerrado (2026-12-08, junto con F10-03): auditoría humana (2026-12-06) — revisadas=43, errores_rol=0, errores_objetivo=6 (14,0 %), errores_beneficio=5 (11,6 %), todos corte temprano del marcador — tabla en §11.4 del issue. D-2: sí → F10-03. D-1: sí, UNA advertencia generalizada no bloqueante — entregada y verificada en F10-03 (`P1_FIELD_SUSPECT`, D-4, revisión en vivo §11.5 de ese issue: precisión 1.00 / sensibilidad 0.50 sobre las 43, dispara 2/219 con v4) | 2026-12-06 | 2026-12-08 |
+| F10-03 | P1: corte del marcador de beneficio (corte temprano) — banco de evaluación con reglas de corte candidatas vs actual; semilla = los 6 errores de la auditoría F10-02 §11.4, regresión = las 43 HU revisadas y la captura 189/189; incluye la advertencia generalizada (D-1 de F10-02) y la medición de «porque» (nivel 5, flag existente) | [issue_f10-03_corte_marcadores.md](issue_f10-03_corte_marcadores.md) | alta | ✅ cerrado (implementado 2026-12-07; revisión y cierre 2026-12-08, §11.5 del issue): banco re-corrido en vivo con los veredictos humanos — idéntico fila por fila (D-1 regla B+B2+C+E+D: arreglados 6/6, rotos 0/37, captura 219/219 intacta, held-out US28 sin cambios); D-2 v4 nueva, default `P1_RULES_VERSION=v4` (rollback `v3`); D-3 «porque» activo en v4; D-4 advertencia `P1_FIELD_SUSPECT` (cobertura < 20 %, precisión 1.00 / sensibilidad 0.50 sobre las 43; con v4 dispara 2/219); suite 708 passed re-verificada; frase falsa de §11.1 corregida en la revisión | 2026-12-06 | 2026-12-08 |
+| F10-04 | P2: ¿debe el LLM consumir las advertencias de P1? — banco de 3 brazos (A actual / B semántica de campos / C +`issues` en el lote) sobre el corpus con Ollama local, `temperature=0`; verificación humana del responsable con muestra prefijada; resuelve la frase marcada en F10-02 §4.3 | [issue_f10-04_consumo_advertencias_p2.md](issue_f10-04_consumo_advertencias_p2.md) | media-alta | 🔲 pendiente (redactado 2026-12-08) | 2026-12-08 | — |
 
 ## 4. Decisiones de la fase
 
@@ -88,6 +89,13 @@ Regla de despacho para no rediscutirlo cada vez:
   de docs). No sustituye a F10-03 (el corpus de la tesis es de terceros y no cambia);
   complementa para documentos subidos por usuarios reales. Madura aquí; promociona a issue
   cuando se defina su forma (vista de subida, docs, o ambos).
+- ~~**El prompt de P2 no consume `issues` (hallazgo de la revisión de F10-03, 2026-12-08)**~~ —
+  **promocionada a F10-04** (2026-12-08): `issue_f10-04_consumo_advertencias_p2.md`. La maduró el
+  responsable con la revisión de F10-03: el lote que va al LLM (`p2_requirements.py`,
+  `_build_request`) no incluye los códigos, el prompt no explica los campos de P1 (ni qué
+  significa `benefit=null`) y el SPA no muestra nada por HU; se evaluará con banco de 3 brazos
+  en Ollama local si P2 debe consumir las advertencias. La frase de F10-02 §4.3 («P2 y el
+  frontend ya saben leer issues») sigue marcada pendiente y la cierra F10-04 (su D-3).
 
 ## 6. Criterios de cierre de la fase
 
@@ -111,6 +119,12 @@ actualiza su fila en §3 y, si cambia el panorama global, esta sección.
 2026-12-07, F10-03 implementado (🟡): banco del corte `scripts/eval_p1_cut.py`, P1 v4 como
 default (`P1_RULES_VERSION=v4`, rollback `v3`) y la advertencia generalizada de F10-02 entregada
 (`P1_FIELD_SUSPECT`); F10-02 y F10-03 esperan la revisión en sesión nueva.
+2026-12-08, revisión y cierre de F10-03 y F10-02 (sesión nueva del responsable): banco, suite,
+captura, fixture y sha256 re-ejecutados en vivo y cuadrando con lo declarado (708 passed;
+arreglados 6/6 y rotos 0/37; 219/219; held-out US28 sin cambios); diff de `d66a5aa` dentro de la
+tabla §5; frase falsa de §11.1 corregida con el número real. Las tres filas de §3 están en ✅;
+para cerrar la fase falta decidir el destino del semillero (guía de calidad de entrada) y
+redactar `cierre_documental_fase10.md`.
 Mapa de evidencias citables (afirmación → número → fuente → comando → commit), para redactar
 la tesis sin rebuscar: [evidencias_fase10.md](evidencias_fase10.md) — se actualiza en la
 misma pasada del ✅ de cada issue (creado en la revisión de F10-01/F10-02, 2026-12-06).

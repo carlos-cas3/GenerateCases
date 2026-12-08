@@ -44,14 +44,15 @@ Cómo se justifica un refinamiento en este proyecto — F10-01 es el ejemplo can
 
 ## F10-03 — corte del marcador de beneficio (v3 → v4)
 
-> Filas en 🟡 hasta la revisión: commit pendiente (rama `revision_fase10`).
+> Revisadas y cerradas (2026-12-08, sesión nueva del responsable): banco/suite/captura/fixture
+> re-ejecutados en vivo y cuadrando con lo declarado; commit de referencia `d66a5aa`.
 
 | # | Afirmación citable | Número | Evidencia | Reproducir | Commit |
 |---|---|---|---|---|---|
-| 1 | Los 6 errores de colocación de la auditoría F10-02 son cortes tempranos con 5 patrones gramaticales distintos (complemento nominal, coordinación, conector tardío, cola relativa, «porque» desactivado) | 6/43 revisadas; ninguna regla única arregla más de 3/6 | `issue_f10-03_corte_marcadores.md` §1 (tabla de semillas) y §11.1 (filas A/B/B2/C/E/D por separado) | `py scripts/eval_p1_cut.py --verdicts` | pendiente |
-| 2 | La regla adoptada (B+B2+C+E+D = v4) arregla todas las semillas sin romper ninguna revisada correcta | arreglados 6/6, rotos 0/37; 12/219 cortes cambiados; US28 (held-out de F10-01) 0 cambios | issue §11.1; veredictos `docs/calibracion_resultados/auditoria_f10-02_veredictos.csv` | `py scripts/eval_p1_cut.py --verdicts --detail` | pendiente |
-| 3 | La captura de F10-01 no cambia con v4 | 219/219 (34+115+40+30), igual que v3 | issue §11.1 | `py scripts/eval_p1_capture.py --versions v3 v4` | pendiente |
-| 4 | «Porque» (nivel 5) activo en v4: efecto acotado | +3 beneficios (US21 HU-031/032/067, antes `MISSING_BENEFIT`), 0 beneficios existentes cambiados | issue §7 D-3; fila `D` de §11.1 | `py scripts/eval_p1_cut.py --verdicts --rules actual D --detail` | pendiente |
-| 5 | Advertencia generalizada `P1_FIELD_SUSPECT` (cierra D-1 de F10-02) con disparador medido | cobertura < 20 %: precisión 1.00, sensibilidad 0.50 sobre las 43 (corte v3); con v4 dispara en 2/219. Descartado `otros_marcadores` (0.50 / 0.17, 11 disparos) | issue §11.2, §7 D-4 | `py scripts/eval_p1_cut.py --verdicts` (líneas `advertencia`) | pendiente |
-| 6 | Default movido con rollback por entorno | `P1_RULES_VERSION=v4`; rollback `=v3` (o `v2`) sin revertir commits | issue §7 D-2; `ai_service/config.py`; `.env.example` | `grep -n P1_RULES_VERSION ai_service/config.py .env.example` | pendiente |
-| 7 | Regresión verde; CI cubre el banco con fixture sintético | suite 708 passed, 15 deselected; fixture `p1_cortes`: `actual` 0/6 → `v4` 6/6, rotos 0/7 | issue §11.4; `tests/test_eval_p1_cut.py` | `python -m pytest -q` | pendiente |
+| 1 | Los 6 errores de colocación de la auditoría F10-02 son cortes tempranos con 5 patrones gramaticales distintos (complemento nominal, coordinación, conector tardío, cola relativa, «porque» desactivado) | 6/43 revisadas; ninguna regla única arregla más de 3/6 | `issue_f10-03_corte_marcadores.md` §1 (tabla de semillas) y §11.1 (filas A/B/B2/C/E/D por separado) | `py scripts/eval_p1_cut.py --verdicts` | `d66a5aa` |
+| 2 | La regla adoptada (B+B2+C+E+D = v4) arregla todas las semillas sin romper ninguna revisada correcta | arreglados 6/6, rotos 0/37; 12/219 cortes cambiados; US28 (held-out de F10-01) 0 cambios | issue §11.1; veredictos `docs/calibracion_resultados/auditoria_f10-02_veredictos.csv` | `py scripts/eval_p1_cut.py --verdicts --detail` | `d66a5aa` |
+| 3 | La captura de F10-01 no cambia con v4 | 219/219 (34+115+40+30), igual que v3 | issue §11.1 | `py scripts/eval_p1_capture.py --versions v3 v4` | `d66a5aa` |
+| 4 | «Porque» (nivel 5) activo en v4: efecto acotado | +3 beneficios (US21 HU-031/032/067, antes `MISSING_BENEFIT`), 0 beneficios existentes cambiados | issue §7 D-3; fila `D` de §11.1 | `py scripts/eval_p1_cut.py --verdicts --rules actual D --detail` | `d66a5aa` |
+| 5 | Advertencia generalizada `P1_FIELD_SUSPECT` (cierra D-1 de F10-02) con disparador medido | cobertura < 20 %: precisión 1.00, sensibilidad 0.50 sobre las 43 (corte v3); con v4 dispara en 2/219. Descartado `otros_marcadores` (0.50 / 0.17, 11 disparos) | issue §11.2, §7 D-4 | `py scripts/eval_p1_cut.py --verdicts` (líneas `advertencia`) | `d66a5aa` |
+| 6 | Default movido con rollback por entorno | `P1_RULES_VERSION=v4`; rollback `=v3` (o `v2`) sin revertir commits | issue §7 D-2; `ai_service/config.py`; `.env.example` | `grep -n P1_RULES_VERSION ai_service/config.py .env.example` | `d66a5aa` |
+| 7 | Regresión verde; CI cubre el banco con fixture sintético | suite 708 passed, 15 deselected; fixture `p1_cortes`: `actual` 0/6 → `v4` 6/6, rotos 0/7 | issue §11.4; `tests/test_eval_p1_cut.py` | `python -m pytest -q` | `d66a5aa` |

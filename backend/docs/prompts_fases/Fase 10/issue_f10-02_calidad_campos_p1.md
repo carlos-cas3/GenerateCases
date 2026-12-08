@@ -1,10 +1,10 @@
 # Issue F10-02 — P1: calidad de colocación de campos (rol / objetivo / beneficio)
 
-> **Estado:** 🟡 auditoría humana hecha y decisiones tomadas (2026-12-06) — tabla en §11.4
-> (revisadas=43, 6 errores, todos de corte temprano del marcador). **D-2 decidida: sí →**
-> **F10-03**; **D-1 decidida: sí, UNA advertencia generalizada no bloqueante**, con disparador
-> definido y validado por el banco de F10-03. El issue cierra cuando F10-03 la entregue; el ✅
-> lo pone el revisor.
+> **Estado:** ✅ cerrado — auditoría humana y decisiones (2026-12-06, tabla en §11.4:
+> revisadas=43, 6 errores, todos de corte temprano del marcador); **D-2 decidida: sí →**
+> **F10-03**; **D-1 decidida: sí, UNA advertencia generalizada no bloqueante**, entregada y
+> verificada en F10-03 (`P1_FIELD_SUSPECT`, D-4 de ese issue, revisión en vivo §11.5). Cierra
+> junto con F10-03 en la revisión del responsable (2026-12-08).
 > **Prioridad:** media — F10-01 cerró la captura (100 % esperado tras su held-out); este issue
 > mide si lo capturado quedó **colocado** en el campo correcto y decide si P1 marca sospechas
 > de campo en runtime.
@@ -135,8 +135,12 @@ errores se anotan por tipo de campo. El script corre también sobre el fixture
 
 Un código tipo `P1_FIELD_SUSPECT` (nombre final a criterio del implementador) adjuntado en
 `p1_normalize.py` junto a donde nace `MISSING_BENEFIT`; no bloquea; P2 y el frontend ya saben
-leer `issues`. Las reglas son las heurísticas de §1.2 formalizadas — gramaticales, no
-enumeración de frases (anti-sobreajuste, mismo principio de F10-01 §8).
+leer `issues`. *(Marcada pendiente de evaluar por el responsable, 2026-12-08: el wiring actual
+no respalda esa frase — el lote del LLM de P2 no incluye `issues` (`p2_requirements.py`,
+`_build_request`) y el SPA no muestra nada por HU; si P2 debe consumir el canal se decide con
+banco propio (candidato F10-04) y esta frase se corrige o se confirma según ese resultado.)*
+Las reglas son las heurísticas de §1.2 formalizadas — gramaticales, no enumeración de frases
+(anti-sobreajuste, mismo principio de F10-01 §8).
 
 ## 5. Archivos que cambian
 
@@ -183,10 +187,11 @@ enumeración de frases (anti-sobreajuste, mismo principio de F10-01 §8).
 - [x] D-1 y D-2 decididas por el responsable con la tabla en mano. *(2026-12-06, §7: D-2 sí →
       F10-03; D-1 sí, una sola advertencia generalizada, disparador validado por el banco de
       F10-03.)*
-- [ ] Si D-1 es sí: reglas no bloqueantes implementadas, tests por regla verdes, suite verde.
-      *(Pendiente a propósito: la advertencia generalizada se implementa y mide en
-      `issue_f10-03_corte_marcadores.md` (§4.3 de ese issue); este issue cierra cuando eso
-      ocurra.)*
+- [x] Si D-1 es sí: reglas no bloqueantes implementadas, tests por regla verdes, suite verde.
+      *(Cerrado 2026-12-08: la advertencia generalizada se implementó y midió en
+      `issue_f10-03_corte_marcadores.md` — `P1_FIELD_SUSPECT`, D-4 de ese issue, revisión en
+      vivo §11.5: precisión 1.00 / sensibilidad 0.50 sobre las 43, unit de disparo/no disparo,
+      suite 708 passed — y este issue cerró junto con F10-03.)*
 - [x] Fila de `fase10.md` §3 actualizada (el ✅ lo pone el revisor).
 
 ## 10. Referencias

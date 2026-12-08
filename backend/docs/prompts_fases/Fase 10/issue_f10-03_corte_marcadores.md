@@ -1,10 +1,11 @@
 # Issue F10-03 — P1: corte del marcador de beneficio (objetivo cortado antes de tiempo)
 
-> **Estado:** 🟡 implementado (2026-12-07), pendiente de revisión — banco corrido (§11.1),
-> **D-1: regla B+B2+C+E+D adoptada** (arreglados 6/6, rotos 0/37, captura 219/219 intacta),
-> **D-2: v4 nueva, default `P1_RULES_VERSION=v4`** (rollback `v3`), **D-3: «porque» activo en
-> v4**, **D-4: advertencia `P1_FIELD_SUSPECT` con disparador cobertura < 20 %** (precisión 1.00,
-> sensibilidad 0.50 sobre las 43). Suite 708 passed. El ✅ lo pone el revisor.
+> **Estado:** ✅ cerrado — implementado 2026-12-07, revisión y cierre del responsable 2026-12-08
+> (verificación en vivo en §11.5) — banco corrido (§11.1), **D-1: regla B+B2+C+E+D adoptada**
+> (arreglados 6/6, rotos 0/37, captura 219/219 intacta), **D-2: v4 nueva, default
+> `P1_RULES_VERSION=v4`** (rollback `v3`), **D-3: «porque» activo en v4**, **D-4: advertencia
+> `P1_FIELD_SUSPECT` con disparador cobertura < 20 %** (precisión 1.00, sensibilidad 0.50 sobre
+> las 43). Suite 708 passed.
 > **Prioridad:** alta — la auditoría humana de F10-02 midió errores de colocación en objetivo
 > 14,0 % y beneficio 11,6 % (6/43), y P2 (etapa con LLM) recibe esos campos: lo que P1 corta
 > mal, P2 lo razona mal.
@@ -270,9 +271,11 @@ doc=total regla=v4 capturadas=219 con_beneficio=159 cortes_cambiados=12 arreglad
 Por doc con la regla adoptada (`v4` = parser real, idéntico a `B+B2+C+E+D` HU a HU):
 U27 cambiados 0, rotos 0/4; US21 cambiados 11, arreglados 5/5, rotos 0/20; US24 cambiados 1,
 arreglados 1/1, rotos 0/9; **US28 (held-out de F10-01) cambiados 0, rotos 0/4**. Captura por
-doc idéntica a v3 (`eval_p1_capture.py --versions v3 v4`: 34/34, 115/115, 40/40, 30/30;
-`missing_benefit` igual porque las 3 HU que gana «porque» compensan las 3 que B/B2 dejan sin
-corte).
+doc idéntica a v3 (`eval_p1_capture.py --versions v3 v4`: 34/34, 115/115, 40/40, 30/30);
+`missing_benefit` +1 (US21 28→29): B/B2 dejan 4 HU sin corte explícito — las tres semillas cuyo
+beneficio «era parte del objetivo» (todo el enunciado es objetivo) más HU-112 del mismo patrón —
+y «porque» recupera 3 (HU-031/032/067): neto −1 en `con_benefit` (87→86). Frase corregida en la
+revisión (2026-12-08): el texto original afirmaba «igual» con «3 compensan 3».
 
 Reglas candidatas (gramaticales, no frases del corpus; detalle en el docstring del banco):
 A<NN> cobertura mínima; **B** complemento nominal («tener/contar con/disponer de» + SN
@@ -329,3 +332,33 @@ $ venv/Scripts/python -m pytest -q
 (675 antes de F10-03 + 33 nuevos.) No se requiere `-m integration` (nada toca Supabase real).
 Fixture en CI: `py scripts/eval_p1_cut.py tests/fixtures/p1_cortes.txt --verdicts
 tests/fixtures/p1_cortes_veredictos.csv --rules actual v4` → `actual` 0/6, `v4` 6/6, rotos 0/7.
+
+### 11.5 Revisión y cierre (responsable, 2026-12-08, sesión nueva)
+
+Verificación en vivo en la máquina del revisor, no solo el «Estado de implementación»:
+
+- Suite: `venv/Scripts/python -m pytest -q` → **708 passed, 15 deselected** (13.59 s) — cuadra
+  con §11.4.
+- Banco re-corrido con los veredictos humanos directos (la corrida cayó a la hoja local
+  `datasets/pyunml/auditoria_f10-02_muestra.tsv`, revisadas=43 con_error=6): la tabla §11.1 es
+  idéntica fila por fila — v4 arreglados 6/6, rotos 0/37, 12/219 cortes cambiados; US21 5/5 y
+  0/20 rotos, US24 1/1 y 0/9, U27 y US28 (held-out de F10-01) 0 cambios. Paulo la reprodujo con
+  el CSV commiteado y el revisor con la hoja local: ambos extremos de la evidencia confirmados.
+- Advertencia §11.2 reproducida: cobertura<20 precisión 1.00 / sensibilidad 0.50 sobre las 43
+  (corte v3); con v4 dispara 2/219.
+- Captura: `eval_p1_capture.py --versions v3 v4` → 219/219 en ambos (34+115+40+30).
+- Fixture CI: `actual` 0/6 → `v4` 6/6, rotos 0/7 — igual a §11.4.
+- Procedencia: sha256 de los 4 docs del corpus cuadra contra
+  `docs/calibracion_resultados/bitacora/p1.md`.
+- Diff auditado (`git show --stat d66a5aa`): solo archivos de la tabla §5; «No tocar» intacto
+  (cabecera de F10-01, v1/v2, contratos, P2–P7, `main.py`, `conftest.py`, `services/`,
+  `clients/`); las únicas ediciones a tests existentes son las dos declaradas en §11.3.
+- Corrección de la revisión: la frase de §11.1 que afirmaba «missing_benefit igual» era falsa —
+  B/B2 dejan 4 HU sin corte explícito y «porque» recupera 3 (US21 `con_benefit` 87→86, missing
+  28→29); corregida con el número real. Ninguna decisión D-1…D-4 dependía de esa frase.
+- `.env` del revisor: el pin local `P1_RULES_VERSION=v3` (anulaba el default v4 en runtime) lo
+  actualizó a `v4` el propio responsable antes del cierre.
+
+Con esto el checklist §9 queda completo y las filas de `fase10.md` §3 y de
+`evidencias_fase10.md` pasan a ✅ con commit `d66a5aa`. En la misma revisión cierra F10-02 (su
+último criterio se completaba con la advertencia entregada aquí).
