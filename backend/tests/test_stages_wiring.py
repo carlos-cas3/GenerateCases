@@ -115,11 +115,12 @@ def test_build_p1_config_rejects_unknown_rules_version() -> None:
         build_p1_config(make_settings(p1_rules_version="v9"))
 
 
-def test_build_p1_config_default_is_v3_and_accepts_v2_rollback() -> None:
-    # F10-01 D-3 (2026-12-06): default v3; v2 sigue aceptado como rollback.
+def test_build_p1_config_default_is_v4_and_accepts_rollback() -> None:
+    # F10-01 D-3 (2026-12-06): default v3; F10-03 D-2 (2026-12-07): default v4. v3/v2 = rollback.
     assert build_p1_config(make_settings(p1_rules_version="v2")).rules_version == "v2"
-    assert build_p1_config(make_settings()).rules_version == "v3"
-    assert Settings.model_fields["p1_rules_version"].default == "v3"
+    assert build_p1_config(make_settings(p1_rules_version="v3")).rules_version == "v3"
+    assert build_p1_config(make_settings()).rules_version == "v4"
+    assert Settings.model_fields["p1_rules_version"].default == "v4"
 
 
 def test_build_configs_from_settings() -> None:
@@ -127,7 +128,7 @@ def test_build_configs_from_settings() -> None:
     p1 = build_p1_config(settings)
     p2 = build_p2_config(settings)
 
-    assert (p1.rules_version, p1.language, p1.story_delimiter_pattern, p1.max_story_chars) == ("v3", "es", r"^##\s+.+$", 5000)
+    assert (p1.rules_version, p1.language, p1.story_delimiter_pattern, p1.max_story_chars) == ("v4", "es", r"^##\s+.+$", 5000)
     assert (p2.llm.provider, p2.llm.model, p2.max_stories_per_call, p2.max_retries, p2.prompt_version) == (
         "openai", "gpt-x", 3, 1, "v1",
     )

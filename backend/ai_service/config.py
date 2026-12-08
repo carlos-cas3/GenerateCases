@@ -63,8 +63,9 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.0, ge=0)
 
     # Configuración de P1 (camino B: heurística, sin LLM). Ver plantilla_hu.md (T-F4-02).
-    # Default v3 desde F10-01 (D-3, 2026-12-06); rollback sin revertir commits: P1_RULES_VERSION=v2.
-    p1_rules_version: str = Field(default="v3", min_length=1)
+    # Default v4 desde F10-03 (D-2, 2026-12-07: corte objetivo/beneficio refinado + «porque»);
+    # rollback sin revertir commits: P1_RULES_VERSION=v3 (o v2, el default previo a F10-01).
+    p1_rules_version: str = Field(default="v4", min_length=1)
     p1_language: str = Field(default="es", min_length=1)
     p1_story_delimiter_pattern: str = Field(default=r"^##\s+.+$", min_length=1)
     p1_max_story_chars: int = Field(default=5000, gt=0)
