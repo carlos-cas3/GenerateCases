@@ -241,6 +241,20 @@ async def call_batch(stage: RequirementsStage, request: LlmRequest, batch: Seque
 
 
 # --------------------------------------------------------------------- caché
+def run_signature(*, provider: str, model: str, parameters: dict[str, Any],
+                  batch_size: int, max_retries: int, paths: Sequence[Path]) -> dict[str, Any]:
+    """Firma de comparabilidad de la caché: qué docs/modelo/parámetros — no el orden del CLI.
+
+    El orden de `paths` no cambia ni los lotes (se agrupan por doc) ni los veredictos, así que
+    reanudar con los mismos docs citados en otro orden comparte caché en vez de rechazarse.
+    """
+    return {
+        "provider": provider, "model": model, "parameters": parameters,
+        "batch_size": batch_size, "max_retries": max_retries, "p1": P1_VERSION,
+        "docs": sorted(doc_label(p) for p in paths),
+    }
+
+
 def cache_path(arm: str) -> Path:
     return OUT_DIR / f"{OUT_PREFIX}_{arm}.json"
 
@@ -374,6 +388,8 @@ def transitions(runs: dict[str, ArmRun], stories: Sequence[Story]) -> list[str]:
 
 
 def dump_arm(run: ArmRun, stories: Sequence[Story]) -> Path:
+    # `--report-only` sobre una carpeta nueva no pasa por `save_cache`: el volcado crea su carpeta.
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"{OUT_PREFIX}_{run.arm}.txt"
     lines: list[str] = []
     for s in stories:
@@ -427,6 +443,7 @@ def sample_lines(sample: Sequence[tuple[Story, str]], runs: dict[str, ArmRun]) -
 
 def write_sheet(path: Path, sample: Sequence[tuple[Story, str]], runs: dict[str, ArmRun]) -> None:
     """Hoja LOCAL con texto (UTF-8 con BOM, abre en Excel/Sheets); veredictos vacíos."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t")
         writer.writerow((*SHEET_COLUMNS, "texto"))
@@ -472,15 +489,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     llm: LlmClient = LlmClientFactory.create(settings)
     stage = make_stage(llm, settings, model, args.batch_size, args.max_retries, args.llm_seed)
-    signature = {
-        "provider": settings.llm_provider, "model": model, "parameters": stage._config.llm.parameters,
-        "batch_size": args.batch_size, "max_retries": args.max_retries, "p1": P1_VERSION,
-        "docs": [doc_label(p) for p in paths],
-    }
+    signature = run_signature(
+        provider=settings.llm_provider, model=model, parameters=stage._config.llm.parameters,
+        batch_size=args.batch_size, max_retries=args.max_retries, paths=paths,
+    )
     print(
         f"config proveedor={settings.llm_provider} modelo={model} temperature={settings.llm_temperature} "
         f"num_ctx={stage._config.llm.parameters.get('num_ctx', '-')} semilla={args.llm_seed} "
         f"lote={args.batch_size} max_retries={args.max_retries} p1={P1_VERSION} "
+        f"carpeta={OUT_DIR.as_posix()} "
         f"historias={len(stories)} marcadas={sum(s.marked for s in stories)} "
         f"missing_benefit={sum('MISSING_BENEFIT' in s.codes for s in stories)} "
         f"field_suspect={sum(s.suspect for s in stories)} lotes={len(batches)}"

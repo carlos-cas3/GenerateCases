@@ -128,3 +128,31 @@ def test_failed_batch_keeps_last_raw_for_diagnosis() -> None:
 
     record = data["batches"]["p1_variantes#1"]
     assert record["ok"] is False and record["last_raw"] == "tampoco"
+
+
+def test_dump_arm_creates_missing_out_dir(tmp_path, monkeypatch) -> None:
+    # `--report-only` sobre una carpeta nueva no pasa por `save_cache`: el volcado debe crearla.
+    stories = bench.load_corpus([FIXTURE])
+    fresh = tmp_path / "nueva carpeta"
+    monkeypatch.setattr(bench, "OUT_DIR", fresh)
+
+    path = bench.dump_arm(bench.ArmRun("A"), stories)
+
+    assert path.parent == fresh and path.exists()
+
+
+def test_write_sheet_creates_missing_parent(tmp_path) -> None:
+    sheet = tmp_path / "hoja nueva" / "muestra.tsv"
+
+    bench.write_sheet(sheet, [], {})
+
+    assert sheet.exists()
+
+
+def test_run_signature_ignores_cli_order_of_docs(tmp_path) -> None:
+    one, other = tmp_path / "calibration_doc_U27.txt", tmp_path / "calibration_doc_US21.txt"
+    kwargs = {"provider": "ollama", "model": "m", "parameters": {"num_ctx": 16384},
+              "batch_size": 5, "max_retries": 2}
+
+    assert (bench.run_signature(paths=[one, other], **kwargs)
+            == bench.run_signature(paths=[other, one], **kwargs))
