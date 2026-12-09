@@ -56,3 +56,19 @@ Cómo se justifica un refinamiento en este proyecto — F10-01 es el ejemplo can
 | 5 | Advertencia generalizada `P1_FIELD_SUSPECT` (cierra D-1 de F10-02) con disparador medido | cobertura < 20 %: precisión 1.00, sensibilidad 0.50 sobre las 43 (corte v3); con v4 dispara en 2/219. Descartado `otros_marcadores` (0.50 / 0.17, 11 disparos) | issue §11.2, §7 D-4 | `py scripts/eval_p1_cut.py --verdicts` (líneas `advertencia`) | `d66a5aa` |
 | 6 | Default movido con rollback por entorno | `P1_RULES_VERSION=v4`; rollback `=v3` (o `v2`) sin revertir commits | issue §7 D-2; `ai_service/config.py`; `.env.example` | `grep -n P1_RULES_VERSION ai_service/config.py .env.example` | `d66a5aa` |
 | 7 | Regresión verde; CI cubre el banco con fixture sintético | suite 708 passed, 15 deselected; fixture `p1_cortes`: `actual` 0/6 → `v4` 6/6, rotos 0/7 | issue §11.4; `tests/test_eval_p1_cut.py` | `python -m pytest -q` | `d66a5aa` |
+
+## F10-04 — ¿debe P2 consumir las advertencias de P1? (banco A/B/C)
+
+> Cerrado (2026-12-08): banco corrido por tercero (`0e510dd`), informe regenerado en vivo desde
+> las cachés con `--report-only`, verificación humana del responsable y D-1 = A. Los arreglos
+> del revisor al banco y el CSV de veredictos están en el árbol (commit pendiente del
+> responsable); las cachés, volcados y hoja viven solo en `datasets/pyunml/` (texto de terceros).
+
+| # | Afirmación citable | Número | Evidencia | Reproducir | Commit |
+|---|---|---|---|---|---|
+| 1 | Banco de 3 brazos (A actual / B +semántica / C +`issues`) sobre el corpus, `temperature=0`, semilla registrada, P1 v4 | 219 HU, 44 lotes/brazo (132 llamadas); firma compartida `qwen3.5:latest`, `num_ctx=16384`, seed 20261208; validas A=36 B=42 C=42, invalidas 8/2/2, retries 17/4/4 | issue §11.1; cachés/volcados locales `datasets/pyunml/eval_f10-04_*.json/.txt` | `py scripts/eval_p2_flags.py --model qwen3.5:latest --report-only --sheet datasets/pyunml/eval_f10-04_muestra.tsv` | banco `0e510dd` |
+| 2 | Muestra humana fijada con semilla ANTES de mirar | 51 ítems (control 15, seed 20261208); 14 juzgables, 37 fuera por lotes fallidos (fallo ≠ discrepancia) | issue §11.2; hoja local `datasets/pyunml/eval_f10-04_muestra.tsv` | ídem (líneas `muestra`) | `0e510dd` |
+| 3 | Verificación humana del responsable con tabla calculada por código | A 13/14 (fallo US24:HU-024), B 11/14 (US21:HU-111, US24:HU-024, US28:HU-008), C 12/14 (US21:HU-111, US28:HU-008; sin RF en US28:HU-020) | issue §11.2; veredictos `docs/calibracion_resultados/eval_f10-04_veredictos.csv` (sin texto) + `datasets/pyunml/manual_auditoria-f10-04.txt` (local) | regenerar tabla: transcripción sobre la hoja | verificación 2026-12-08 |
+| 4 | D-1 = A con números: P2 NO consume las advertencias — «se queda el actual» es cierre válido | mejora_marcadas B=0 C=0 (único cambio real US21:HU-111 rechazado); B/C fabrican la duda de US28:HU-008; el «mejora» bruto era artefacto de lotes fallidos de A; D-2 no aplica; D-3 frase de F10-02 §4.3 corregida | issue §11.3; `issue_f10-02_calidad_campos_p1.md` §4.3 | — | decisión 2026-12-08 |
+| 5 | Regresión verde tras la revisión (arreglos al banco del revisor: mkdir de escrituras, firma orden-insensible, `carpeta=` en config) | suite 717 passed, 15 deselected (708 + 6 banco + 3 regresión) | issue §11.4; `tests/test_eval_p2_flags.py` | `python -m pytest -q` | banco `0e510dd`; arreglos en árbol |
+| 6 | Hallazgo derivado: la frontera RF/RNF/regla de negocio, no el canal de advertencias, explica los errores reales de P2 | 3/3 discrepancias reales de esa frontera + 2 fallos de fidelidad del RF al texto → F10-05 | `issue_f10-05_criterios_rf_rnf_negocio.md` (redactada 2026-12-08) | — | 2026-12-08 |

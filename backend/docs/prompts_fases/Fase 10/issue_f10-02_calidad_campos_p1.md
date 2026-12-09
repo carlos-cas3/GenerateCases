@@ -134,11 +134,11 @@ errores se anotan por tipo de campo. El script corre también sobre el fixture
 ### 4.3 Reglas de sanidad runtime (solo si D-1 es sí)
 
 Un código tipo `P1_FIELD_SUSPECT` (nombre final a criterio del implementador) adjuntado en
-`p1_normalize.py` junto a donde nace `MISSING_BENEFIT`; no bloquea; P2 y el frontend ya saben
-leer `issues`. *(Marcada pendiente de evaluar por el responsable, 2026-12-08: el wiring actual
-no respalda esa frase — el lote del LLM de P2 no incluye `issues` (`p2_requirements.py`,
-`_build_request`) y el SPA no muestra nada por HU; si P2 debe consumir el canal se decide con
-banco propio (candidato F10-04) y esta frase se corrige o se confirma según ese resultado.)*
+`p1_normalize.py` junto a donde nace `MISSING_BENEFIT`; no bloquea; **P2 NO consume `issues`** —
+decidido con banco en F10-04 (D-1 = A, 2026-12-08): el lote del LLM no los incluye y dárselos
+no mejora la clasificación ni los RF. El canal `UserStory.issues` queda registrado y disponible
+para el frontend, que aún no muestra nada por HU. *(Frase corregida 2026-12-08 según el
+resultado de F10-04; retirada la marca «pendiente de evaluar» del mismo día.)*
 Las reglas son las heurísticas de §1.2 formalizadas — gramaticales, no enumeración de frases
 (anti-sobreajuste, mismo principio de F10-01 §8).
 

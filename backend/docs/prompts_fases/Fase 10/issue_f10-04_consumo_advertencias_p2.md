@@ -1,6 +1,7 @@
 # Issue F10-04 — P2: ¿debe el LLM consumir las advertencias de P1? (banco con/sin `issues`)
 
-> **Estado:** 🔲 pendiente (redactado 2026-12-08 por el agente del responsable).
+> **Estado:** ✅ cerrado (2026-12-08): banco corrido, verificación humana del responsable y
+> D-1 = A con la tabla en mano — revisión y cierre en §11.
 > **Prioridad:** media-alta — `P1_FIELD_SUSPECT` se midió contra auditoría humana (precisión
 > 1.00, F10-03 §11.2) y hoy muere antes del LLM: el lote de P2 no la lleva.
 > **Depende de:** F10-02 (advertencia entregada, D-4 de F10-03) y F10-03 (P1 v4 default,
@@ -192,15 +193,16 @@ de P1, categorías por brazo, veredictos, nota) — mismas reglas de F10-02 §11
 
 ## 9. Criterios de cierre
 
-- [ ] Banco corrido (3 brazos × 4 docs, P1 v4): tabla pegada en §11 con `validas`/`invalidas`/
-      `retries`, categorías, `rf=`, marcadas vs limpias y discrepancias entre brazos.
-- [ ] Muestra humana fijada con semilla ANTES de mirar; veredictos del responsable transcritos
-      (hoja local + CSV commiteado sin texto) y tabla calculada con código.
-- [ ] D-1 y D-2 decididas por el responsable con la tabla en mano.
-- [ ] Si D-1 ≠ A: implementado con versionado/rollback (§4.4), tests añadidos, suite verde,
-      tests existentes sin editar.
-- [ ] Frase de F10-02 §4.3 corregida/confirmada según D-3.
-- [ ] Fila de `fase10.md` §3 y filas de `evidencias_fase10.md` actualizadas (✅ el revisor).
+- [x] Banco corrido (3 brazos × 4 docs, P1 v4): tabla en §11.2 (regenerada con `--report-only`
+      desde las cachés de la corrida; corrida original en la máquina del implementador,
+      modelo registrado `qwen3.5:latest`, seed 20261208).
+- [x] Muestra humana fijada con semilla ANTES de mirar; veredictos del responsable transcritos
+      (hoja local + CSV commiteado sin texto) y tabla calculada con código — §11.2.
+- [x] D-1 y D-2 decididas por el responsable con la tabla en mano — §11.3 (D-1 = A;
+      D-2 no aplica).
+- [x] Si D-1 ≠ A — no aplica: D-1 = A, producción intacta (PASO 2 no se ejecuta).
+- [x] Frase de F10-02 §4.3 corregida según D-3 (2026-12-08, en el mismo pase del cierre).
+- [x] Fila de `fase10.md` §3 y filas de `evidencias_fase10.md` actualizadas por el revisor.
 
 ## 10. Referencias
 
@@ -217,5 +219,67 @@ de P1, categorías por brazo, veredictos, nota) — mismas reglas de F10-02 §11
 
 ## 11. Estado de implementación
 
-(Vacío — lo llena quien implementa: banco corrido, tabla, muestra y veredictos transcritos; y
-tras las decisiones del responsable, lo implementado con el output real de pytest.)
+### 11.1 Implementación y corrida
+
+- Commit `0e510dd` «Script y Test» (pauguz, 2026-12-08 19:11): `scripts/eval_p2_flags.py`
+  (banco 3 brazos, P1 v4 explícito, reutiliza `_build_request`/`_parse`/`_consolidate`,
+  `temperature=0`, semilla en `options.seed`, caché reanudable por lote con firma de
+  comparabilidad) + `tests/test_eval_p2_flags.py` (6 tests con fake y fixture sintético).
+  El implementador NO actualizó este issue en sitio (cabecera quedó 🔲, §11 vacío).
+- Corrida (máquina del implementador; firma compartida por los 3 brazos: `qwen3.5:latest`,
+  `num_ctx=16384`, seed `20261208`, lote 5, retries 2, P1 v4): 44/44 lotes por brazo sobre
+  219 HU (U27 7 + US21 23 + US24 8 + US28 6); `validas/invalidas` A=36/8, B=42/2, C=42/2.
+  El responsable trajo las cachés `.json` a `datasets/pyunml/` (local, gitignored) y el revisor
+  regeneró el informe completo offline con `--report-only` (sin LLM): tabla, volcados A/B/C y
+  hoja de muestra — 3 h de corrida recuperadas sin re-llamar al modelo.
+- Tabla (total, 219 HU): A candidata=175 aclaracion=2 no_aplicable=2 fallo=40 rf=256;
+  B candidata=204 aclaracion=3 no_aplicable=2 fallo=10 rf=274;
+  C candidata=204 aclaracion=2 no_aplicable=3 fallo=10 rf=300.
+  Marcadas(62): candidata A=52 B=59 C=60; limpias(157): candidata A=123 B=145 C=144.
+  ADVERTENCIA de lectura: casi todo el «mejora» bruto es artefacto de los 8 lotes fallidos de
+  A (40 HU que A no juzgó y B/C sí) — la descomposición por transiciones lo separa y está
+  en §11.2.
+
+### 11.2 Verificación humana del responsable (2026-12-08)
+
+- Muestra de 51 (semilla 20261208, control 15, fijada antes de mirar): 14 juzgables
+  (3 discrepancias reales de criterio + 2 `P1_FIELD_SUSPECT` + 9 control) y 37 fuera por
+  lotes fallidos (fallo ≠ discrepancia de criterio: no se juzgan).
+- Veredictos del responsable: `datasets/pyunml/manual_auditoria-f10-04.txt` (local);
+  transcritos a la hoja `datasets/pyunml/eval_f10-04_muestra.tsv` y al CSV commiteable sin
+  texto `docs/calibracion_resultados/eval_f10-04_veredictos.csv`; tabla calculada con código.
+- Tabla final sobre los 14 juzgados:
+  `brazo=A clasificacion=13/14 rf_rechazados=51 rf_parciales=19,50`
+  `brazo=B clasificacion=11/14 rf_parciales=19,20,50`
+  `brazo=C clasificacion=12/14 rf_rechazados=50 rf_parciales=19,20`
+- Métrica D-1: `mejora_marcadas B=0 C=0` — el único cambio real de criterio en las 62 marcadas
+  (US21:HU-111, «plan formal del negocio») fue rechazado por el humano: gana A
+  (`requiere_aclaracion`). `fallo_limpias`: B y C fabrican la duda de US28:HU-008
+  («ampliable» = RNF; el RF explícito es «agregar usuarios»). C además clasifica candidata sin
+  extraer RF en US28:HU-020. Único acierto fuera del diseño: C en US24:HU-024 (GDPR = RNF), HU
+  limpia sin issues — no atribuible al canal de advertencias. Fallos de fidelidad adicionales
+  del humano: RF «enviar» donde la HU pide «solicitar» (US21:HU-079, B/C) y RF no explícito en
+  la HU (US28:HU-027, A).
+
+### 11.3 Decisiones (responsable, 2026-12-08, con la tabla en mano)
+
+- **D-1 = A** — P2 NO consume las advertencias de P1: B y C no mejoran ninguna marcada y
+  añaden fallos en limpias; «se queda el actual» con números. PASO 2 no se ejecuta.
+- **D-2** — no aplica (solo existía si D-1 ≠ A).
+- **D-3** — aplicada: la frase de F10-02 §4.3 («P2 y el frontend ya saben leer `issues`»)
+  corregida por el revisor en el mismo pase (P2 no consume; canal disponible para el frontend).
+
+### 11.4 Revisión y cierre (revisor, 2026-12-08)
+
+- En vivo: suite 717 passed, 15 deselected (708 de la fase + 6 del banco + 3 de regresión del
+  revisor); diff de `0e510dd` auditado: solo los 2 archivos declarados, nada del «No tocar»,
+  tests existentes sin editar.
+- Arreglos del revisor al script (autorizados por el responsable en la misma sesión; árbol sin
+  commit): `dump_arm`/`write_sheet` crean su carpeta (`--report-only` sobre carpeta nueva ya no
+  cae — crash reproducido y testeado RED→GREEN), firma de caché orden-insensible (los docs en
+  cualquier orden comparten caché), línea `config` imprime `carpeta=`. +3 tests de regresión.
+- Artefactos: hoja y volcados locales en `datasets/pyunml/` (texto de terceros, jamás al
+  repo); CSV commiteable `docs/calibracion_resultados/eval_f10-04_veredictos.csv`.
+- Hallazgo derivado → semillero: la frontera RF/RNF/regla de negocio explica las 3
+  discrepancias reales y 2 fallos de fidelidad — promocionada a F10-05
+  (`issue_f10-05_criterios_rf_rnf_negocio.md`, redactada 2026-12-08).
