@@ -243,7 +243,7 @@ async def get_health_components(request: Request) -> StartupReport:
 |---|---|
 | `httpx.ConnectError/ConnectTimeout` (ollama, supabase vía postgrest) | `result=error detail="<clase>: <texto corto>" component=<afectado>` |
 | `postgrest`/`StorageApiError` | Igual, con el código HTTP en `detail` |
-| `ConfigurationError` (credenciales ausentes/incoherentes) | Igual que hoy (aborta siempre en cualquier modo: es un error de config, no de red) |
+| `ConfigurationError` (credenciales ausentes/incoherentes) | Igual que hoy (aborta siempre en cualquier modo: es un error de config, no de red). **Ajustado por F9-02** (`issue_f9-02_credenciales_opcionales_arranque.md`): en `soft`, la de las factories de LLM/embeddings degrada el arranque (componente en `error`) en vez de abortar; Supabase y `off`/`strict` siguen abortando |
 | Cualquier otra en un paso de construcción | `Arranque fallido en construcción component=<paso>` + se re-lanza (el traceback original se conserva con `logger.exception`) |
 
 `StartupCheckError` (nueva, en `core/errors.py`) **no** hereda de `AppError`: no es una respuesta

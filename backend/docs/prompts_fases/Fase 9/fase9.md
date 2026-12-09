@@ -58,6 +58,7 @@ bloqueado (y por qué) · ✅ revisado y cerrado (fecha).
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
 | F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | ✅ revisado y cerrado (2026-12-05) | 2026-12-05 | 2026-12-05 |
+| F9-02 | Credenciales del LLM/embeddings ausentes matan el arranque del despliegue; en `soft` deben degradar (obligatorias al usar, opcionales al arrancar) | [issue_f9-02_credenciales_opcionales_arranque.md](issue_f9-02_credenciales_opcionales_arranque.md) | alta | 🟡 implementado (2026-12-08), pendiente de revisión | 2026-12-07 | |
 
 ## 4. Decisiones de la fase
 
