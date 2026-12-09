@@ -1,0 +1,52 @@
+n,doc,code,pos,flags_p1,motivo,cat_A,cat_B,cat_C,ok_A,ok_B,ok_C,rf_ok_A,rf_ok_B,rf_ok_C,cambio_B,cambio_C,nota
+1,U27,HU-011,11,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+2,U27,HU-012,12,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+3,U27,HU-013,13,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+4,U27,HU-014,14,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+5,U27,HU-015,15,-,discrepancia+control,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+6,US21,HU-006,6,-,discrepancia,fallo,fallo,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+7,US21,HU-007,7,-,discrepancia,fallo,fallo,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+8,US21,HU-008,8,-,discrepancia,fallo,fallo,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+9,US21,HU-009,9,MISSING_BENEFIT,discrepancia,fallo,fallo,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+10,US21,HU-010,10,-,discrepancia+control,fallo,fallo,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+11,US21,HU-016,16,-,discrepancia,fallo,candidata_funcional,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+12,US21,HU-017,17,-,discrepancia,fallo,candidata_funcional,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+13,US21,HU-018,18,-,discrepancia,fallo,candidata_funcional,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+14,US21,HU-019,19,-,discrepancia,fallo,candidata_funcional,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+15,US21,HU-020,20,-,discrepancia,fallo,candidata_funcional,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+16,US21,HU-024,24,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+17,US21,HU-042,42,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+18,US21,HU-053,53,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+19,US21,HU-071,71,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,parcial,parcial,parcial,,,"RF2: verbo bien, contenido demasiado amplio — debe limitarse a los archivos relacionados con el trabajo académico (los tres brazos)"
+20,US21,HU-079,79,P1_FIELD_SUSPECT,field_suspect,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,parcial,parcial,,,RF2 de B/C empieza en «enviar»; debía ser «solicitar» (A sí lo redacta así)
+21,US21,HU-081,81,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+22,US21,HU-082,82,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+23,US21,HU-083,83,-,discrepancia,fallo,requiere_aclaracion,requiere_aclaracion,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+24,US21,HU-084,84,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+25,US21,HU-085,85,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+26,US21,HU-088,88,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+27,US21,HU-094,94,P1_FIELD_SUSPECT,field_suspect,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+28,US21,HU-111,111,MISSING_BENEFIT,discrepancia,requiere_aclaracion,candidata_funcional,candidata_funcional,si,no,no,-,-,-,rechazado,rechazado,Gana A: el plan formal lo sostiene el negocio; el sistema a lo sumo consultaría/verificaría su existencia y ni eso queda claro — HU ambigua
+29,US24,HU-006,6,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+30,US24,HU-007,7,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+31,US24,HU-008,8,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+32,US24,HU-009,9,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+33,US24,HU-010,10,MISSING_BENEFIT,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+34,US24,HU-018,18,-,control,fallo,fallo,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+35,US24,HU-020,20,-,control,fallo,fallo,fallo,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+36,US24,HU-024,24,-,discrepancia,requiere_aclaracion,requiere_aclaracion,no_aplicable,no,no,si,-,-,-,,aprobado,Gana C: GDPR = requisito NO funcional (cumplimiento/calidad). No atribuible al canal de flags: la HU estaba limpia
+37,US28,HU-001,1,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+38,US28,HU-002,2,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+39,US28,HU-003,3,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+40,US28,HU-004,4,-,discrepancia+control,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+41,US28,HU-005,5,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+42,US28,HU-006,6,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,si,si,si,,,
+43,US28,HU-008,8,-,discrepancia,candidata_funcional,requiere_aclaracion,requiere_aclaracion,si,no,no,-,-,-,rechazado,rechazado,Gana A: RF = permitir agregar nuevos usuarios; «ampliable» = RNF de escalabilidad; el mecanismo de incorporación se resuelve después (clusters). B/C fabrican duda
+44,US28,HU-009,9,-,control,no_aplicable,no_aplicable,no_aplicable,si,si,si,si,si,si,,,RNF de capacidad/rendimiento — no_aplicable correcto en los tres
+45,US28,HU-011,11,-,discrepancia+control,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+46,US28,HU-012,12,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+47,US28,HU-013,13,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+48,US28,HU-014,14,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+49,US28,HU-015,15,-,discrepancia,fallo,candidata_funcional,candidata_funcional,,,,,,,,,lote fallido en algún brazo — fuera de la verificación humana
+50,US28,HU-020,20,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,parcial,parcial,no,,,RF1 («conocer horario y restricciones») no deja explícita la funcionalidad (A/B); RF2 bien. C clasifica candidata sin extraer ningún RF
+51,US28,HU-027,27,-,control,candidata_funcional,candidata_funcional,candidata_funcional,si,si,si,no,si,si,,,"Ganan B/C: el RF2 de A («indicar cuándo están encendidos») no está explícito en la HU — es motivo/beneficio, no acción del sistema"
