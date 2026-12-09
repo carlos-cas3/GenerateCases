@@ -18,6 +18,12 @@ actualiza este issue EN SITIO al terminar; el agente NO corre el banco — redac
 veredictos, calcula tablas con código y, en la revisión, solo regenera offline con
 `--report-only` (segundos, sin LLM).
 
+Dentro del lado del implementador, la subdivisión es la misma: su propio agente de código puede
+leer la issue, escribir `eval_p2_rubric.py` + tests, correr los tests offline (fakes, sin LLM)
+y transcribir la tabla a §11; pero LANZAR la corrida en su terminal, CONFIRMAR que terminó
+(tabla en pantalla, `invalidas` bajos, `.json` presentes), pasar el `--report-only` de control y
+ENTREGAR las cachés son pasos humanos suyos — nada de «terminado» sin esa evidencia en mano.
+
 ## 1. Contexto (con `archivo:línea`)
 
 - Prompt actual de P2: `ai_service/pipeline/prompts/texts/p2_requirements.md` (161 líneas),
