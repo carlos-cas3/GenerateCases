@@ -1,6 +1,6 @@
 # Issue F9-03 — Despliegue en Render sin torch: proveedor de embeddings por entorno y build liviano
 
-> **Estado:** 🔲 sin empezar.
+> **Estado:** 🟡 implementado en repo (2026-12-09), pendiente de revisión y de los pasos del dashboard de Render (§4.2 pasos 1–2 y build command) — ver «Estado de implementación» al final.
 > **Prioridad:** alta — bloquea la demo del sistema desplegado (generación end-to-end en el plan
 > gratuito de Render, 512 MB / 0.1 CPU).
 > **Depende de:** nada de código nuevo. Reusa lo ya construido: checks de arranque `soft` y
@@ -252,13 +252,13 @@ P3/P4, `requirements.txt`, `.env.example`, `schema.sql`, RPC, frontend.
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] `requirements-render.txt` creado según §4.1 y `test_requirements_render.py` verde.
+- [x] `requirements-render.txt` creado según §4.1 y `test_requirements_render.py` verde.
 - [ ] `/health/components` en Render: status `ok`, embeddings `config_only`, sin secretos
       (evidencia en §11).
 - [ ] Log del build de Render sin torch/sentence-transformers.
 - [ ] Generación end-to-end desde el SPA (doc mediano) → `completed`, id anotado.
-- [ ] Local intacto: suite rápida verde; arranque local sigue cargando all-mpnet.
-- [ ] Fila de §3 de `fase9.md` actualizada.
+- [x] Local intacto: suite rápida verde; arranque local sigue cargando all-mpnet (cero diffs en `config.py`/factory/`requirements.txt`; default `local` intacto).
+- [x] Fila de §3 de `fase9.md` actualizada.
 
 ---
 
@@ -281,5 +281,61 @@ P3/P4, `requirements.txt`, `.env.example`, `schema.sql`, RPC, frontend.
 
 ## 11. Estado de implementación
 
-*(No va en la plantilla inicial — la añade quien implementa al terminar: fecha, archivos
-tocados, output real de `pytest`, desviaciones y evidencia de los pasos de Render.)*
+**Fecha:** 2026-12-09 · **Estado:** 🟡 implementado en repo, pendiente de revisión. Los pasos de
+dashboard de Render (§4.2) requieren las credenciales del responsable y **no** se han aplicado
+desde esta sesión.
+
+### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
+
+| Archivo | Qué se hizo |
+|---|---|
+| `backend/requirements-render.txt` | **Nuevo.** Exactamente la lista de §4.1 (mismos rangos que `requirements.txt:2-19`), sin `sentence-transformers` ni deps de tests, con cabecera que indica el build command y remite a este issue. |
+| `backend/README.md` | §9: párrafo «Dos archivos de dependencias» — local `requirements.txt` (completo, all-mpnet), Render `requirements-render.txt` (liviano) con las variables del dashboard, el estado `degraded` en rollback parcial y la regla de no comparar vectores 768/1536 (§1.4). |
+| `backend/tests/test_requirements_render.py` | **Nuevo.** Guard offline de §6.2: parsea nombres de paquete normalizados (PEP 503, sin extras/versiones/comentarios); existe el archivo, núcleo runtime completo (10 paquetes parametrizados), sin `sentence-transformers`/`torch`, sin deps de tests (prefijos `pytest`, `pyyaml`, `jsonschema`, `rfc3339`). |
+
+Sin cambios en `config.py`, `embeddings_factory.py`, clientes, P3/P4, `requirements.txt`,
+`.env.example`, `schema.sql`, RPC, frontend ni CI. Decisiones: D-1 y D-2 respetadas (dualidad por
+entorno; segundo archivo aditivo). D-3 y D-4 confirmadas al implementar (orden variables → build;
+deps de tests fuera del despliegue).
+
+### Output real de pytest
+
+Tests de este issue (`python -m pytest tests/test_requirements_render.py -v`, desde `backend/`):
+
+```
+tests/test_requirements_render.py::test_render_requirements_file_exists PASSED [  6%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[fastapi] PASSED [ 12%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[supabase] PASSED [ 18%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[openai] PASSED [ 25%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[anthropic] PASSED [ 31%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[httpx] PASSED [ 37%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[hdbscan] PASSED [ 43%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[numpy] PASSED [ 50%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[pdfplumber] PASSED [ 56%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[python-docx] PASSED [ 62%]
+tests/test_requirements_render.py::test_render_requirements_has_runtime_core[python-multipart] PASSED [ 68%]
+tests/test_requirements_render.py::test_render_requirements_excludes_heavy_chain PASSED [ 75%]
+tests/test_requirements_render.py::test_render_requirements_excludes_test_deps[pytest] PASSED [ 81%]
+tests/test_requirements_render.py::test_render_requirements_excludes_test_deps[pyyaml] PASSED [ 87%]
+tests/test_requirements_render.py::test_render_requirements_excludes_test_deps[jsonschema] PASSED [ 93%]
+tests/test_requirements_render.py::test_render_requirements_excludes_test_deps[rfc3339] PASSED [100%]
+============================= 16 passed in 0.15s ==============================
+```
+
+Suite rápida completa (`python -m pytest -q`, desde `backend/`):
+
+```
+744 passed, 15 deselected in 55.69s
+```
+
+### Pendiente (responsable, dashboard de Render — §4.2 / §6.3)
+
+Los tres ítems de §9 sin marcar dependen de estos pasos; anotar aquí su evidencia al aplicarlos:
+
+1. `curl https://<URL-RENDER>/api/v1/health/components` → estado previo.
+2. Variables: `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY=<clave>`, `FRONTEND_ORIGINS`
+   con el origen exacto del SPA, `STARTUP_CHECKS=soft` → repetir el `curl` (esperado: `ok`,
+   embeddings `config_only`, sin secretos).
+3. Tras mergear: build command `pip install -r requirements-render.txt` → log del build sin
+   torch/sentence-transformers.
+4. Generación end-to-end desde el SPA con doc mediano → `completed` (anotar id).

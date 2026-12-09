@@ -437,6 +437,13 @@ Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igua
 - `EMBEDDINGS_TIMEOUT_SECONDS` (por defecto 60, solo proveedores remotos).
 - `CLUSTERING_ALGORITHM`: `hdbscan` (único valor en v1). Detalle en `docs/prompts_fases/Fase 3/issue_resolver_embeddings.md`.
 
+**Dos archivos de dependencias (Fase 9, `issue_f9-03_embeddings_render.md`).** Los embeddings siguen la misma dualidad por entorno que el LLM:
+
+- **Local / experimento**: `pip install -r requirements.txt` — conjunto completo, incluye `sentence-transformers` (torch) para `EMBEDDINGS_PROVIDER=local` con `all-mpnet-base-v2`, y las deps de tests.
+- **Render (demo desplegada)**: build command `pip install -r requirements-render.txt` — mismo núcleo runtime **sin** torch ni deps de tests (el plan gratuito tiene 512 MB y el modelo local no cabe). Requiere en el dashboard `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `FRONTEND_ORIGINS` con el origen exacto del SPA y `STARTUP_CHECKS=soft`. Con el build liviano y `EMBEDDINGS_PROVIDER=local` el servicio arranca `degraded` y las generaciones fallan en P3.
+
+Los vectores de ambos proveedores (768 vs 1536 dimensiones) no son comparables: corridas de la demo y del experimento local no se comparan entre sí. `tests/test_requirements_render.py` evita que el archivo liviano derive (núcleo completo, sin torch, sin deps de tests).
+
 El comando de instalación debe ajustarse al archivo de dependencias real del repositorio. Si la aplicación expone `app` en `ai_service/main.py`, también puede iniciarse con:
 
 ```bash

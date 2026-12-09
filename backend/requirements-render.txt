@@ -1,0 +1,19 @@
+# Dependencias del despliegue en Render (Fase 9, issue_f9-03_embeddings_render.md).
+# Núcleo runtime de requirements.txt SIN sentence-transformers (torch) y SIN deps de tests.
+# El despliegue usa EMBEDDINGS_PROVIDER=openai, así que torch nunca se importa.
+# Local/experimento: usar requirements.txt (conjunto completo, all-mpnet local).
+# Build command de Render: pip install -r requirements-render.txt
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3
+supabase>=2.10,<3.0
+python-multipart>=0.0.9
+openai>=1.40,<3.0
+anthropic>=0.34,<1.0
+httpx>=0.27
+pdfplumber>=0.11,<1.0
+python-docx>=1.1,<2.0
+# P4 real (clustering) los necesita aunque los embeddings sean remotos.
+hdbscan>=0.8.33
+numpy>=1.26
