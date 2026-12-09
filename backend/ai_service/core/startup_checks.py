@@ -114,6 +114,11 @@ def config_only_component(name: str, provider: str) -> KnownComponent:
     )
 
 
+def config_error_component(name: str, detail: str) -> KnownComponent:
+    """Construcción fallida por configuración y tolerada en `soft` (F9-02): componente en `error`."""
+    return KnownComponent(check="config", status=ComponentStatus(name=name, status="error", detail=detail))
+
+
 def llm_component(settings: Settings) -> StartupComponent:
     """Verificación del LLM según el proveedor configurado."""
     if settings.llm_provider == "ollama" and settings.llm_base_url:
