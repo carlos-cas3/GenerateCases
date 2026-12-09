@@ -1,0 +1,36 @@
+Fixture sintético de F10-01 (commiteable): variantes de la declaración canónica que el corpus
+real (PyUNML, no commiteable) trae o podría traer. Lo usa tests/test_p1_normalize.py y sirve
+de entrada de CI para scripts/eval_p1_capture.py.
+
+## Historia 1
+Como bibliotecario, deseo retirar un artículo del repositorio cuando el autor lo solicite.
+
+## Historia 2
+Como equipo de soporte, queremos exportar los registros, para revisarlos sin conexión.
+
+## Historia 3
+Como investigador, quiero recopilar mis publicaciones en un único sitio, de modo que pueda difundir mi trabajo.
+
+## Historia 4
+Como analista, quiero datos clínicos para poder analizarlos.
+
+## Historia 5
+Como paciente, quiero poder renovar mis recetas de medicamentos.
+
+## Historia 6
+Como persona queriendo ayuda, quiero contactar al soporte, para que resuelvan mi incidencia.
+
+## Historia 7
+Como administrador, necesito bloquear cuentas inactivas con el fin de reducir riesgos.
+
+## Historia 8
+Como usuario invitado, me gustaría ver el catálogo sin registrarme, para decidir si me registro.
+
+## Historia 9
+Como cliente, deseo cancelar el pedido que ya no quiero, para recuperar el dinero.
+
+## Historia 10
+Como médico, quiero redactar recetas para pacientes.
+
+## Notas de la reunión
+Se habló del presupuesto y de las vacaciones.

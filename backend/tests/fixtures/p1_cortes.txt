@@ -1,0 +1,43 @@
+Fixture sintético de F10-03 (commiteable): los PATRONES de los 6 cortes tempranos de la auditoría
+de F10-02 §11.4, parafraseados (no es texto de terceros), más casos bien cortados que ninguna
+regla debe cambiar. Entrada de CI para scripts/eval_p1_cut.py; veredictos en
+tests/fixtures/p1_cortes_veredictos.csv.
+
+## Historia 1
+Como coordinador de proyectos, quiero tener un espacio común para reunir y publicar documentos del equipo, con opciones de acceso privado y público.
+
+## Historia 2
+Como autora, quiero que mis artículos aparezcan primero en los buscadores, porque así gano visibilidad.
+
+## Historia 3
+Como visitante, quiero localizar guías de estudio sobre un área concreta, que puedo aprovechar para preparar mis clases y talleres.
+
+## Historia 4
+Como responsable de respaldos, quiero tener la garantía de que las réplicas se verifican a diario para descubrir alteraciones, y que si aparecen, hay una forma de recuperar la versión buena.
+
+## Historia 5
+Como gestor de inventario, quiero tener una herramienta para consultar el estado de todos los equipos registrados.
+
+## Historia 6
+Como administradora, quiero ocultar ciertos campos para que los clientes no los vean, de modo que nadie acceda a datos ajenos.
+
+## Historia 7
+Como analista, quiero exportar los registros para revisarlos sin conexión.
+
+## Historia 8
+Como cliente, quiero recibir avisos, para saber si algo cambia.
+
+## Historia 9
+Como docente, quiero marcar el informe para que no se envíe por correo debido a un error.
+
+## Historia 10
+Como usuario, quiero compartir archivos grandes de manera que se puedan descargar, para cumplir con los requisitos.
+
+## Historia 11
+Como paciente, quiero tener una agenda, para poder ver mi próxima cita.
+
+## Historia 12
+Como bibliotecario, quiero mover una colección para poder atender la petición del propietario.
+
+## Historia 13
+Como bibliotecario, quiero retirar un artículo del repositorio.
