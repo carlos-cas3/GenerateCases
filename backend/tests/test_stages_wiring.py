@@ -1,6 +1,7 @@
 """Cableado de P1–P6 reales (T-F4-04, T-F5-03, T-F6-02, T-F7-07) y flujo HTTP extremo a extremo con fakes."""
 
 import json
+import logging
 from collections.abc import Iterator
 from typing import Any
 
@@ -115,10 +116,12 @@ def test_build_p1_config_rejects_unknown_rules_version() -> None:
         build_p1_config(make_settings(p1_rules_version="v9"))
 
 
-def test_build_p1_config_accepts_v3_and_default_stays_v2() -> None:
+def test_build_p1_config_default_is_v4_and_accepts_rollback() -> None:
+    # F10-01 D-3 (2026-12-06): default v3; F10-03 D-2 (2026-12-07): default v4. v3/v2 = rollback.
+    assert build_p1_config(make_settings(p1_rules_version="v2")).rules_version == "v2"
     assert build_p1_config(make_settings(p1_rules_version="v3")).rules_version == "v3"
-    assert build_p1_config(make_settings()).rules_version == "v2"
-    assert Settings.model_fields["p1_rules_version"].default == "v2"
+    assert build_p1_config(make_settings()).rules_version == "v4"
+    assert Settings.model_fields["p1_rules_version"].default == "v4"
 
 
 def test_build_configs_from_settings() -> None:
@@ -126,7 +129,7 @@ def test_build_configs_from_settings() -> None:
     p1 = build_p1_config(settings)
     p2 = build_p2_config(settings)
 
-    assert (p1.rules_version, p1.language, p1.story_delimiter_pattern, p1.max_story_chars) == ("v2", "es", r"^##\s+.+$", 5000)
+    assert (p1.rules_version, p1.language, p1.story_delimiter_pattern, p1.max_story_chars) == ("v4", "es", r"^##\s+.+$", 5000)
     assert (p2.llm.provider, p2.llm.model, p2.max_stories_per_call, p2.max_retries, p2.prompt_version) == (
         "openai", "gpt-x", 3, 1, "v1",
     )
@@ -258,7 +261,7 @@ def real_client_factory(store: InMemoryStore) -> Iterator[Any]:
     storage = FakeDocumentStorage(objects={f"{DOCUMENT_ID}/{DOCUMENT_NAME}": DOCUMENT.encode("utf-8")})
 
     def factory(
-        llm_answers: list[Any], embeddings: Any = (), clusterings: Any = (), **settings: Any
+        llm_answers: list[Any], embeddings: Any = (), clusterings: Any = (), *, inject_llm: bool = True, **settings: Any
     ) -> TestClient:
         app = create_app(
             make_settings(pipeline_stages="real", llm_model="modelo-x", **settings),
@@ -266,7 +269,7 @@ def real_client_factory(store: InMemoryStore) -> Iterator[Any]:
             documents_repository=InMemoryDocumentsRepository(store),
             documents_storage=storage,
             pipeline_results_repository=InMemoryPipelineResultsRepository(store),
-            llm_client=FakeLlmClient(llm_answers),
+            llm_client=FakeLlmClient(llm_answers) if inject_llm else None,
             embeddings_client=FakeEmbeddingsClient(embeddings),
             clustering_client=FakeClusteringClient(clusterings),
             extractor=FakeDocumentExtractor([DOCUMENT]),
@@ -461,3 +464,26 @@ def test_invalid_llm_output_fails_generation_at_p2(real_client_factory) -> None:
     assert stages["p1"]["status"] == "completed"
     assert stages["p2"]["status"] == "failed" and stages["p2"]["error_code"] == "LLM_INVALID_OUTPUT"
     assert all(stages[k]["status"] == "pending" for k in ("p3", "p4", "p5", "p6", "p7"))
+
+
+def test_generation_with_unconfigured_llm_fails_at_p2(
+    real_client_factory, store: InMemoryStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    """F9-02: sin LLM_API_KEY el servicio arranca (soft) y la generación falla en P2, no en el arranque."""
+    caplog.set_level(logging.INFO)
+    client = real_client_factory([], inject_llm=False, llm_provider="openai", llm_api_key="", startup_checks="soft")
+    assert client.get("/api/v1/health/components").json()["status"] == "degraded"
+
+    generation_id = client.post(URL, json={"document_id": str(DOCUMENT_ID)}).json()["id"]
+    body = client.get(f"{URL}/{generation_id}").json()
+
+    assert body["status"] == "failed", body
+    stages = _stages(body)
+    assert stages["p1"]["status"] == "completed"
+    assert stages["p2"]["status"] == "failed"
+    assert stages["p2"]["error_code"] == "LLM_UNAVAILABLE"
+    assert all(stages[k]["status"] == "pending" for k in ("p3", "p4", "p5", "p6", "p7"))
+    assert any(
+        record.getMessage().startswith("P2 fallo del LLM ") and record.getMessage().endswith("code=LLM_NOT_CONFIGURED")
+        for record in caplog.records
+    )

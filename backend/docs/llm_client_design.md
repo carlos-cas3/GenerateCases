@@ -258,6 +258,16 @@ aplicado a la factory.
 > reintentos los decidirá la etapa, no el SDK. La factory valida que exista
 > `LLM_API_KEY` (OpenAI/Anthropic) o `LLM_BASE_URL` (Ollama) y lanza
 > `ConfigurationError` si falta.
+>
+> **Implementado (Fase 9, F9-02, 2026-12-08):** la factory **sigue lanzando**
+> `ConfigurationError`; quien la tolera es `main.py`. Con `STARTUP_CHECKS=soft`
+> el `lifespan` captura ese error (y el de `EmbeddingsClientFactory`), registra
+> `Arranque degradado component=llm|embeddings`, construye un cliente de reserva
+> (`clients/unconfigured.py`: `UnconfiguredLlmClient`/`UnconfiguredEmbeddingsClient`,
+> que lanzan `LlmNotConfiguredError`/`EmbeddingsNotConfiguredError` al usarse) y
+> reporta el componente en `error` en `/health/components`. P2/P6/P3 lo tratan
+> como un proveedor caído. Con `strict` u `off` el arranque aborta como antes.
+> Regla operativa: credenciales obligatorias para generar, opcionales para arrancar.
 
 ---
 

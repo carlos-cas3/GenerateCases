@@ -16,12 +16,14 @@ from ai_service.clients.llm_factory import LlmClientFactory
 from ai_service.clients.llm_fake import FakeLlmClient
 from ai_service.clients.ollama_llm import OllamaLlmClient
 from ai_service.clients.openai_llm import OpenAILlmClient
+from ai_service.clients.unconfigured import UnconfiguredLlmClient
 from ai_service.config import Settings
 from ai_service.core.errors import (
     ConfigurationError,
     LlmContextLengthError,
     LlmError,
     LlmInvalidResponseError,
+    LlmNotConfiguredError,
     LlmRateLimitError,
 )
 from ai_service.main import create_app
@@ -111,20 +113,34 @@ def test_factory_imports_are_lazy() -> None:
     assert out.stdout.strip() == "[]"
 
 
-def test_app_startup_fails_without_llm_configuration(store: Any) -> None:
+@pytest.mark.parametrize("mode", ["off", "strict"])
+def test_app_startup_fails_without_llm_configuration(store: Any, mode: str) -> None:
+    # En `soft` arranca degradado (F9-02, `test_main_startup.py`); fuera de `soft` aborta.
     from fastapi.testclient import TestClient
 
     from ai_service.repositories.in_memory import InMemoryDocumentsRepository, InMemoryGenerationsRepository
     from tests.factories import FakeDocumentStorage
 
     app = create_app(
-        make_settings(llm_provider="openai", llm_api_key=""),
+        make_settings(llm_provider="openai", llm_api_key="", startup_checks=mode),
         generations_repository=InMemoryGenerationsRepository(store),
         documents_repository=InMemoryDocumentsRepository(store),
         documents_storage=FakeDocumentStorage(),
     )
     with pytest.raises(ConfigurationError), TestClient(app):
         pass
+
+
+async def test_unconfigured_llm_client_raises_on_use_and_closes_as_noop() -> None:
+    client = UnconfiguredLlmClient("ConfigurationError: LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai.")
+
+    with pytest.raises(LlmNotConfiguredError) as raised:
+        await client.complete(LlmRequest(prompt="hola", model="m"))
+
+    assert isinstance(raised.value, LlmError)  # las etapas lo tratan como un proveedor caído
+    assert raised.value.code == "LLM_NOT_CONFIGURED"
+    assert "LLM_API_KEY es obligatoria" in raised.value.message
+    assert await client.aclose() is None
 
 
 def test_injected_llm_client_is_exposed_and_not_closed(client: Any) -> None:

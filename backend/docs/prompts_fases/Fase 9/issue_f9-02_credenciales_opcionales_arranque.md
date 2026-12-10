@@ -1,6 +1,6 @@
 # Issue F9-02 — Credenciales del LLM/embeddings ausentes: degradar el arranque en `soft`
 
-> **Estado:** 🔲 sin empezar.
+> **Estado:** 🟡 implementado (2026-12-08), pendiente de revisión — ver «Estado de implementación» al final.
 > **Prioridad:** alta — el despliegue real en Render muere hoy por esto.
 > **Depende de:** F9-01 (hereda el mapa de logs de arranque, el `StartupReport` y los modos
 > `off/soft/strict`; su fila de §4.7 «aborta siempre» se ajusta aquí, cita hacia atrás).
@@ -253,16 +253,16 @@ Suite rápida (nada gated):
 
 ## 9. Criterios de cierre
 
-- [ ] Objetivos 1–4 cubiertos por los tests de §6 (suite rápida verde).
-- [ ] `test_factory_requires_api_key` y `test_factory_builds_each_provider` sin editar.
-- [ ] Demo con config real menos LLM key: arranque local con `LLM_PROVIDER=openai` y
+- [x] Objetivos 1–4 cubiertos por los tests de §6 (suite rápida verde).
+- [x] `test_factory_requires_api_key` y `test_factory_builds_each_provider` sin editar.
+- [x] Demo con config real menos LLM key: arranque local con `LLM_PROVIDER=openai` y
       `LLM_API_KEY` vacía → servicio arriba `degraded`, `/health/components` con `llm`
       `error` y sin secretos en el payload.
-- [ ] `README.md`, `.env.example` y `docs/llm_client_design.md` dicen lo mismo que el código.
-- [ ] Nota de ajuste en F9-01 §4.7. La fila de §3 de `fase9.md` (creada junto a este issue)
+- [x] `README.md`, `.env.example` y `docs/llm_client_design.md` dicen lo mismo que el código.
+- [x] Nota de ajuste en F9-01 §4.7. La fila de §3 de `fase9.md` (creada junto a este issue)
       pasa a 🟡 junto con la cabecera, y «Estado de implementación» queda al final con el
       output real de pytest (workflow §2 de la fase).
-- [ ] Ningún archivo del «No tocar» en el diff.
+- [x] Ningún archivo del «No tocar» en el diff.
 
 ---
 
@@ -275,3 +275,97 @@ Suite rápida (nada gated):
 | `llm_factory.py:54,65-68`, `embeddings_factory.py:45-48` | Los `ConfigurationError` de credenciales (no se tocan) |
 | `fase9.md` §2/§5 | Workflow de issues y plantilla; D-F9-3 (sin cambios de contrato) |
 | `docs/llm_client_design.md` §Factory | Rol validador de la factory, conservado |
+
+---
+
+## Estado de implementación
+
+**Fecha:** 2026-12-08 · **Estado:** 🟡 implementado, pendiente de revisión (sesión nueva, flujo §2 de la fase).
+
+### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
+
+| Archivo | Qué se hizo |
+|---|---|
+| `ai_service/main.py` | `_degraded_detail_or_raise(settings, component, exc, secrets)` (D-1): fuera de `soft` re-lanza; en `soft` registra `Arranque degradado component=<c> detail="…"` y devuelve el detail tachado. Pasos `llm` y `embeddings` envueltos en `try/except ConfigurationError` → cliente de reserva + `config_error_component`; el `else` conserva `llm_component`/`embeddings_component`. `closers.push_async_callback` quedó después del `try` (cubre real y reserva). Imports de `ConfigurationError` y `config_error_component`. |
+| `ai_service/clients/unconfigured.py` | **Nuevo.** `UnconfiguredLlmClient` / `UnconfiguredEmbeddingsClient`: lanzan el subtipo con el detail en cada uso; `aclose` no-op. |
+| `ai_service/core/errors.py` | `LlmNotConfiguredError(LlmError)` code `LLM_NOT_CONFIGURED`; `EmbeddingsNotConfiguredError(EmbeddingsError)` code `EMBEDDINGS_NOT_CONFIGURED`. |
+| `ai_service/core/startup_checks.py` | `config_error_component(name, detail)` → `KnownComponent(check="config", status=error)`. |
+| `tests/test_main_startup.py` | `test_llm_without_api_key_starts_degraded_in_soft_mode` (parametrizado openai/anthropic/ollama), `test_remote_embeddings_without_api_key_starts_degraded_in_soft_mode`, `test_llm_without_api_key_aborts_outside_soft_mode[off/strict]`. |
+| `tests/test_stages_wiring.py` | `real_client_factory(..., inject_llm=True)` + `test_generation_with_unconfigured_llm_fails_at_p2`. |
+| `tests/test_llm_clients.py`, `tests/test_embeddings_clients.py` | Unitarios de los clientes de reserva; `test_app_startup_fails_without_llm/embeddings_configuration` parametrizados a `off`/`strict` (única edición sobre tests existentes). `test_factory_requires_api_key` y `test_factory_builds_each_provider` sin editar. |
+| `README.md`, `.env.example`, `docs/llm_client_design.md` | «Obligatoria para generar, opcional para arrancar (`soft`)» (D-5); nota «Implementado (F9-02)» en §Factory del diseño. |
+| `issue_f9-01_diagnostico_arranque.md` | Nota «Ajustado por F9-02» en la fila `ConfigurationError` de §4.7. |
+
+### Output real de pytest
+
+Suite rápida completa (`python -m pytest -q`, desde `backend/`):
+
+```
+646 passed, 15 deselected in 24.00s
+```
+
+(+11 respecto de los 635 de F9-01: 5 nuevos en `test_main_startup.py`, 1 en `test_stages_wiring.py`, 2 unitarios de reserva, y +2 por parametrizar los dos tests de aborto existentes.)
+
+Tests de este issue y de la factory (`-v`, filtrados):
+
+```
+tests/test_main_startup.py::test_llm_without_api_key_starts_degraded_in_soft_mode[openai-LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai.] PASSED
+tests/test_main_startup.py::test_llm_without_api_key_starts_degraded_in_soft_mode[anthropic-LLM_API_KEY es obligatoria cuando LLM_PROVIDER=anthropic.] PASSED
+tests/test_main_startup.py::test_llm_without_api_key_starts_degraded_in_soft_mode[ollama-LLM_BASE_URL es obligatoria cuando LLM_PROVIDER=ollama.] PASSED
+tests/test_main_startup.py::test_remote_embeddings_without_api_key_starts_degraded_in_soft_mode PASSED
+tests/test_main_startup.py::test_llm_without_api_key_aborts_outside_soft_mode[off] PASSED
+tests/test_main_startup.py::test_llm_without_api_key_aborts_outside_soft_mode[strict] PASSED
+tests/test_stages_wiring.py::test_generation_with_unconfigured_llm_fails_at_p2 PASSED
+tests/test_llm_clients.py::test_factory_builds_each_provider PASSED
+tests/test_llm_clients.py::test_factory_requires_api_key[openai] PASSED
+tests/test_llm_clients.py::test_factory_requires_api_key[anthropic] PASSED
+tests/test_llm_clients.py::test_app_startup_fails_without_llm_configuration[off] PASSED
+tests/test_llm_clients.py::test_app_startup_fails_without_llm_configuration[strict] PASSED
+tests/test_llm_clients.py::test_unconfigured_llm_client_raises_on_use_and_closes_as_noop PASSED
+tests/test_embeddings_clients.py::test_app_startup_fails_without_embeddings_configuration[off] PASSED
+tests/test_embeddings_clients.py::test_app_startup_fails_without_embeddings_configuration[strict] PASSED
+tests/test_embeddings_clients.py::test_unconfigured_embeddings_client_raises_on_use_and_closes_as_noop PASSED
+```
+
+### Demo con config real (§9)
+
+`.env` local real (Supabase + embeddings locales) con `LLM_PROVIDER=openai`, `LLM_API_KEY=` y
+`PIPELINE_STAGES=real`, arrancado con `uvicorn ai_service.main:app`. Líneas del servicio
+(se omiten traceback y logs de Hugging Face):
+
+```
+INFO ai_service.main Arranque iniciado pipeline_stages=real llm_provider=openai embeddings_provider=local checks=soft
+INFO ai_service.main Componente construido component=supabase_db ms=303 result=ok
+INFO ai_service.main Componente construido component=supabase_storage bucket=docs_testgen ms=0 result=ok
+ERROR ai_service.main Arranque fallido en construcción component=llm provider=openai ms=3466 result=error detail="ConfigurationError: LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai."
+WARNING ai_service.main Arranque degradado component=llm detail="ConfigurationError: LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai."
+INFO ai_service.main Componente construido component=embeddings provider=local model=all-mpnet-base-v2 ms=78928 result=ok
+INFO ai_service.main Componente construido component=clustering algorithm=hdbscan ms=585 result=ok
+INFO ai_service.main Componente construido component=extractor ms=0 result=ok
+ERROR ai_service.core.startup_checks Verificación component=llm check=config ms=- result=error detail="ConfigurationError: LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai."
+INFO ai_service.core.startup_checks Verificación component=embeddings check=model_load ms=78928 result=ok detail="modelo cargado: all-mpnet-base-v2"
+INFO ai_service.core.startup_checks Verificación component=supabase_storage check=bucket_list ms=1111 result=ok detail="bucket=docs_testgen"
+INFO ai_service.core.startup_checks Verificación component=supabase_db check=ping ms=2334 result=ok detail=""
+INFO ai_service.main Recuperación de arranque generaciones_interrumpidas=0 ms=228
+INFO ai_service.main Componente construido component=pipeline stages=real ms=2 result=ok
+WARNING ai_service.main Servicio iniciado checks=ok:3 error:1 ms_total=88095 status=degraded
+```
+
+`GET /api/v1/health` → `{"status":"ok"}`. `GET /api/v1/health/components` → `status=degraded`,
+`supabase_db`/`supabase_storage`/`embeddings` en `ok` y
+`{"name":"llm","status":"error","latency_ms":null,"detail":"ConfigurationError: LLM_API_KEY es obligatoria cuando LLM_PROVIDER=openai."}`.
+Comprobado por script que ningún valor `*KEY*` del `.env` aparece en el payload. La secuencia
+coincide con §4.5.
+
+### Desviaciones y observaciones
+
+- **Test 1 parametrizado** a `openai`/`anthropic`/`ollama` (sin `LLM_BASE_URL`): cubre en un
+  solo test el caso Ollama del objetivo 2, que §6 no listaba aparte.
+- **Paso `embeddings`**: el `_StartupStep` se instancia antes del `try` (en vez de `with … as
+  step`) para poder leer `step.ms` en el `else`; el comportamiento y el log son los mismos.
+- **Observación (sin cambio):** con `PIPELINE_STAGES=stub` el lifespan no verifica nada
+  (F9-01 §4.3), así que el `config_error_component` se descarta y el reporte puede quedar `ok`
+  aunque falte la clave. Las etapas stub no usan el LLM, así que no tiene efecto funcional;
+  conviene tenerlo presente junto al hallazgo de `stub` del semillero §6 de `fase9.md`.
+- El e2e de P3 sin embeddings configurados no se añadió (no lo pide §6); lo cubren el
+  unitario del cliente de reserva y el subtipo de `EmbeddingsError`.

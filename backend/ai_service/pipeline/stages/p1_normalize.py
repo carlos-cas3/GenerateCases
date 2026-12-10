@@ -44,10 +44,17 @@ from ai_service.schemas.generations import StageKey, StageWarning
 logger = logging.getLogger(__name__)
 
 # La declaración canónica (`plantilla_hu.md` §2) la estructura el parser puro `p1_statement`,
-# versionado por `P1Config.rules_version` (v1, v2, v3).
+# versionado por `P1Config.rules_version` (v1, v2, v3, v4).
 SECTION_HEADER = re.compile(r"^###\s+(.+?)\s*#*\s*$", re.MULTILINE)
 UNRESOLVED_REASON = "no coincide con la plantilla de HU"
 PREAMBLE_REASON = "texto previo a la primera HU"
+
+# Advertencia generalizada de colocación de campos (F10-02 D-1, disparador F10-03 D-4): un corte
+# que deja un objetivo con menos del 20 % de las palabras de la declaración (tras el verbo de
+# deseo) es sospechoso de corte temprano. Medido en el banco `scripts/eval_p1_cut.py` sobre las
+# 43 HU revisadas: precisión 1.00, sensibilidad 0.50 con el corte v3. No bloquea; P2 lo lee.
+FIELD_SUSPECT_CODE = "P1_FIELD_SUSPECT"
+FIELD_SUSPECT_MIN_COVERAGE = 0.20
 
 # Palabras vacías que se omiten al normalizar el título de una sección ("Reglas de negocio" →
 # `reglas_negocio`), para coincidir con los `kind` sugeridos en `plantilla_hu.md` §4.
@@ -201,6 +208,18 @@ class NormalizeStage(StageBase):
                     severity=IssueSeverity.WARNING,
                     message="Falta la justificación 'para …' en la declaración de la HU.",
                     field="benefit",
+                )
+            )
+        elif parsed.objective_coverage is not None and parsed.objective_coverage < FIELD_SUSPECT_MIN_COVERAGE:
+            issues.append(
+                ValidationIssue(
+                    rule_code=FIELD_SUSPECT_CODE,
+                    severity=IssueSeverity.WARNING,
+                    message=(
+                        "El objetivo cubre muy poco de la declaración: el corte objetivo/beneficio "
+                        "puede ser prematuro (revisar qué parte es objetivo y qué parte beneficio)."
+                    ),
+                    field="objective",
                 )
             )
         if len(block.text) > self._config.max_story_chars:

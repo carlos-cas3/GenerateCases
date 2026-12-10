@@ -1,7 +1,10 @@
 """Convierte user stories de PyUNML (cp1252, una HU por línea) al formato
 markdown ``##`` que espera P1 (docs/prompts_fases/Fase 4/plantilla_hu.md).
 
-Lee ``raw/US24.txt`` y escribe ``calibration_doc.txt``. La extensión es
+Lee ``RAW`` y escribe ``OUT`` (fijos abajo; hoy ``raw/US28.txt`` ->
+``calibration_doc_US28.txt``, el held-out de F10-01 §11.5). Para regenerar otro
+doc del corpus, editar esas dos líneas; procedencia y sha256 de cada doc en
+``docs/calibracion_resultados/bitacora/p1.md``. La extensión es
 ``.txt`` porque la subida de documentos solo acepta TXT/PDF/DOCX por extensión
 (ver ``ai_service/services/documents.py``).
 
@@ -13,8 +16,8 @@ Uso::
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RAW = HERE / "raw" / "US27.txt"
-OUT = HERE / "calibration_doc_U27.txt"
+RAW = HERE / "raw" / "US28.txt"
+OUT = HERE / "calibration_doc_US28.txt"
 
 
 def main() -> None:

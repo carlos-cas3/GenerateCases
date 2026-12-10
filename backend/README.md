@@ -422,20 +422,27 @@ Requisitos de Supabase para ejecutar en local (copia `.env.example` a `.env`):
 - `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` con las credenciales del proyecto.
 - `DOCUMENTS_BUCKET` (por defecto `docs_testgen`): bucket **privado** de Supabase Storage que debe existir antes de subir documentos (lo crea el final de `supabase/schema.sql`). Su límite de tamaño debe admitir al menos `MAX_UPLOAD_SIZE_BYTES` (20 MiB).
 
-Requisitos del cliente LLM (se construye al arrancar; si falta una variable obligatoria del proveedor, el servicio no inicia):
+Requisitos del cliente LLM (se construye al arrancar). Sus credenciales son **obligatorias para generar, opcionales para arrancar**: con `STARTUP_CHECKS=soft` (por defecto), si falta una, el servicio arranca igual en estado `degraded`, `/api/v1/health/components` muestra `llm` en `error` con el motivo y las generaciones fallan en P2 con `LLM_UNAVAILABLE` (en logs, `code=LLM_NOT_CONFIGURED`). Con `STARTUP_CHECKS=strict` u `off` el servicio no inicia (Fase 9, `issue_f9-02_credenciales_opcionales_arranque.md`):
 
 - `LLM_PROVIDER`: `openai` (por defecto), `anthropic` u `ollama`.
-- `LLM_API_KEY`: obligatoria para `openai` y `anthropic`.
-- `LLM_BASE_URL`: obligatoria para `ollama` (p. ej. `http://localhost:11434`); opcional como proxy para los demás.
+- `LLM_API_KEY`: obligatoria para generar con `openai` y `anthropic`.
+- `LLM_BASE_URL`: obligatoria para generar con `ollama` (p. ej. `http://localhost:11434`); opcional como proxy para los demás.
 - `LLM_TIMEOUT_SECONDS` (por defecto 60). Detalle en `docs/llm_client_design.md`.
 
-Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igual que el LLM):
+Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igual que el LLM; `EMBEDDINGS_API_KEY` sigue la misma regla que `LLM_API_KEY`: en `soft` su ausencia deja `embeddings` en `error` y la generación falla en P3):
 
 - `EMBEDDINGS_PROVIDER`: `local` (por defecto, `sentence-transformers`; instala torch y descarga el modelo la primera vez) u `openai`.
 - `EMBEDDINGS_MODEL` (por defecto `all-mpnet-base-v2`).
-- `EMBEDDINGS_API_KEY`: obligatoria para `openai`.
+- `EMBEDDINGS_API_KEY`: obligatoria para generar con `openai`.
 - `EMBEDDINGS_TIMEOUT_SECONDS` (por defecto 60, solo proveedores remotos).
 - `CLUSTERING_ALGORITHM`: `hdbscan` (único valor en v1). Detalle en `docs/prompts_fases/Fase 3/issue_resolver_embeddings.md`.
+
+**Dos archivos de dependencias (Fase 9, `issue_f9-03_embeddings_render.md`).** Los embeddings siguen la misma dualidad por entorno que el LLM:
+
+- **Local / experimento**: `pip install -r requirements.txt` — conjunto completo, incluye `sentence-transformers` (torch) para `EMBEDDINGS_PROVIDER=local` con `all-mpnet-base-v2`, y las deps de tests.
+- **Render (demo desplegada)**: build command `pip install -r requirements-render.txt` — mismo núcleo runtime **sin** torch ni deps de tests (el plan gratuito tiene 512 MB y el modelo local no cabe). Requiere en el dashboard `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `FRONTEND_ORIGINS` con el origen exacto del SPA y `STARTUP_CHECKS=soft`. Con el build liviano y `EMBEDDINGS_PROVIDER=local` el servicio arranca `degraded` y las generaciones fallan en P3.
+
+Los vectores de ambos proveedores (768 vs 1536 dimensiones) no son comparables: corridas de la demo y del experimento local no se comparan entre sí. `tests/test_requirements_render.py` evita que el archivo liviano derive (núcleo completo, sin torch, sin deps de tests).
 
 El comando de instalación debe ajustarse al archivo de dependencias real del repositorio. Si la aplicación expone `app` en `ai_service/main.py`, también puede iniciarse con:
 
