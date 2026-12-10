@@ -1,6 +1,7 @@
 # Issue F9-04 — Pre-flight de arranque: reporte legible de la configuración (todos los fallos de una vez)
 
-> **Estado:** 🔲 sin empezar.
+> **Estado:** 🟡 implementado en repo (2026-12-10), pendiente de revisión y de verificación en el
+> despliegue de Render — ver «Estado de implementación» al final.
 > **Prioridad:** media — no bloquea la demo ya configurada; cuesta cada despliegue nuevo con
 > variables a medias (evidencia: tres crash-loops sucesivos en Render, 2026-12-09).
 > **Depende de:** nada nuevo que construir de cero. Reusa mecanismos existentes: el flag
@@ -229,13 +230,13 @@ Suite rápida completa verde (referencia del árbol actual de `revision_fase9`: 
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] Casos de §6 verdes; suite rápida completa verde; `test_main_startup.py` sin edits.
-- [ ] Demo local con `EMBEDDINGS_MODEL=""` (variable de entorno): arranca con default, sin
+- [x] Casos de §6 verdes; suite rápida completa verde; `test_main_startup.py` sin edits.
+- [x] Demo local con `EMBEDDINGS_MODEL=""` (variable de entorno): arranca con default, sin
       traceback (log como evidencia).
-- [ ] Demo local con `LLM_MODEL` ausente + `P1_RULES_VERSION` no soportada: UN bloque lista
+- [x] Demo local con `LLM_MODEL` ausente + `P1_RULES_VERSION` no soportada: UN bloque lista
       ambos antes de morir (log como evidencia).
-- [ ] La informativa de origins aparece con default y no es fatal.
-- [ ] Fila de §3 de `fase9.md` actualizada (🟡 al implementar).
+- [x] La informativa de origins aparece con default y no es fatal.
+- [x] Fila de §3 de `fase9.md` actualizada (🟡 al implementar).
 
 ---
 
@@ -261,5 +262,97 @@ Suite rápida completa verde (referencia del árbol actual de `revision_fase9`: 
 
 ## 11. Estado de implementación
 
-*(No va en la plantilla inicial — la añade quien implementa al terminar: fecha, archivos
-tocados, output real de `pytest`, desviaciones y evidencia de las demos de §9.)*
+**Fecha:** 2026-12-10 · **Estado:** 🟡 implementado en repo, pendiente de revisión. No se ha
+verificado en Render (requiere un redeploy del responsable).
+
+### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
+
+| Archivo | Qué se hizo |
+|---|---|
+| `backend/ai_service/config.py` | `env_ignore_empty=True` en `Settings.model_config` (+ comentario). Nada más: los validadores de vacío del `.env` se conservan. |
+| `backend/ai_service/core/preflight.py` | **Nuevo.** `ConfigProblem` (ítem → línea `config_* variable=… clave=valor`, `fatal`), `describe_settings_errors(exc)` (compuerta 1: cada error de pydantic → `valor`, `regla`, `validas` si es Literal, `ejemplo` = default del campo; nunca escribe el valor de campos secretos), `construction_problems(settings)` (compuerta 3, solo con `PIPELINE_STAGES=real`: `LLM_MODEL` y `P1_RULES_VERSION` ∈ `SUPPORTED_RULES_VERSIONS`; siempre: informativa de `FRONTEND_ORIGINS` solo-localhost o vacía) y `fatal_summary` (mensaje corto del `ConfigurationError` agregado). Sin I/O. |
+| `backend/ai_service/main.py` | `_load_settings()`: `get_settings()` en try/except `ValidationError` → bloque `Configuración inválida al arrancar problemas_fatales=N …` + una línea por ítem, y re-lanza. `_log_preflight()` común. Antes del paso `pipeline`: pre-flight; si hay fatales, `ConfigurationError` agregado DENTRO del `_StartupStep("pipeline")`, que registra «Arranque fallido» una sola vez. Los builders siguen validando igual. |
+| `backend/tests/test_preflight_config.py` | **Nuevo.** 13 casos (§6 + arranque real con fakes): vacía ≡ ausente ×3 (parametrizado, `monkeypatch.setenv`), `.env` con claves/`LLM_MODEL`/`EMBEDDINGS_MODEL` vacíos → `None`/default, reporte de config legible sin secretos (dos errores a la vez), campo secreto inválido sin eco del valor, todos los fatales de construcción a la vez + informativa, informativa de origins exacta y no fatal, sin exigencias → `[]`, `stub` sin exigencias, arranque con ambos fatales → un bloque y UN «Arranque fallido», arranque sano con la informativa, `create_app()` sin settings con env inválido → bloque y `ValidationError`. |
+| `backend/docs/prompts_fases/Fase 9/fase9.md` | Fila F9-04 de §3 → 🟡. |
+
+Sin cambios en factories, clientes `Unconfigured*`, `startup_checks.py`, `stages/*.py`,
+`schema.sql`, RPC, frontend, `requirements*` ni `.env.example`. `test_main_startup.py` sin edits.
+
+### Decisiones
+
+D-1 a D-4 confirmadas al implementar tal como están: vacía ≡ ausente vía `env_ignore_empty` (sin
+validador nuevo); fail-fast intacto (el bloque se loguea y se re-lanza; la excepción sigue siendo
+`ValidationError`/`ConfigurationError`); el pre-flight solo conoce `llm_model`, `p1_rules_version` y
+origins; origins es `config_info` en nivel INFO, nunca fatal.
+
+### Desviaciones y notas
+
+- `.env` local: `env_ignore_empty` también aplica a la fuente dotenv de pydantic-settings; el
+  resultado es el mismo que daban los validadores (`None`/default), así que no hay regresión
+  (cubierto por `test_empty_values_in_dotenv_still_mean_absent`).
+- El `ConfigurationError` agregado lleva un resumen corto (`… 2 problema(s) en LLM_MODEL,
+  P1_RULES_VERSION (ver config_* arriba)`) porque `describe_error` corta el `detail` a 200
+  caracteres; el detalle completo está en las líneas `config_*` justo antes.
+- Las fatales salen en nivel ERROR y la informativa en INFO; la cabecera solo aparece si hay
+  fatales (con origins solo-localhost y nada más, sale una única línea `config_info`).
+- Mitigación opcional de §8 (listar variables de entorno definidas vacías) **no** implementada.
+- Ejemplos de `LLM_MODEL` por proveedor (`gpt-4o-mini`, `claude-haiku-5-5`, `llama3.1:8b`):
+  orientativos, no recomendación.
+- `validas` de `P1_RULES_VERSION` incluye `v1` (legada, sigue en `SUPPORTED_RULES_VERSIONS`).
+- Como se anticipó en §8, el traceback de uvicorn/Python sigue apareciendo, pero DESPUÉS del bloque.
+
+### Pruebas
+
+```
+$ venv/Scripts/python -m pytest tests/test_preflight_config.py -q
+.............                                                            [100%]
+13 passed in 0.45s
+
+$ venv/Scripts/python -m pytest -q
+...
+757 passed, 15 deselected in 57.96s
+```
+
+(Referencia previa del árbol: 744 passed, 15 deselected → +13 nuevos, ninguno roto.)
+
+### Evidencia de las demos de §9 (local, Windows, venv del repo)
+
+Demo 1 — `EMBEDDINGS_MODEL=""` como variable de entorno (antes: `string_too_short` al importar):
+
+```
+$ EMBEDDINGS_MODEL="" python -c "import ai_service.main …"
+import OK embeddings_model=all-mpnet-base-v2 embeddings_provider=local
+```
+
+Demo 1b — compuerta 1 con dos variables inválidas (`EMBEDDINGS_PROVIDER=bogus`,
+`STARTUP_CHECKS=nunca`; `LLM_PROVIDER=""` no aparece porque vacía ≡ ausente):
+
+```
+ERROR ai_service.main Configuración inválida al arrancar problemas_fatales=2 problemas_info=0
+ERROR ai_service.main config_invalida variable=STARTUP_CHECKS valor=nunca regla="Input should be 'off', 'soft' or 'strict'" validas="off, soft or strict" ejemplo=soft
+ERROR ai_service.main config_invalida variable=EMBEDDINGS_PROVIDER valor=bogus regla="Input should be 'local' or 'openai'" validas="local or openai" ejemplo=local
+Traceback (most recent call last):   ← después del bloque
+```
+
+Demo 2 — `LLM_MODEL` ausente + `P1_RULES_VERSION=v99`, `PIPELINE_STAGES=real` (resto inyectado):
+
+```
+ERROR ai_service.main Pre-flight de construcción fallido problemas_fatales=2 problemas_info=1
+ERROR ai_service.main config_falta variable=LLM_MODEL exige=P2,P6 motivo=PIPELINE_STAGES=real ejemplo=gpt-4o-mini
+ERROR ai_service.main config_invalida variable=P1_RULES_VERSION valor=v99 validas=v1,v2,v3,v4 ejemplo=v4
+INFO ai_service.main config_info variable=FRONTEND_ORIGINS motivo=solo-localhost nota=CORS-bloquea-SPA-remota ejemplo=https://mi-frontend.example.com
+ERROR ai_service.main Arranque fallido en construcción component=pipeline stages=real ms=0 result=error detail="ConfigurationError: Pre-flight de configuración fallido: 2 problema(s) en LLM_MODEL, P1_RULES_VERSION (ver config_* arriba)."
+```
+
+Demo 3 — origins por defecto con config válida (no fatal):
+
+```
+INFO ai_service.main config_info variable=FRONTEND_ORIGINS motivo=solo-localhost nota=CORS-bloquea-SPA-remota ejemplo=https://mi-frontend.example.com
+INFO ai_service.main Servicio iniciado checks=none ms_total=2 status=ok
+```
+
+### Pendiente
+
+- Revisión del PR.
+- Verificación en Render: redeploy y confirmar en el log que el bloque aparece con
+  `FRONTEND_ORIGINS` sin el origen de la SPA (o que no aparece si ya está definido).

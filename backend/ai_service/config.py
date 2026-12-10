@@ -18,7 +18,10 @@ StartupChecksLiteral = Literal["off", "soft", "strict"]
 class Settings(BaseSettings):
     """Variables de entorno del backend. La clave de servicio nunca sale del servidor."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # `env_ignore_empty`: variable definida vacía ≡ ausente → toma el default (F9-04 §4.1).
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
 
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None

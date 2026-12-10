@@ -8,6 +8,7 @@ from types import TracebackType
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 
 from ai_service.api.errors import register_exception_handlers
 from ai_service.api.routes import documents, generations, health
@@ -19,6 +20,12 @@ from ai_service.clients.storage import DocumentStorage  # puerto
 from ai_service.config import Settings, get_settings
 from ai_service.core.errors import ConfigurationError
 from ai_service.core.logging import configure_logging
+from ai_service.core.preflight import (
+    ConfigProblem,
+    construction_problems,
+    describe_settings_errors,
+    fatal_summary,
+)
 from ai_service.core.startup_checks import (
     StartupComponent,
     add_component,
@@ -101,6 +108,24 @@ def _degraded_detail_or_raise(
     return detail
 
 
+def _log_preflight(problems: list[ConfigProblem], header: str) -> None:
+    """Bloque único del pre-flight (F9-04): cabecera y una línea `config_* clave=valor` por ítem."""
+    fatal = sum(problem.fatal for problem in problems)
+    if fatal:
+        logger.error("%s problemas_fatales=%d problemas_info=%d", header, fatal, len(problems) - fatal)
+    for problem in problems:
+        logger.log(logging.ERROR if problem.fatal else logging.INFO, problem.line)
+
+
+def _load_settings() -> Settings:
+    """`get_settings()` con reporte legible: lista TODOS los errores y re-lanza (fail-fast, D-2)."""
+    try:
+        return get_settings()
+    except ValidationError as exc:
+        _log_preflight(describe_settings_errors(exc), "Configuración inválida al arrancar")
+        raise
+
+
 def _elapsed_ms(started: float) -> int:
     return int((time.perf_counter() - started) * 1000)
 
@@ -125,7 +150,7 @@ def create_app(
     `PIPELINE_STAGES` elige entre P1–P4 reales (`real`) o las siete etapas simuladas (`stub`).
     """
     configure_logging()
-    app_settings = settings or get_settings()
+    app_settings = settings or _load_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -280,7 +305,13 @@ def create_app(
                     len(interrupted), _elapsed_ms(recovery_started),
                 )
 
+            # Pre-flight (F9-04): todas las exigencias conocidas de una vez, antes que los builders,
+            # que siguen validando (fuente de verdad). Lo informativo nunca es fatal (D-4).
+            problems = construction_problems(app_settings)
+            _log_preflight(problems, "Pre-flight de construcción fallido")
             with _StartupStep("pipeline", secrets, stages=app_settings.pipeline_stages):
+                if any(problem.fatal for problem in problems):
+                    raise ConfigurationError(fatal_summary(problems))
                 if real_stages:
                     assert results_repo is not None
                     stages = build_real_stages(
