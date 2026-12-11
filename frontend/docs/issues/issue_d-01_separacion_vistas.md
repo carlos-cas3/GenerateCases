@@ -348,6 +348,14 @@ corregir:
    códigos reales (que al menos uno sea `P1_FIELD_SUSPECT`, así la advertencia vigente
    aparece en la simulación).
 
+Barrido adicional de p3–p7 (misma sesión, mismo método): TODOS fieles, sin corrección —
+p3/p4/p6 calzan clave a clave con `p3_embeddings.py`, `p4_clustering.py` y
+`p6_generation.py`; p5 fiel incl. el detalle de que `unassigned_requirements` solo
+existe con `by_cluster` (`p5_context.py:118-127`) y el fixture sin clustering
+correctamente lo omite; los tipos compuestos también calzan (`units_exceeding_limit`
+lista de ids, `cluster_sizes`/`algorithm_info` dicts); p7 con `runtime_info: null` =
+stub vigente; y la forma de `llm_runs` de p6 es idéntica a la de p2 (con `unit_id`).
+
 Consecuencia para la vista nueva: el dialog de etapa (§5.2) recibirá `runtime_info` con
 valores anidados (dicts de conteos: marcadores, `classification_counts`) y
 `warnings.details` con dicts — renderizar legibles (JSON formateado), nunca
