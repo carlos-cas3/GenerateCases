@@ -60,7 +60,7 @@ bloqueado (y por qué) · ✅ revisado y cerrado (fecha).
 | F9-01 | Diagnóstico de arranque: log por paso, verificación de componentes (Supabase/bucket/Ollama/modelo local), modos off/soft/strict y endpoint `/health/components` | [issue_f9-01_diagnostico_arranque.md](issue_f9-01_diagnostico_arranque.md) | alta | ✅ revisado y cerrado (2026-12-05) | 2026-12-05 | 2026-12-05 |
 | F9-02 | Credenciales del LLM/embeddings ausentes matan el arranque del despliegue; en `soft` deben degradar (obligatorias al usar, opcionales al arrancar) | [issue_f9-02_credenciales_opcionales_arranque.md](issue_f9-02_credenciales_opcionales_arranque.md) | alta | 🟡 implementado (2026-12-08), pendiente de revisión | 2026-12-07 | |
 | F9-03 | Despliegue en Render sin torch: proveedor de embeddings por entorno + build liviano (la demo usa el proveedor remoto; local/experimento mantiene all-mpnet) | [issue_f9-03_embeddings_render.md](issue_f9-03_embeddings_render.md) | alta | 🟡 implementado en repo (2026-12-09), pendiente de revisión y de los pasos de Render | 2026-12-09 | — |
-| F9-04 | Pre-flight de arranque: vacía ≡ ausente uniforme y reporte legible de TODAS las variables faltantes/inválidas en un solo bloque (sin traceback crudo) | [issue_f9-04_preflight_arranque.md](issue_f9-04_preflight_arranque.md) | media | 🟡 implementado en repo (2026-12-10), pendiente de revisión | 2026-12-09 | — |
+| F9-04 | Pre-flight de arranque: vacía ≡ ausente uniforme y reporte legible de TODAS las variables faltantes/inválidas en un solo bloque (sin traceback crudo) | [issue_f9-04_preflight_arranque.md](issue_f9-04_preflight_arranque.md) | media | ✅ revisado y cerrado (2026-12-10) | 2026-12-09 | 2026-12-10 |
 
 ## 4. Decisiones de la fase
 
@@ -113,6 +113,12 @@ Secciones, en este orden (F9-01 es el ejemplo canónico):
   usan (valorar verificar Supabase también en `stub`); `recover_interrupted_generations`
   registra línea por generación y el conteo lo emite `main.py`; consola de Windows cp1252
   tuerce los acentos de los logs.
+- Hallazgos de la revisión de F9-04 (detalle en su §11): `PIPELINE_STAGES` tiene default
+  `real` (`config.py:31`) y `supabase_db` es fatal de construcción, así que un arranque sin
+  `.env` muere antes de llegar al pre-flight (el reporte de F9-04 exige Supabase
+  configurado); la demo 2 de ese issue («resto inyectado») se reproduce offline inyectando
+  `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` y `LLM_BASE_URL` (con ollama), o corriendo con
+  `STARTUP_CHECKS=soft` y aceptando las líneas de degradación de llm/recovery.
 
 ## 7. Criterios de cierre de la fase
 
@@ -132,3 +138,11 @@ con la secuencia de logs íntegra y `/health/components` sin secretos, y diff li
 tabla §5 del issue. Queda por confirmar la secuencia en Render en el próximo despliegue. Los
 hallazgos fuera de alcance del issue pasaron al semillero §6. Cada issue cerrado actualiza su
 fila en §3 y, si cambia el panorama global, esta sección.
+
+**F9-04 cerrado (2026-12-10).** Revisión en sesión nueva contra el issue: suite re-ejecutada
+(757 passed, 15 deselected — 744 + 13 nuevos), demos reproducidas en vivo (vacía ≡ ausente
+con defaults; compuerta 1 listando dos inválidas antes del traceback; compuerta 3 con el
+bloque completo de fatales + informativa de origins y un solo `ConfigurationError`
+agregado), arranque sano con el `.env` real sirviendo, y diff limitado a la tabla §5. El
+responsable confirmó el despliegue funcionando en Render. Hallazgos fuera de alcance al
+semillero §6. F9-02 y F9-03 siguen 🟡 pendientes de revisión.

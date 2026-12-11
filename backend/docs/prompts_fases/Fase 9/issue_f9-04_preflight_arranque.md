@@ -1,7 +1,7 @@
 # Issue F9-04 — Pre-flight de arranque: reporte legible de la configuración (todos los fallos de una vez)
 
-> **Estado:** 🟡 implementado en repo (2026-12-10), pendiente de revisión y de verificación en el
-> despliegue de Render — ver «Estado de implementación» al final.
+> **Estado:** ✅ revisado y cerrado (2026-12-10): revisión en vivo en sesión nueva y despliegue
+> en Render confirmado por el responsable — ver «Revisión y cierre» al final de §11.
 > **Prioridad:** media — no bloquea la demo ya configurada; cuesta cada despliegue nuevo con
 > variables a medias (evidencia: tres crash-loops sucesivos en Render, 2026-12-09).
 > **Depende de:** nada nuevo que construir de cero. Reusa mecanismos existentes: el flag
@@ -262,8 +262,9 @@ Suite rápida completa verde (referencia del árbol actual de `revision_fase9`: 
 
 ## 11. Estado de implementación
 
-**Fecha:** 2026-12-10 · **Estado:** 🟡 implementado en repo, pendiente de revisión. No se ha
-verificado en Render (requiere un redeploy del responsable).
+**Fecha:** 2026-12-10 · **Estado:** implementado y revisado; cerrado ✅ el 2026-12-10 tras la
+confirmación del responsable de que ya está desplegado y funcionando en Render (ver
+«Revisión y cierre»).
 
 ### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
 
@@ -353,6 +354,43 @@ INFO ai_service.main Servicio iniciado checks=none ms_total=2 status=ok
 
 ### Pendiente
 
-- Revisión del PR.
-- Verificación en Render: redeploy y confirmar en el log que el bloque aparece con
-  `FRONTEND_ORIGINS` sin el origen de la SPA (o que no aparece si ya está definido).
+Nada al cierre (2026-12-10): la revisión corrió en sesión nueva del revisor (ver «Revisión y
+cierre» abajo; la implementación llegó como commit directo a `revision_fase9` — 82d5a68, sin
+PR) y el responsable confirmó el despliegue funcionando en Render.
+
+### Revisión y cierre (2026-12-10)
+
+**Resultado:** ✅ cerrado. Revisión en vivo en sesión nueva, cotejando §11 contra corridas
+propias y no solo contra el conteo declarado:
+
+- Diff auditado (`git show --stat 82d5a68`): solo la tabla §5 + la actualización en sitio de
+  este issue; «No tocar» intacto (cero diff en `stages/`, factories, `startup_checks.py`,
+  `test_main_startup.py`).
+- Suite re-ejecutada: 757 passed, 15 deselected — coincide con §11 (744 + 13 nuevos).
+- Vacía ≡ ausente: `EMBEDDINGS_MODEL=""`, `EMBEDDINGS_PROVIDER=""`, `LLM_PROVIDER=""` →
+  defaults (`all-mpnet-base-v2` / `local` / `openai`), sin traceback.
+- Compuerta 1: `EMBEDDINGS_PROVIDER=bogus` + `STARTUP_CHECKS=nunca` → bloque con ambas
+  `config_invalida` (valor → regla → validas → ejemplo) y el traceback DESPUÉS del bloque.
+- Compuerta 3 (sonda uvicorn offline, `PIPELINE_STAGES=real`): `LLM_MODEL` ausente +
+  `P1_RULES_VERSION=v99` → un solo bloque: `config_falta variable=LLM_MODEL` (ejemplo por
+  proveedor), `config_invalida variable=P1_RULES_VERSION valor=v99 validas=v1,v2,v3,v4` y la
+  `config_info` de origins en INFO; UN `ConfigurationError` agregado en el paso pipeline.
+- Arranque sano con el `.env` real: servicio arriba y sirviendo, `config_info` de origins
+  no fatal (`status=degraded` solo por un check soft contra servicios reales — preexistente).
+- Prosa de §11 respaldada: `describe_error` corta a 200 (`startup_checks.py:30`); `validas`
+  incluye v1 (legítima); secretos no ecoados (`preflight.py:60,83` + test dedicado).
+- `.env` local: sus tres variables definidas vacías (`EMBEDDINGS_API_KEY`,
+  `PIPELINE_STOP_AFTER_STAGE`, `PIPELINE_STUB_FAIL_AT_STAGE`) ya significaban ausente antes
+  del cambio — sin regresión.
+- Render: confirmado por el responsable (2026-12-10) — ya desplegado y funcionando.
+- D-1 a D-4: confirmadas al implementar (§11) y sin cambios en la revisión — cerradas.
+
+Hallazgos fuera de alcance (anotados también en el semillero de `fase9.md` §6):
+
+1. `PIPELINE_STAGES` tiene default `real` (`config.py:31`) y `supabase_db` es fatal de
+   construcción: un arranque sin `.env` muere ahí, antes del pre-flight (F9-02 solo degrada
+   llm/embeddings, y solo en `soft`).
+2. La demo 2 de §11 dice «resto inyectado» sin detallar las variables: reproducirla offline
+   exige inyectar `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` (y `LLM_BASE_URL` con proveedor
+   ollama) o correr con `STARTUP_CHECKS=soft` aceptando las líneas de degradación de
+   llm/recovery.
