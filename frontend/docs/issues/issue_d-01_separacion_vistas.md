@@ -24,6 +24,13 @@ Además, aligerar el build: hoy TODO el JS sale en un único archivo (chunk) de 
 bytes crudos / 235.608 bytes gzip; hay que partirlo por rutas (code-splitting: cada vista
 se descarga solo cuando se navega a ella) y separar las librerías (vendor) para caché.
 
+Añadido en la revisión del pipeline pedida por el responsable (2026-12-10, «que sea fiel
+a lo del backend»): los datos P1 congelados en los fixtures del contrato están
+desactualizados frente al backend post-F10 — `rules_version` v2 (el default ya es v4),
+sin las claves de conteos de marcadores que P1 siempre publica, con `max_story_chars`
+que nunca fue 2000 y códigos de regla que el backend no define. La revisión completa
+está en §5.7; su corrección entra a este issue (fila 14 de §6, objetivo §3.7).
+
 ## 2. Contexto del problema (qué hace hoy el código)
 
 Todas las rutas y líneas citadas fueron verificadas en vivo sobre `68f58f6`.
@@ -96,12 +103,18 @@ Todas las rutas y líneas citadas fueron verificadas en vivo sobre `68f58f6`.
 5. `git diff` no toca `src/features/history/**`, `src/shared/hooks/useAsyncData.ts`,
    ni `ExecutionPipeline.tsx`/`ExecutionProgressCard.tsx` (los consume historial).
 6. `npm run build` (incluye `tsc -b`) y `npm run lint` verdes.
+7. Fixtures p1/p2 fieles al backend vigente: `rules_version` `"v4"`, las 3 claves de
+   conteos de marcadores presentes en cada `runtime_info` de p1, `max_story_chars`
+   `5000`, y códigos de regla SOLO del conjunto real (`MISSING_BENEFIT`,
+   `P1_FIELD_SUSPECT`, `STORY_TOO_LONG`) — verificable con grep sobre `__fixtures__/`
+   (detalle y refs en §5.7).
 
 ## 4. Alcance
 
 DENTRO: las dos vistas nuevas (§5), la ruta `/generation/:executionId` con su matching
 de nav, el mapeo aditivo de `llm_runs`, el render del `summary` global, el guard
-«una generación a la vez» recalculado, y el partimiento del bundle (lazy + vendor).
+«una generación a la vez» recalculado, el partimiento del bundle (lazy + vendor), y la
+corrección de fidelidad p1/p2 de los fixtures del contrato (§5.7, fila 14 de §6).
 
 FUERA (candidatos para issues siguientes de la serie d-XX, NO hacerlos aquí):
 
@@ -282,6 +295,77 @@ mejor pienses») y confirmó el hogar del issue (esta rama, sin fases). Con eso:
   convenciones de las páginas existentes (`Container maxWidth="xl"`, `py {xs:3,md:5}`,
   `BaseCard`/`CardHeader` para las tarjetas del carril si conviene).
 
+### 5.7 Fidelidad p1/p2 de los datos del pipeline (revisión del responsable, 2026-12-10)
+
+El responsable pidió verificar que la información del pipeline congelada en el frontend
+sea fiel al backend vigente («no estoy 100 % si está bien» — la escribió él mismo en
+`68f58f6`). Revisión hecha contra el código del backend en `2a4f163` (mismo árbol de
+código que `68f58f6`). Resultado: los catálogos, el tipado del DTO y los datos p2 SÍ son
+fieles; lo desactualizado son los datos p1 de los fixtures. Los fixtures no se consumen
+en runtime (no hay modo mock: `generationService.ts` no los referencia) — son el
+registro congelado del contrato que `generationDto.ts:4` cita como fuente de
+verificación, y desactualizados envenenan la próxima verificación y cualquier captura
+derivada de ellos.
+
+Ya fiel (verificado en vivo, NO requiere cambio):
+
+- `stageUi.ts:11-12` — resúmenes p1/p2 consistentes con los nombres del catálogo
+  (`backend/ai_service/pipeline/catalog.py:19-20`).
+- `stageRuntimeInfo.ts:20,24,26,28` (p1) y `:36,38,40` (p2) — TODAS las claves que lee
+  existen en el `runtime_info` real (`p1_normalize.py:115-119`,
+  `p2_requirements.py:129-132`).
+- `generationDto.ts` — espejo exacto de `backend/ai_service/schemas/generations.py:70-108`
+  (`StageWarning`, `LlmRun` solo p2/p6, `GenerationStage` campo a campo).
+- Datos p2 de los fixtures — completos y actuales: `prompt_version: "v1"` = default
+  vigente (`config.py:77`), `classification_counts`, `retries_used`, forma de `llm_runs`
+  con `unit_id`, códigos de advertencia `NON_FUNCTIONAL_DISCARDED` /
+  `CANDIDATE_WITHOUT_REQUIREMENTS` (`p2_requirements.py:271,294`), y
+  `method_type: "llm_pipeline"` = default del servidor (`config.py:36`).
+- Códigos de advertencia p1 a nivel de etapa: `UNRESOLVED_FRAGMENTS` y
+  `STORIES_WITH_WARNINGS` con sus mensajes exactos (`p1_normalize.py:258,267`).
+
+NO actual / inventado en `__fixtures__/` (los 5 archivos con etapas, 6 bloques p1) —
+corregir:
+
+1. `"rules_version": "v2"` en los 6 bloques p1 — el default vigente es `v4`
+   (`config.py:71`; flip por F10-03 D-2, rollback `v3`; `v2` es «el default previo a
+   F10-01» según el comentario de `config.py:70`).
+2. Falta SIEMPRE una de las 3 claves que P1 publica desde el issue v3
+   (`p1_normalize.py:120` + `:320-337`): `benefit_marker_counts`,
+   `benefit_strength_counts`, `discarded_marker_counts`. Con v4 deben llevar conteos
+   plausibles; regla de consistencia: `benefit_strength_counts` suma
+   `stories_identified` de ese bloque (cada HU cuenta una vez, como `none` si no tiene
+   marcador).
+3. `"max_story_chars": 2000` — el default del backend es `5000` (`config.py:74`) y lo
+   fue desde siempre (ya era 5000 en `537b82b` «Fase4-inicio»); 2000 nunca fue un valor
+   del backend.
+4. Códigos de regla inventados dentro de `STORIES_WITH_WARNINGS.details`:
+   `MISSING_ROLE` (HU-004) y `BENEFIT_MARKER_WEAK` (HU-011) no existen en el backend ni
+   existieron (`git log -S` solo encuentra `68f58f6`, el commit frontend que los
+   introdujo). Los reales son `MISSING_BENEFIT` (`p1_normalize.py:207`),
+   `P1_FIELD_SUSPECT` (`:56`, advertencia nueva de F10-03 D-4) y `STORY_TOO_LONG`
+   (`:229`). El `MISSING_BENEFIT` de HU-017 sí es real; reponer los otros dos con
+   códigos reales (que al menos uno sea `P1_FIELD_SUSPECT`, así la advertencia vigente
+   aparece en la simulación).
+
+Barrido adicional de p3–p7 (misma sesión, mismo método): TODOS fieles, sin corrección —
+p3/p4/p6 calzan clave a clave con `p3_embeddings.py`, `p4_clustering.py` y
+`p6_generation.py`; p5 fiel incl. el detalle de que `unassigned_requirements` solo
+existe con `by_cluster` (`p5_context.py:118-127`) y el fixture sin clustering
+correctamente lo omite; los tipos compuestos también calzan (`units_exceeding_limit`
+lista de ids, `cluster_sizes`/`algorithm_info` dicts); p7 con `runtime_info: null` =
+stub vigente; y la forma de `llm_runs` de p6 es idéntica a la de p2 (con `unit_id`).
+
+Consecuencia para la vista nueva: el dialog de etapa (§5.2) recibirá `runtime_info` con
+valores anidados (dicts de conteos: marcadores, `classification_counts`) y
+`warnings.details` con dicts — renderizar legibles (JSON formateado), nunca
+`[object Object]` (bullets de §7).
+
+Vigencia: el backend p2 sigue en movimiento — F10-06 (anclaje del beneficio) está 🔲
+redactado (`Fase 10/fase10.md`, fila F10-06) — pero es trabajo de prompt/criterios, no
+del contrato de claves. Si al implementar, las líneas citadas arriba se movieron,
+re-verificar contra el backend vigente y anotar la desviación en §13.
+
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
@@ -299,6 +383,7 @@ mejor pienses») y confirmó el hogar del issue (esta rama, sin fases). Con eso:
 | 11 | `src/features/generation/services/generationMappers.ts` | `mapStage` conserva `llm_runs` → `llmRuns` |
 | 12 | `vite.config.ts` | + `build.rollupOptions.output.manualChunks` (vendor-react / vendor-mui) |
 | 13 | `src/features/generation/hooks/useRecentExecutions.ts` | + `refreshInterval` condicional mientras haya una activa (si el hook hoy vive en otro archivo, implementarlo donde esté; NO duplicar la llamada a `/generations`) |
+| 14 | `src/features/generation/__fixtures__/generation-{running,completed-clustering,completed-no-clustering,failed-p4,list}.json` | p1 fiel al backend vigente (§5.7): `rules_version` v2→v4, + las 3 claves de conteos de marcadores, `max_story_chars` 2000→5000, códigos de regla solo reales (`P1_FIELD_SUSPECT` incluido) |
 
 NOTA sobre #13: `useRecentExecutions` no está en la lista de archivos verificados;
 localizarlo con grep antes de editarlo y aplicar ahí el refresco condicional. Si
@@ -347,6 +432,13 @@ de chunks: por archivo `ls -la dist/assets` y gzip con `gzip -c <archivo> | wc -
      «Nueva generación» en `/` y en `/generation/:id`, «Historial» en `/history/:id`.
    - En la pestaña Network, los chunks de historial/comparación se descargan solo al
      navegar a esas vistas.
+   - Fidelidad p1/p2 re-verificada contra el backend al momento de implementar, con las
+     citas de §5.7 (el backend puede haberse movido: F10-06 u otro issue de F10); toda
+     desviación se anota en §13.
+   - El dialog de etapa renderiza valores anidados de `runtime_info` (dicts de conteos
+     de marcadores de p1, `classification_counts` de p2) y `warnings.details` legibles
+     (JSON formateado), sin `[object Object]` — visible con los fixtures corregidos
+     (fila 14 de §6) o contra el backend local.
 
 ## 8. Decisiones abiertas
 
@@ -397,6 +489,7 @@ iterable: ajustes visuales van en issues siguientes de la serie d-XX, sin reabri
 | `paths.ts:3-13`, `routes.tsx:12-20,24`, `AppShell.tsx:15` | enrutamiento y matching de nav |
 | `AppLayout.tsx:36,231`, `theme.ts:11-20` | presupuesto vertical y lenguaje visual |
 | Build medido | 1 chunk 761.044 B crudos / 235.608 B gzip (`gzip -c dist/assets/index-*.js \| wc -c`, 2026-12-10, `68f58f6`) |
+| Backend p1/p2 (§5.7, verificado 2026-12-10 en `2a4f163`) | `ai_service/pipeline/catalog.py:19-20` · `ai_service/config.py:36,70-77` · `ai_service/pipeline/stages/p1_normalize.py:56,110-121,207,216,229,258,267,320-337` · `ai_service/pipeline/stages/p2_requirements.py:91,122-134,271,278,284,294` · `ai_service/schemas/generations.py:70-108` · `Fase 10/fase10.md` filas F10-03 y F10-06 |
 | GitHub | issues #10-#23 (frontend, cerradas, previas a este sistema) consultadas: nada duplica este alcance |
 
 ## 12. Pendientes para la serie (d-02+; NO en este issue)
@@ -405,8 +498,10 @@ iterable: ajustes visuales van en issues siguientes de la serie d-XX, sin reabri
   `/history/:id` a la misma vista).
 - Descarga real de artefactos (requiere endpoint backend).
 - Vitest para las vistas (o al menos para mappers/hooks).
-- Revisar los textos p1/p2 y la jerarquía del detalle fallido (pendientes de la
-  revisión visual de la sesión del 2026-12-10).
+- La jerarquía del detalle fallido (pendiente de la revisión visual de la sesión del
+  2026-12-10). La revisión p1/p2 pedida por el responsable esa misma sesión ya se hizo y
+  su corrección entró a ESTE issue (§5.7): los textos de `stageUi.ts` resultaron fieles;
+  lo desactualizado era el dato congelado en los fixtures (corrección = fila 14 de §6).
 
 ## 13. Estado de implementación
 
