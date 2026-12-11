@@ -72,3 +72,22 @@ Cómo se justifica un refinamiento en este proyecto — F10-01 es el ejemplo can
 | 4 | D-1 = A con números: P2 NO consume las advertencias — «se queda el actual» es cierre válido | mejora_marcadas B=0 C=0 (único cambio real US21:HU-111 rechazado); B/C fabrican la duda de US28:HU-008; el «mejora» bruto era artefacto de lotes fallidos de A; D-2 no aplica; D-3 frase de F10-02 §4.3 corregida | issue §11.3; `issue_f10-02_calidad_campos_p1.md` §4.3 | — | decisión 2026-12-08 |
 | 5 | Regresión verde tras la revisión (arreglos al banco del revisor: mkdir de escrituras, firma orden-insensible, `carpeta=` en config) | suite 717 passed, 15 deselected (708 + 6 banco + 3 regresión) | issue §11.4; `tests/test_eval_p2_flags.py` | `python -m pytest -q` | banco `0e510dd`; arreglos en árbol |
 | 6 | Hallazgo derivado: la frontera RF/RNF/regla de negocio, no el canal de advertencias, explica los errores reales de P2 | 3/3 discrepancias reales de esa frontera + 2 fallos de fidelidad del RF al texto → F10-05 | `issue_f10-05_criterios_rf_rnf_negocio.md` (redactada 2026-12-08) | — | 2026-12-08 |
+
+## F10-05 — rúbrica RF/RNF/negocio en el prompt de P2 (banco A/R3/R5)
+
+> Cerrado (2026-12-10): banco corrido por tercero (`d7bf0f0`), informe regenerado en vivo
+> desde las cachés, verificación humana completa del responsable (146 RF juzgados) y
+> **D-1 = A con números** — resultado negativo limpio: la rúbrica de preguntas clave no
+> mejora la discriminación y la auditoría identifica el error dominante en el anclaje de la
+> extracción (beneficio→RF, invención) en los TRES brazos, incluido el prompt actual. CSV de
+> veredictos en el árbol (commit pendiente del responsable); cachés, volcados y hoja viven
+> solo en `datasets/pyunml/` (texto de terceros).
+
+| # | Afirmación citable | Número | Evidencia | Reproducir | Commit |
+|---|---|---|---|---|---|
+| 1 | Banco de 3 brazos cumulativos (A actual / R3 cascada Q1–Q3 / R5 cascada + filtro Q4–Q5) sobre el corpus, `temperature=0`, semilla registrada, P1 v4 | 219 HU, 44 lotes/brazo (132 llamadas); firma `qwen3.5:latest`, `num_ctx=16384`, seed 20261208, lote=5; validas A=40 R3=42 R5=42, invalidas 4/2/2, lotes fallidos 4/2/2 (20 HU excluidas de la muestra: fallo ≠ discrepancia) | issue §11.1; cachés/volcados locales `datasets/pyunml/eval_f10-05_*.json/.txt` | `py scripts/eval_p2_rubric.py --report-only --model qwen3.5:latest --num-ctx 16384` | banco `d7bf0f0` |
+| 2 | Métrica pre-registrada: ningún brazo acierta los 5 semilla; los 9 heredados no se degradan | semillas A=4/5 R3=4/5 R5=3/5; heredados 9/9×3; fidelidad de semillas: HU-079 R3 redacta «debe ENVIAR» (A y R5 «solicitar»); HU-027 A y R5 emiten el RF inventado, R3 lo elimina | issue §11.2; semillas heredadas de `eval_f10-04_veredictos.csv` | ídem (líneas `semilla`/`control_heredado`) | `d7bf0f0` |
+| 3 | Verificación humana completa de la muestra (servida por tandas, semilla fijada antes de mirar) | RF respaldados/atómicos: A 109/146 (74,7 %) · R3 99/146 (67,8 %) · R5 111/146 (76,0 %); R3 con 9 extracciones vacías juzgadas NO (US21:HU-026..035); cambios de categoría: 3 correcciones reales (n=12, 95, 127) vs 2 regresiones (n=119, 149) | issue §11.2; veredictos `docs/calibracion_resultados/eval_f10-05_veredictos.csv` (sin texto) + `datasets/pyunml/manual_auditoria-f10-05.txt` (local) | regenerar tabla: transcripción sobre la hoja | verificación 2026-12-09/10 |
+| 4 | D-1 = A con números: la rúbrica de preguntas clave no se adopta — el error dominante es de anclaje de extracción, no de discriminación | patrón dominante de la auditoría: cláusula «para…» (beneficio) convertida en RF o funcionalidad inventada, en los TRES brazos (~20 de los 37 `rf_A=no` del brazo actual); D-2 no aplica; producción intacta (PASO 2 no ejecutado) | issue §11.3/§11.4 | — | decisión 2026-12-10 |
+| 5 | Regresión verde tras la revisión (banco + tests nuevos, nada más; «No tocar» sin cambios) | suite 738 passed, 15 deselected (717 de F10-04 + 11 del merge de main + 10 del banco) | issue §11.4; `tests/test_eval_p2_rubric.py` | `python -m pytest -q` | `d7bf0f0` |
+| 6 | Hallazgos derivados: anclaje del beneficio (issue futuro; semillas = filas `rf_A=no` ya etiquetadas) e historias con dependencia de servicio externo (n=48: tres brazos clasifican mal) | 146 filas etiquetadas quedan en el CSV de veredictos | `fase10.md` §5 (semillero) | — | 2026-12-10 |

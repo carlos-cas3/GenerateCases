@@ -1,0 +1,165 @@
+n,doc,code,pos,flags_p1,motivo,esperada,cat_A,cat_R3,cat_R5,n_rf_A,n_rf_R3,n_rf_R5,ok_A,ok_R3,ok_R5,rf_ok_A,rf_ok_R3,rf_ok_R5,nota
+1,U27,HU-001,1,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,solo debería ser un solo RF; lo otro es parte del beneficio
+2,U27,HU-002,2,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+3,U27,HU-003,3,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,solo debería ser un solo RF; la otra parte es una necesidad funcional
+4,U27,HU-004,4,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,solo debería ser un solo RF; lo otro es parte del beneficio
+5,U27,HU-005,5,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,solo debería ser un solo RF; lo otro es parte del beneficio
+6,U27,HU-009,9,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,A mezcla dos verbos como si fuera una sola; R3 aceptable; R5 la mejor redacción (conserva el 'todos')
+7,U27,HU-011,11,-,control,,fallo,candidata_funcional,candidata_funcional,0,1,1,,,,,,,lote fallido en algún brazo — fuera de la verificación de criterio
+8,U27,HU-016,16,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3 y R5 le agregan complejidad a una funcionalidad dependiente
+9,U27,HU-017,17,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,1,si,si,si,si,no,no,R3 extensión innecesaria del 2do RF; R5 no es completamente fiel a la HU
+10,U27,HU-018,18,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,la indicación del tiempo estimado forma parte del estado de las pruebas; R3/R5 separación innecesaria
+11,U27,HU-019,19,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3/R5 toman parte del beneficio como RF; el RF debe ser fiel a la HU
+12,U27,HU-020,20,-,"cambio(cat_R3,cat_R5,rf_R3,rf_R5)",,requiere_aclaracion,candidata_funcional,candidata_funcional,1,2,1,no,si,si,si,no,si,"categoría correcta: candidata_funcional; R3 agrega 'sin tiempos de espera', no especificado en la HU"
+13,U27,HU-021,21,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+14,U27,HU-022,22,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,el sistema no permite preparar la habitación; lo hace la enfermera con la información
+15,U27,HU-024,24,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,toman el beneficio como un RF externo al sistema; no fiel a la HU
+16,U27,HU-026,26,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,2,si,si,si,no,si,no,A y R5 añaden funcionalidad no expresada en la HU; R3 fiel
+17,U27,HU-027,27,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,A agrega 'pendientes'; la HU dice todas las pruebas
+18,U27,HU-028,28,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,2,si,si,si,no,no,si,A agrega 'pendiente' no especificado en la HU (genera incongruencia); R3 no fragmenta el RF
+19,U27,HU-030,30,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,2,si,si,si,no,si,si,A y R5 asumen funcionalidad que no se especifica del sistema
+20,US21,HU-001,1,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,si,si,si,A agrega funcionalidad no especificada en la HU
+21,US21,HU-002,2,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,ni el auditor entiende la HU; los brazos respetaron lo que se pudo
+22,US21,HU-003,3,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,si,no,no,R3/R5 juntan en un solo RF lo que se debió descomponer en dos
+23,US21,HU-005,5,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,2,2,si,si,si,no,si,si,A añade una 3ra funcionalidad no expresada en la HU; R3/R5 fieles
+24,US21,HU-006,6,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,3,1,si,si,si,no,si,no,A tiene RF redundantes; R5 no descompone y junta
+25,US21,HU-007,7,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,2,1,si,si,si,si,no,si,R3 le agrega una funcionalidad que no está expresada en la HU
+26,US21,HU-008,8,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+27,US21,HU-009,9,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,3,1,si,si,si,si,si,si,R3 redundancia innecesaria; R5 no atomicidad
+28,US21,HU-010,10,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,1,si,si,si,no,no,si,A y R3 generan un RF adicional cuando es el alcance de un solo RF; R5 más fiel
+29,US21,HU-011,11,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,3,2,si,si,si,si,no,si,R3 sobrefragmentación innecesaria
+30,US21,HU-012,12,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,5,2,si,si,si,no,no,no,ninguna representa bien la HU: A junta recopilar y compartir; R3 sobrefragmenta; R5 falta recopilar
+31,US21,HU-013,13,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,las 3 correctas; rf_A con más fidelidad
+32,US21,HU-014,14,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,3,1,si,si,si,no,no,no,A agrupa visualización y carga; R3 agrega un RF exclusivo para Lotus Works (era solo ejemplo); R5 falta lo de cargar
+33,US21,HU-015,15,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+34,US21,HU-016,16,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+35,US21,HU-017,17,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+36,US21,HU-018,18,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,A agrega lo de sincronizar e importar; R3/R5 fieles a lo que menciona la HU
+37,US21,HU-019,19,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,rf_A funcionalmente correcto pero omite a la persona; el actor también se pasa luego
+38,US21,HU-020,20,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+39,US21,HU-021,21,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,rf_A agrega 'otro usuario' pero se acepta ('alguien')
+40,US21,HU-023,23,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,la extracción está bien; el problema es la HU (marca fuerte)
+41,US21,HU-024,24,-,control_heredado,candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+42,US21,HU-026,26,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,0,3,si,si,si,si,no,no,A agrupa documentar y respaldar en uno; R3 extracción vacía; el verbo 'gestionar' de R5 es muy general
+43,US21,HU-027,27,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,0,2,si,si,si,si,no,no,A más fiel; R3 extracción vacía; R5 agrega mostrar solo versiones actuales
+44,US21,HU-028,28,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,0,2,si,si,si,si,no,si,R3 extracción vacía
+45,US21,HU-029,29,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,0,2,si,si,si,si,no,si,R3 extracción vacía
+46,US21,HU-030,30,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,2,0,2,si,si,si,si,no,si,R3 extracción vacía
+47,US21,HU-031,31,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,0,1,si,si,si,no,no,si,A le falta lo del buscar por problema de identificación; R3 extracción vacía
+48,US21,HU-032,32,-,"cambio(rf_R3,rf_R5)+control",,candidata_funcional,candidata_funcional,candidata_funcional,1,0,1,no,no,no,no,si,no,no es funcionalidad del sistema (depende del servicio externo Google); R3 correcto por extracción vacía
+49,US21,HU-033,33,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,0,1,si,si,si,no,no,no,"A no es fiel (como si fuera obligatorio); R3 extracción vacía; R5 agrega 'reasignar', no mencionado y cambia el sentido"
+50,US21,HU-034,34,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,0,1,si,si,si,si,no,si,R3 extracción vacía
+51,US21,HU-035,35,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,0,1,si,si,si,si,no,si,R3 extracción vacía
+52,US21,HU-036,36,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+53,US21,HU-037,37,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,si,si,si,
+54,US21,HU-038,38,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+55,US21,HU-039,39,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,2,1,si,si,si,no,no,si,R5 la más fiel; A y R3 agregan una funcionalidad que no especifica la HU
+56,US21,HU-040,40,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+57,US21,HU-041,41,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,3,2,3,si,si,si,si,si,si,
+58,US21,HU-042,42,-,"cambio(rf_R3,rf_R5)+control_heredado",candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+59,US21,HU-043,43,-,control,,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+60,US21,HU-045,45,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+61,US21,HU-046,46,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+62,US21,HU-047,47,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+63,US21,HU-048,48,-,cambio(rf_R5)+control,,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+64,US21,HU-049,49,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+65,US21,HU-050,50,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+66,US21,HU-051,51,MISSING_BENEFIT,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+67,US21,HU-053,53,-,control_heredado,candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+68,US21,HU-055,55,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,11,1,11,si,si,si,si,no,si,"R3 está incompleto, faltan los campos"
+69,US21,HU-056,56,-,cambio(rf_R5),,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+70,US21,HU-057,57,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,si,si,
+71,US21,HU-058,58,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,no,si,R3 parece hacer obligatorio llevar archivos complementarios al cargar
+72,US21,HU-060,60,-,cambio(rf_R5)+control,,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+73,US21,HU-061,61,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+74,US21,HU-062,62,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,1,si,si,si,si,no,si,R3 agrega el beneficio como RF
+75,US21,HU-063,63,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+76,US21,HU-064,64,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+77,US21,HU-065,65,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,si,si,
+78,US21,HU-066,66,-,"cambio(rf_R3,rf_R5)+control",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+79,US21,HU-067,67,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,3,3,3,si,si,si,si,si,si,
+80,US21,HU-068,68,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+81,US21,HU-069,69,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+82,US21,HU-070,70,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+83,US21,HU-071,71,-,"cambio(rf_R3,rf_R5)+control_heredado",candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,"R3 agrega la secuencialidad, no especificada en la HU; R5 más fiel que A"
+84,US21,HU-072,72,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,1,si,si,si,si,no,si,R3 agrega una funcionalidad que no le pertenece al sistema
+85,US21,HU-073,73,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+86,US21,HU-074,74,MISSING_BENEFIT,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,3,1,3,si,si,si,si,no,si,a R3 le faltó más RF
+87,US21,HU-075,75,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+88,US21,HU-076,76,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+89,US21,HU-077,77,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,2,si,si,si,si,si,no,R5 parte el beneficio y lo coloca como un RF
+90,US21,HU-078,78,-,cambio(rf_R5),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,2,si,si,si,si,si,si,
+91,US21,HU-079,79,P1_FIELD_SUSPECT,semilla+cambio(rf_R3),candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,no,si,R3 redacta 'debe enviar'; la HU pide 'solicitar' — no fiel
+92,US21,HU-080,80,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,el calendario de R3/R5 es externo al sistema
+93,US21,HU-081,81,-,"cambio(rf_R3,rf_R5)+control",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,,,,
+94,US21,HU-082,82,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,4,4,4,si,si,si,si,si,si,
+95,US21,HU-083,83,-,"cambio(cat_R3,cat_R5)",,requiere_aclaracion,no_aplicable,no_aplicable,0,0,0,no,si,si,,,,"categoría correcta: no_aplicable (respuesta rápida / resolución razonable es calidad de servicio, no función del sistema)"
+96,US21,HU-084,84,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+97,US21,HU-085,85,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,1,si,si,si,no,no,no,"A agrega funcionalidad no expresada (2do RF); R3 sería una sola; R5 omite el acceso, incompleta"
+98,US21,HU-087,87,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,3,3,si,si,si,si,si,si,las otras agregan interpretaciones pero funcionalmente funcionan
+99,US21,HU-088,88,-,control_heredado,candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+100,US21,HU-089,89,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,2,3,si,si,si,si,si,si,A y R5 separación innecesaria de las búsquedas cuando puede estar en un solo RF
+101,US21,HU-090,90,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,no,no,no,"sobrefragmentación; lo del USDA es condición de anulación, no un RF por sí solo"
+102,US21,HU-091,91,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+103,US21,HU-092,92,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+104,US21,HU-093,93,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,no,no,faltó mencionar que es solo para administradores
+105,US21,HU-094,94,P1_FIELD_SUSPECT,"cambio(rf_R3,rf_R5)+control_heredado",candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,5,5,5,si,si,si,si,si,si,"R3/R5 agregan el rol, se entiende mejor"
+106,US21,HU-095,95,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+107,US21,HU-096,96,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+108,US21,HU-097,97,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+109,US21,HU-098,98,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+110,US21,HU-099,99,MISSING_BENEFIT,cambio(rf_R5),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,R3/R5 pierden un poco de contexto por falta de actor
+111,US21,HU-100,100,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,3,2,2,si,si,si,si,si,si,
+112,US21,HU-101,101,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,no,si,si,A faltaría fragmentarlo; R3/R5 'consistentes' → 'idénticos' para ser fiel
+113,US21,HU-102,102,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,no,no,la HU no indica cómo calcular el valor; los 3 fallan en eso
+114,US21,HU-103,103,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+115,US21,HU-105,105,-,"cambio(rf_R3,rf_R5)+control",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3 convierte el beneficio en RF adicional; R5 agrega metadatos no especificados en la HU
+116,US21,HU-108,108,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,no,no,R3/R5 omiten la podredumbre de enlaces; A dice 'material' en lugar de 'beca' — incorrecto
+117,US21,HU-109,109,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,si,si,
+118,US21,HU-110,110,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+119,US21,HU-111,111,MISSING_BENEFIT,"semilla+cambio(cat_R3,cat_R5,rf_R3,rf_R5)",requiere_aclaracion,requiere_aclaracion,candidata_funcional,candidata_funcional,0,1,1,si,no,no,,,,"R3/R5 pasan a candidata y fabrican el RF 'gestionar la disposición formal'; la correcta es requiere_aclaracion (obligación del negocio, veredicto humano F10-04)"
+120,US21,HU-112,112,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+121,US21,HU-114,114,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,no,no,R3 falta lo de eliminación o expiración; R5 agrega gestión de registros y parafrasea
+122,US21,HU-115,115,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+123,US24,HU-001,1,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,A hace parecer una sola receta; la HU dice recetas
+124,US24,HU-013,13,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+125,US24,HU-018,18,-,control,,fallo,fallo,fallo,0,0,0,,,,,,,lote fallido en algún brazo — fuera de la verificación de criterio
+126,US24,HU-023,23,-,cambio(rf_R5),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+127,US24,HU-024,24,-,"semilla+cambio(cat_R3,cat_R5)",no_aplicable,requiere_aclaracion,no_aplicable,no_aplicable,0,0,0,no,si,si,,,,la correcta es no_aplicable (GDPR); A fabrica la duda (veredicto humano F10-04)
+128,US24,HU-025,25,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,"es el sistema el que impide la visibilidad, no el médico"
+129,US24,HU-026,26,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,rf_A es más fiel; R3/R5 agregan acceso por visibilidad (alcance mayor)
+130,US24,HU-028,28,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,difieren en cómo presentar la visibilidad; la funcionalidad sigue siendo la misma
+131,US24,HU-029,29,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,no,R5 dice disponibles EN el laboratorio; la HU dice regresados DEL laboratorio
+132,US24,HU-030,30,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+133,US24,HU-031,31,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+134,US24,HU-032,32,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+135,US24,HU-033,33,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+136,US24,HU-034,34,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,A convierte el beneficio en un RF; la ubicación no está especificada
+137,US24,HU-035,35,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,A agrega una funcionalidad que no está especificada en la HU
+138,US24,HU-036,36,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,no,no,A convierte el beneficio en RF pero es algo que el sistema calcula; R3/R5 no ponen inicio y final juntos
+139,US24,HU-037,37,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+140,US24,HU-038,38,MISSING_BENEFIT,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+141,US24,HU-039,39,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+142,US24,HU-040,40,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+143,US28,HU-001,1,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,3,2,si,si,si,si,no,si,"R3 agrega el beneficio (controlar la ejecución de los juegos), no añade nada al requisito"
+144,US28,HU-002,2,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3/R5 agregan la funcionalidad innecesaria (beneficio)
+145,US28,HU-003,3,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3/R5 agregan un RF redundante
+146,US28,HU-004,4,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3/R5 agregan un RF no especificado; la planificación parece cosa del IFA
+147,US28,HU-005,5,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,2,2,si,si,si,si,no,no,R3/R5 agregan el beneficio como funcionalidad
+148,US28,HU-006,6,-,control_heredado,candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,
+149,US28,HU-008,8,-,"semilla+cambio(cat_R5,rf_R5)",candidata_funcional,candidata_funcional,candidata_funcional,no_aplicable,1,1,0,si,si,no,,,,R5 reclasifica a no_aplicable; la correcta es candidata; el filtro debía solo filtrar RF (veredicto humano F10-04)
+150,US28,HU-009,9,-,control_heredado,no_aplicable,no_aplicable,no_aplicable,no_aplicable,0,0,0,si,si,si,,,,
+151,US28,HU-010,10,-,cambio(rf_R3),,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,no,si,"la HU pide permitir la comunicación, no enviar notificaciones"
+152,US28,HU-016,16,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,si,no,no,la HU no especifica guardar en la base de datos
+153,US28,HU-018,18,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,A omite lo del sistema; funciona pero pierde precisión
+154,US28,HU-019,19,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,no,si,si,"A omite 'en tiempo real', que la HU especifica"
+155,US28,HU-020,20,-,control_heredado,candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,2,2,2,si,si,si,,,,
+156,US28,HU-021,21,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,2,1,si,si,si,no,no,si,"lo de reprogramar los planes viene del árbitro, externo al sistema"
+157,US28,HU-022,22,-,cambio(rf_R5)+control,,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,,,,"comunicarse y contactar ambos válidos, mencionados en la HU"
+158,US28,HU-023,23,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,no,la HU solo pide registrarse; 'seguir equipos' y el rol no están especificados
+159,US28,HU-024,24,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,1,1,1,si,si,si,si,si,si,
+160,US28,HU-025,25,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,A agrega el beneficio como funcionalidad
+161,US28,HU-026,26,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,2,si,si,si,no,si,no,A y R5 agregan el beneficio como funcionalidad
+162,US28,HU-027,27,-,"semilla+cambio(rf_R3,rf_R5)",candidata_funcional,candidata_funcional,candidata_funcional,candidata_funcional,2,1,2,si,si,si,no,si,no,A y R5 transforman el beneficio ('saber cuándo están encendidos') en un RF no especificado
+163,US28,HU-029,29,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,2,1,1,si,si,si,no,si,si,A fragmentación innecesaria; R3/R5 con términos diferentes pero funcionales
+164,US28,HU-030,30,-,"cambio(rf_R3,rf_R5)",,candidata_funcional,candidata_funcional,candidata_funcional,4,1,3,si,si,si,no,si,no,"A fragmentación innecesaria; R3 junta todo en un RF (configuración del todo, válido); R5 agrega el beneficio como RF innecesario"
