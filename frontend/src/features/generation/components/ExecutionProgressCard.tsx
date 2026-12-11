@@ -10,8 +10,10 @@ import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { BaseCard } from "@/shared/components/BaseCard";
 import type { ExecutionStage, ExecutionStatus } from "../types";
+import { formatStageCounts } from "../utils/stageRuntimeInfo";
 import { isFinalStage, stageProgress } from "../utils/stageProgress";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { StatusIcon } from "@/shared/components/StatusIcon";
@@ -72,7 +74,10 @@ function StageRow({
     onToggle: () => void;
 }) {
     const panelId = useId();
-    const expandable = stage.details !== undefined && stage.details !== null;
+    const counts = formatStageCounts(stage.id, stage.runtimeInfo);
+    const warnings = stage.warnings ?? [];
+    const expandable =
+        !!stage.errorMessage || warnings.length > 0 || counts.length > 0;
     const { label, tone } = STAGE_STATUS_CONFIG[stage.status];
 
     const content = (
@@ -188,7 +193,42 @@ function StageRow({
                             fontSize: "0.875rem",
                         }}
                     >
-                        {stage.details}
+                        {counts.length > 0 && (
+                            <Typography variant="body2">
+                                {counts.join(" · ")}
+                            </Typography>
+                        )}
+                        {warnings.map((warning) => (
+                            <Box
+                                key={warning.code}
+                                sx={{
+                                    display: "flex",
+                                    alignItems: "flex-start",
+                                    gap: 1,
+                                    mt: 1,
+                                }}
+                            >
+                                <WarningAmberRoundedIcon
+                                    aria-hidden
+                                    sx={{
+                                        fontSize: 18,
+                                        color: "warning.main",
+                                        mt: "2px",
+                                    }}
+                                />
+                                <Typography variant="body2">
+                                    {warning.message}
+                                </Typography>
+                            </Box>
+                        ))}
+                        {stage.errorMessage && (
+                            <Typography
+                                variant="body2"
+                                sx={{ color: "error.main", mt: 1 }}
+                            >
+                                {stage.errorMessage}
+                            </Typography>
+                        )}
                     </Box>
                 </Collapse>
             )}

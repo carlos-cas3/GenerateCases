@@ -10,28 +10,76 @@
   "stages": [
     {
       "key": "p1",
-      "name": "Normalización de historias de usuario",
+      "name": "Procesamiento, segmentación y estructuración de HU",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:19.036407Z",
-      "completed_at": "2026-10-26T23:25:19.642910Z",
+      "error_code": null,
+      "warnings": [
+        {
+          "code": "UNRESOLVED_FRAGMENTS",
+          "message": "2 bloque(s) no se identificaron como HU.",
+          "details": {
+            "positions": [
+              3,
+              7
+            ]
+          }
+        },
+        {
+          "code": "STORIES_WITH_WARNINGS",
+          "message": "3 HU tienen advertencias de estructura.",
+          "details": {
+            "HU-004": [
+              "MISSING_ROLE"
+            ],
+            "HU-011": [
+              "BENEFIT_MARKER_WEAK"
+            ],
+            "HU-017": [
+              "MISSING_BENEFIT"
+            ]
+          }
+        }
+      ],
+      "llm_runs": [],
+      "runtime_info": {
+        "rules_version": "v2",
+        "language": "es",
+        "max_story_chars": 2000,
+        "blocks_found": 31,
+        "stories_identified": 28,
+        "stories_unresolved": 2,
+        "valid_count": 24,
+        "warning_count": 3,
+        "invalid_count": 1
+      },
+      "started_at": "2026-12-10T20:00:00.005000Z",
+      "completed_at": "2026-12-10T20:00:00.615000Z",
       "order": 1
     },
     {
       "key": "p2",
-      "name": "Extracción de requisitos funcionales",
-      "status": "completed",
+      "name": "Clasificación de HU y extracción de RF",
+      "status": "running",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:19.644022Z",
-      "completed_at": "2026-10-26T23:25:20.259369Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
+      "started_at": "2026-12-10T20:00:01.000000Z",
+      "completed_at": null,
       "order": 2
     },
     {
       "key": "p3",
       "name": "Generación de embeddings",
-      "status": "running",
+      "status": "pending",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:20.259369Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
+      "started_at": null,
       "completed_at": null,
       "order": 3
     },
@@ -40,6 +88,10 @@
       "name": "Clustering semántico",
       "status": "pending",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
       "completed_at": null,
       "order": 4
@@ -49,6 +101,10 @@
       "name": "Construcción de contexto estructurado",
       "status": "pending",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
       "completed_at": null,
       "order": 5
@@ -58,6 +114,10 @@
       "name": "Generación de casos de prueba funcionales",
       "status": "pending",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
       "completed_at": null,
       "order": 6
@@ -67,6 +127,10 @@
       "name": "Evaluación de resultados",
       "status": "pending",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
       "completed_at": null,
       "order": 7
@@ -74,7 +138,7 @@
   ],
   "summary": null,
   "error_message": null,
-  "created_at": "2026-10-26T23:25:19.030854Z",
-  "started_at": "2026-10-26T23:25:19.036407Z",
+  "created_at": "2026-12-10T20:00:00.000000Z",
+  "started_at": "2026-12-10T20:00:00.005000Z",
   "completed_at": null
 }

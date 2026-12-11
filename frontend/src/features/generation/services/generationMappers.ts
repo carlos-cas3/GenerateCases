@@ -1,13 +1,14 @@
 /** Adaptadores puros DTO del backend → tipos de la UI. Sin efectos ni dependencias de React. */
 import type { ExecutionStatus, StageStatus } from '@/shared/types';
 import { getStageUi } from '../utils/stageUi';
-import type { ExecutionStage, Generation, RecentExecution } from '../types';
+import type { ExecutionStage, Generation, GenerationSummary, RecentExecution } from '../types';
 import type {
   ApiGenerationStatus,
   ApiStageStatus,
   GenerationDto,
   GenerationListDto,
   GenerationStageDto,
+  GenerationSummaryDto,
 } from './generationDto';
 
 const GENERATION_STATUS: Record<ApiGenerationStatus, ExecutionStatus> = {
@@ -40,6 +41,16 @@ export function formatDuration(startedAt: string | null, completedAt: string | n
   return `${Math.floor(seconds / 60)} min${rest ? ` ${rest} s` : ''}`;
 }
 
+function mapSummary(dto: GenerationSummaryDto): GenerationSummary {
+  return {
+    userStoriesCount: dto.user_stories_count,
+    requirementsCount: dto.requirements_count,
+    clustersCount: dto.clusters_count,
+    testCasesCount: dto.test_cases_count,
+    testCasesFailedUnits: dto.test_cases_failed_units,
+  };
+}
+
 export function mapStage(dto: GenerationStageDto): ExecutionStage {
   const errorMessage = dto.error_message ?? undefined;
   return {
@@ -48,8 +59,13 @@ export function mapStage(dto: GenerationStageDto): ExecutionStage {
     title: dto.name,
     summary: getStageUi(dto.key)?.summary,
     status: mapStageStatus(dto.status),
-    // Solo se muestra el motivo que entregue la API; nunca se infiere (p. ej. de una etapa omitida).
-    details: errorMessage,
+    // Advertencias tal cual llegan: el mensaje legible lo escribe el backend.
+    warnings:
+      dto.warnings.length > 0
+        ? dto.warnings.map(({ code, message }) => ({ code, message }))
+        : undefined,
+    runtimeInfo: dto.runtime_info ?? undefined,
+    // La decisión de expandir (error, advertencias o conteos) la toma quien muestra la etapa.
     errorMessage,
     durationLabel: formatDuration(dto.started_at, dto.completed_at),
     startedAt: dto.started_at ?? undefined,
@@ -70,6 +86,7 @@ export function mapGeneration(dto: GenerationDto): Generation {
     status: mapGenerationStatus(dto.status),
     semanticGrouping: dto.configuration.semantic_clustering_enabled,
     stages: mapStages(dto.stages),
+    summary: dto.summary ? mapSummary(dto.summary) : undefined,
     errorMessage: dto.error_message ?? undefined,
     startedAt: dto.started_at ?? undefined,
     completedAt: dto.completed_at ?? undefined,
