@@ -1,58 +1,44 @@
 /**
- * Acceso a datos de las ejecuciones.
- * Hoy se respalda en un almacén en memoria (mock); cuando exista el backend solo cambia
- * este archivo: los hooks y las páginas no se enteran.
+ * Acceso a datos de las ejecuciones (generaciones del backend).
+ * Listar y eliminar usan la API real; la DESCARGA sigue simulada porque el backend
+ * aún no expone un endpoint de exportación (pendiente declarado, no silencioso).
  */
+import { generationService } from "@/features/generation";
 import { delay } from "@/shared/utils/delay";
 import { buildMockDownload } from "../mocks/downloadMocks";
-import {
-    DEFAULT_FAILURE,
-    MOCK_FAILURES,
-    MOCK_HISTORY,
-} from "../mocks/historyMocks";
-import type {
-    DownloadedFile,
-    ExecutionDetail,
-    ExecutionRecord,
-} from "../types";
+import { toExecutionRecord } from "../utils/executionDetail";
+import type { DownloadedFile, ExecutionRecord } from "../types";
 
-const LATENCY_MS = 250;
+/** El backend pagina con `limit` ≤ 100; el historial filtra y ordena en cliente sobre esa página. */
+const LIST_LIMIT = 100;
 const DOWNLOAD_LATENCY_MS = 600;
 
-let store: ExecutionRecord[] = [...MOCK_HISTORY];
-
 export const historyService = {
-    async listExecutions(): Promise<ExecutionRecord[]> {
-        await delay(LATENCY_MS);
-        return [...store];
+    /** `GET /generations` (la página más reciente): alimenta el historial y la comparación. */
+    async listExecutions(signal?: AbortSignal): Promise<ExecutionRecord[]> {
+        const generations = await generationService.listGenerations(
+            LIST_LIMIT,
+            signal,
+        );
+        return generations.map(toExecutionRecord);
     },
 
-    /** Detalle de una ejecución por su identificador. `null` si no existe. (Backend: GET /executions/:id) */
-    async getExecutionById(id: string): Promise<ExecutionDetail | null> {
-        await delay(LATENCY_MS);
-        const record = store.find((r) => r.id === id);
-        if (!record) return null;
-        return {
-            ...record,
-            failure:
-                record.status === "failed"
-                    ? (MOCK_FAILURES[id] ?? DEFAULT_FAILURE)
-                    : undefined,
-        };
-    },
-
+    /** Elimina cada ejecución con `DELETE /generations/{id}` (solo estados finales). */
     async deleteExecutions(ids: string[]): Promise<void> {
-        await delay(LATENCY_MS);
-        store = store.filter((record) => !ids.includes(record.id));
+        await Promise.all(
+            ids.map((id) => generationService.deleteGeneration(id)),
+        );
     },
 
     /**
-     * Descarga de 1 o varias ejecuciones: el backend responde con el archivo.
-     * (Backend: GET /executions/:id/download · POST /executions/download con { ids } → .zip)
+     * Descarga de 1 o varias ejecuciones. SIMULADA: el backend no tiene endpoint de
+     * exportación todavía; arma el archivo con los datos visibles del historial.
      */
     async downloadExecutions(ids: string[]): Promise<DownloadedFile> {
         await delay(DOWNLOAD_LATENCY_MS);
-        const records = store.filter((r) => ids.includes(r.id));
+        const records = (await this.listExecutions()).filter((record) =>
+            ids.includes(record.id),
+        );
         if (records.length === 0)
             throw new Error("No se encontraron ejecuciones para descargar.");
         return buildMockDownload(records);

@@ -10,20 +10,84 @@
   "stages": [
     {
       "key": "p1",
-      "name": "Normalización de historias de usuario",
+      "name": "Procesamiento, segmentación y estructuración de HU",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:22.705035Z",
-      "completed_at": "2026-10-26T23:25:23.320439Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": {
+        "rules_version": "v2",
+        "language": "es",
+        "max_story_chars": 2000,
+        "blocks_found": 26,
+        "stories_identified": 22,
+        "stories_unresolved": 1,
+        "valid_count": 20,
+        "warning_count": 2,
+        "invalid_count": 0
+      },
+      "started_at": "2026-12-10T19:57:00.000000Z",
+      "completed_at": "2026-12-10T19:57:00.580000Z",
       "order": 1
     },
     {
       "key": "p2",
-      "name": "Extracción de requisitos funcionales",
+      "name": "Clasificación de HU y extracción de RF",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:23.320439Z",
-      "completed_at": "2026-10-26T23:25:23.912444Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4320,
+          "output_tokens": 1702,
+          "attempts": 1,
+          "latency_ms": 7810,
+          "unit_id": null
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4510,
+          "output_tokens": 1844,
+          "attempts": 1,
+          "latency_ms": 8250,
+          "unit_id": null
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4180,
+          "output_tokens": 1655,
+          "attempts": 1,
+          "latency_ms": 7604,
+          "unit_id": null
+        }
+      ],
+      "runtime_info": {
+        "prompt_version": "v1",
+        "provider": "ollama",
+        "model": "qwen3.5:latest",
+        "max_stories_per_call": 8,
+        "max_retries": 1,
+        "batches": 3,
+        "retries_used": 0,
+        "stories_processed": 22,
+        "requirements_count": 30,
+        "classification_counts": {
+          "candidata_funcional": 1,
+          "requiere_aclaracion": 0,
+          "no_aplicable": 1
+        }
+      },
+      "started_at": "2026-12-10T19:57:00.600000Z",
+      "completed_at": "2026-12-10T19:57:08.000000Z",
       "order": 2
     },
     {
@@ -31,8 +95,12 @@
       "name": "Generación de embeddings",
       "status": "skipped",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
-      "completed_at": "2026-10-26T23:25:23.912444Z",
+      "completed_at": "2026-12-10T19:57:09.000000Z",
       "order": 3
     },
     {
@@ -40,8 +108,12 @@
       "name": "Clustering semántico",
       "status": "skipped",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
-      "completed_at": "2026-10-26T23:25:23.912444Z",
+      "completed_at": "2026-12-10T19:57:09.000000Z",
       "order": 4
     },
     {
@@ -49,8 +121,19 @@
       "name": "Construcción de contexto estructurado",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:23.912444Z",
-      "completed_at": "2026-10-26T23:25:24.519411Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": {
+        "strategy": "by_user_story",
+        "instructions_version": "v1",
+        "units": 9,
+        "requirements_covered": 30,
+        "max_tokens_per_unit": 8000,
+        "units_exceeding_limit": []
+      },
+      "started_at": "2026-12-10T19:57:09.000000Z",
+      "completed_at": "2026-12-10T19:57:10.000000Z",
       "order": 5
     },
     {
@@ -58,8 +141,118 @@
       "name": "Generación de casos de prueba funcionales",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:24.519411Z",
-      "completed_at": "2026-10-26T23:25:25.119749Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-001"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-002"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-003"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-004"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-005"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-006"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-007"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-008"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 3210,
+          "output_tokens": 1502,
+          "attempts": 1,
+          "latency_ms": 12902,
+          "unit_id": "U-009"
+        }
+      ],
+      "runtime_info": {
+        "strategy": "by_user_story",
+        "prompt_version": "v2",
+        "provider": "ollama",
+        "model": "qwen3.5:latest",
+        "max_retries": 1,
+        "failure_threshold": 0.0,
+        "max_cases_multiplier": 3,
+        "max_cases_absolute": 50,
+        "units": 9,
+        "units_succeeded": 9,
+        "units_failed": 0,
+        "test_cases_count": 26,
+        "retries_used": 0,
+        "uncovered_requirements": 0
+      },
+      "started_at": "2026-12-10T19:57:11.000000Z",
+      "completed_at": "2026-12-10T19:58:52.000000Z",
       "order": 6
     },
     {
@@ -67,14 +260,24 @@
       "name": "Evaluación de resultados",
       "status": "skipped",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
-      "completed_at": "2026-10-26T23:25:25.119749Z",
+      "completed_at": "2026-12-10T19:58:52.000000Z",
       "order": 7
     }
   ],
-  "summary": null,
+  "summary": {
+    "user_stories_count": 22,
+    "requirements_count": 30,
+    "clusters_count": 0,
+    "test_cases_count": 26,
+    "test_cases_failed_units": 0
+  },
   "error_message": null,
-  "created_at": "2026-10-26T23:25:22.702759Z",
-  "started_at": "2026-10-26T23:25:22.705035Z",
-  "completed_at": "2026-10-26T23:25:25.119749Z"
+  "created_at": "2026-12-10T19:57:00.000000Z",
+  "started_at": "2026-12-10T19:57:00.000000Z",
+  "completed_at": "2026-12-10T19:58:52.000000Z"
 }

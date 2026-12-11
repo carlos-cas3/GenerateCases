@@ -8,8 +8,8 @@ interface StageUi {
 }
 
 const STAGE_UI: Record<string, StageUi> = {
-  p1: { summary: 'Estructura las historias de usuario del documento.' },
-  p2: { summary: 'Identifica los requisitos funcionales de cada historia.' },
+  p1: { summary: 'Segmenta el documento y estructura las historias de usuario.' },
+  p2: { summary: 'Clasifica cada historia y extrae sus requisitos funcionales.' },
   p3: { summary: 'Representa los requisitos como vectores semánticos.' },
   p4: { summary: 'Agrupa requisitos afines antes de generar los casos.' },
   p5: { summary: 'Prepara el contexto de entrada para la generación.' },

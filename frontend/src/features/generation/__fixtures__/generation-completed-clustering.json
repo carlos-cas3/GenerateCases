@@ -10,20 +10,140 @@
   "stages": [
     {
       "key": "p1",
-      "name": "Normalización de historias de usuario",
+      "name": "Procesamiento, segmentación y estructuración de HU",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:19.036407Z",
-      "completed_at": "2026-10-26T23:25:19.642910Z",
+      "error_code": null,
+      "warnings": [
+        {
+          "code": "UNRESOLVED_FRAGMENTS",
+          "message": "2 bloque(s) no se identificaron como HU.",
+          "details": {
+            "positions": [
+              3,
+              7
+            ]
+          }
+        },
+        {
+          "code": "STORIES_WITH_WARNINGS",
+          "message": "3 HU tienen advertencias de estructura.",
+          "details": {
+            "HU-004": [
+              "MISSING_ROLE"
+            ],
+            "HU-011": [
+              "BENEFIT_MARKER_WEAK"
+            ],
+            "HU-017": [
+              "MISSING_BENEFIT"
+            ]
+          }
+        }
+      ],
+      "llm_runs": [],
+      "runtime_info": {
+        "rules_version": "v2",
+        "language": "es",
+        "max_story_chars": 2000,
+        "blocks_found": 31,
+        "stories_identified": 28,
+        "stories_unresolved": 2,
+        "valid_count": 24,
+        "warning_count": 3,
+        "invalid_count": 1
+      },
+      "started_at": "2026-12-10T20:00:00.005000Z",
+      "completed_at": "2026-12-10T20:00:00.615000Z",
       "order": 1
     },
     {
       "key": "p2",
-      "name": "Extracción de requisitos funcionales",
+      "name": "Clasificación de HU y extracción de RF",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:19.644022Z",
-      "completed_at": "2026-10-26T23:25:20.259369Z",
+      "error_code": null,
+      "warnings": [
+        {
+          "code": "NON_FUNCTIONAL_DISCARDED",
+          "message": "2 requisito(s) no funcional(es) descartados.",
+          "details": {
+            "descriptions": [
+              "El sistema debe ser rápido.",
+              "El sistema debe ser seguro."
+            ]
+          }
+        },
+        {
+          "code": "CANDIDATE_WITHOUT_REQUIREMENTS",
+          "message": "1 HU candidata(s) funcional(es) no produjeron RF.",
+          "details": {
+            "user_story_codes": [
+              "HU-014"
+            ]
+          }
+        }
+      ],
+      "llm_runs": [
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4810,
+          "output_tokens": 1902,
+          "attempts": 1,
+          "latency_ms": 8140,
+          "unit_id": null
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 5120,
+          "output_tokens": 2011,
+          "attempts": 2,
+          "latency_ms": 16502,
+          "unit_id": null
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4930,
+          "output_tokens": 1845,
+          "attempts": 1,
+          "latency_ms": 7910,
+          "unit_id": null
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v1",
+          "input_tokens": 4455,
+          "output_tokens": 1604,
+          "attempts": 1,
+          "latency_ms": 7205,
+          "unit_id": null
+        }
+      ],
+      "runtime_info": {
+        "prompt_version": "v1",
+        "provider": "ollama",
+        "model": "qwen3.5:latest",
+        "max_stories_per_call": 8,
+        "max_retries": 1,
+        "batches": 4,
+        "retries_used": 1,
+        "stories_processed": 27,
+        "requirements_count": 41,
+        "classification_counts": {
+          "candidata_funcional": 2,
+          "requiere_aclaracion": 1,
+          "no_aplicable": 1
+        }
+      },
+      "started_at": "2026-12-10T20:00:01.000000Z",
+      "completed_at": "2026-12-10T20:00:10.000000Z",
       "order": 2
     },
     {
@@ -31,8 +151,26 @@
       "name": "Generación de embeddings",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:20.259369Z",
-      "completed_at": "2026-10-26T23:25:20.875492Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": {
+        "embedding_model": {
+          "provider": "local",
+          "model_name": "all-mpnet-base-v2",
+          "model_version": null,
+          "dimension": 768,
+          "normalized": true,
+          "input_template": "{code}. {description}"
+        },
+        "batch_size": 16,
+        "max_retries": 2,
+        "batches": 3,
+        "retries_used": 0,
+        "requirements_count": 41
+      },
+      "started_at": "2026-12-10T20:00:10.000000Z",
+      "completed_at": "2026-12-10T20:00:14.000000Z",
       "order": 3
     },
     {
@@ -40,8 +178,39 @@
       "name": "Clustering semántico",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:20.875492Z",
-      "completed_at": "2026-10-26T23:25:21.470050Z",
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": {
+        "algorithm_info": {
+          "name": "hdbscan",
+          "metric": "euclidean",
+          "params": {
+            "min_cluster_size": 2,
+            "min_samples": 1
+          },
+          "embedding_model": {
+            "provider": "local",
+            "model_name": "all-mpnet-base-v2",
+            "model_version": null,
+            "dimension": 768,
+            "normalized": true,
+            "input_template": "{code}. {description}"
+          }
+        },
+        "requirements_count": 41,
+        "clusters": 5,
+        "unassigned": 3,
+        "cluster_sizes": {
+          "Cluster 0": 12,
+          "Cluster 1": 9,
+          "Cluster 2": 8,
+          "Cluster 3": 5,
+          "Cluster 4": 4
+        }
+      },
+      "started_at": "2026-12-10T20:00:14.000000Z",
+      "completed_at": "2026-12-10T20:00:17.000000Z",
       "order": 4
     },
     {
@@ -49,8 +218,32 @@
       "name": "Construcción de contexto estructurado",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:21.470050Z",
-      "completed_at": "2026-10-26T23:25:22.081454Z",
+      "error_code": null,
+      "warnings": [
+        {
+          "code": "UNASSIGNED_REQUIREMENTS",
+          "message": "3 RF sin cluster asignado no generan casos de prueba.",
+          "details": {
+            "requirement_codes": [
+              "RF-039",
+              "RF-040",
+              "RF-041"
+            ]
+          }
+        }
+      ],
+      "llm_runs": [],
+      "runtime_info": {
+        "strategy": "by_cluster",
+        "instructions_version": "v1",
+        "units": 5,
+        "requirements_covered": 38,
+        "max_tokens_per_unit": 8000,
+        "units_exceeding_limit": [],
+        "unassigned_requirements": 3
+      },
+      "started_at": "2026-12-10T20:00:17.000000Z",
+      "completed_at": "2026-12-10T20:00:17.900000Z",
       "order": 5
     },
     {
@@ -58,8 +251,88 @@
       "name": "Generación de casos de prueba funcionales",
       "status": "completed",
       "error_message": null,
-      "started_at": "2026-10-26T23:25:22.081454Z",
-      "completed_at": "2026-10-26T23:25:22.690604Z",
+      "error_code": null,
+      "warnings": [
+        {
+          "code": "CASES_TRUNCATED",
+          "message": "1 unidad(es) devolvieron más casos del tope y se truncaron.",
+          "details": {
+            "units": {
+              "U-003": 9
+            }
+          }
+        }
+      ],
+      "llm_runs": [
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 7210,
+          "output_tokens": 3404,
+          "attempts": 1,
+          "latency_ms": 21502,
+          "unit_id": "U-001"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 6940,
+          "output_tokens": 3180,
+          "attempts": 1,
+          "latency_ms": 20120,
+          "unit_id": "U-002"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 8005,
+          "output_tokens": 3890,
+          "attempts": 1,
+          "latency_ms": 24310,
+          "unit_id": "U-003"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 6105,
+          "output_tokens": 2744,
+          "attempts": 1,
+          "latency_ms": 18930,
+          "unit_id": "U-004"
+        },
+        {
+          "provider": "ollama",
+          "model": "qwen3.5:latest",
+          "prompt_version": "v2",
+          "input_tokens": 5890,
+          "output_tokens": 2502,
+          "attempts": 1,
+          "latency_ms": 17640,
+          "unit_id": "U-005"
+        }
+      ],
+      "runtime_info": {
+        "strategy": "by_cluster",
+        "prompt_version": "v2",
+        "provider": "ollama",
+        "model": "qwen3.5:latest",
+        "max_retries": 1,
+        "failure_threshold": 0.0,
+        "max_cases_multiplier": 3,
+        "max_cases_absolute": 50,
+        "units": 5,
+        "units_succeeded": 5,
+        "units_failed": 0,
+        "test_cases_count": 34,
+        "retries_used": 0,
+        "uncovered_requirements": 0
+      },
+      "started_at": "2026-12-10T20:00:18.000000Z",
+      "completed_at": "2026-12-10T20:01:56.000000Z",
       "order": 6
     },
     {
@@ -67,14 +340,24 @@
       "name": "Evaluación de resultados",
       "status": "skipped",
       "error_message": null,
+      "error_code": null,
+      "warnings": [],
+      "llm_runs": [],
+      "runtime_info": null,
       "started_at": null,
-      "completed_at": "2026-10-26T23:25:22.690604Z",
+      "completed_at": "2026-12-10T20:01:56.000000Z",
       "order": 7
     }
   ],
-  "summary": null,
+  "summary": {
+    "user_stories_count": 28,
+    "requirements_count": 41,
+    "clusters_count": 5,
+    "test_cases_count": 34,
+    "test_cases_failed_units": 0
+  },
   "error_message": null,
-  "created_at": "2026-10-26T23:25:19.030854Z",
-  "started_at": "2026-10-26T23:25:19.036407Z",
-  "completed_at": "2026-10-26T23:25:22.690604Z"
+  "created_at": "2026-12-10T20:00:00.000000Z",
+  "started_at": "2026-12-10T20:00:00.005000Z",
+  "completed_at": "2026-12-10T20:01:56.000000Z"
 }

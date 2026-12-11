@@ -1,31 +1,38 @@
 import type { SxProps, Theme } from "@mui/material/styles";
-import { useExecutionPipeline } from "../hooks/useExecutionPipeline";
 import { ExecutionProgressCard } from "./ExecutionProgressCard";
+import type { Generation } from "../types";
 
 export interface ExecutionPipelineProps {
-    executionId: string;
-    /** Si la ejecución usó agrupación semántica (define qué etapas tiene el pipeline). */
-    semanticGrouping: boolean;
+    /** Generación ya consultada; quien la muestra decide cuándo refrescarla. */
+    generation: Generation | null;
+    /** Error al CONSULTAR la generación (comunicación), no un fallo de la ejecución. */
+    errorMessage?: string;
+    /** El seguimiento perdió la conexión y está reintentando; se muestran los últimos datos conocidos. */
+    isReconnecting?: boolean;
+    onRetry?: () => void;
     sx?: SxProps<Theme>;
 }
 
-/** Pipeline de una ejecución concreta: pide sus datos y los muestra con la card de progreso. */
+/**
+ * Pipeline de una ejecución concreta: presenta la generación con la card de progreso.
+ * La consulta (y su polling mientras esté activa) la hace quien tiene el identificador.
+ */
 export function ExecutionPipeline({
-    executionId,
-    semanticGrouping,
+    generation,
+    errorMessage,
+    isReconnecting = false,
+    onRetry,
     sx,
 }: ExecutionPipelineProps) {
-    const { stages, isLoading, error, reload } = useExecutionPipeline(
-        executionId,
-        semanticGrouping,
-    );
-
     return (
         <ExecutionProgressCard
-            stages={stages}
-            isLoading={isLoading}
-            errorMessage={error}
-            onRetry={reload}
+            status={generation?.status}
+            stages={generation?.stages ?? []}
+            failureMessage={generation?.errorMessage}
+            isLoading={false}
+            errorMessage={errorMessage}
+            isReconnecting={isReconnecting}
+            onRetry={onRetry}
             sx={sx}
         />
     );

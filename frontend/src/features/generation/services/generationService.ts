@@ -1,12 +1,9 @@
 /**
- * Acceso a datos de la generación de casos de prueba.
- * `startGeneration` (subida + creación), `getGeneration` y `listRecentExecutions` usan el backend real;
- * `getExecutionPipeline` sigue con mocks porque lo consume el detalle de historial.
+ * Acceso a datos de la generación de casos de prueba contra la API real:
+ * subida + creación, consulta, listado y eliminación.
  */
 import { request } from "@/shared/api";
-import { delay } from "@/shared/utils/delay";
-import { buildMockStages } from "../mocks/generationMocks";
-import type { ExecutionStage, Generation, RecentExecution } from "../types";
+import type { Generation, RecentExecution } from "../types";
 import type {
     CreateGenerationRequestDto,
     GenerationDto,
@@ -67,12 +64,26 @@ export const generationService = {
         return mapRecentExecutions(list);
     },
 
-    /** Pipeline de UNA ejecución concreta para el detalle de historial (todavía con mocks). */
-    async getExecutionPipeline(
-        _executionId: string,
-        semanticGrouping: boolean,
-    ): Promise<ExecutionStage[]> {
-        await delay(300);
-        return buildMockStages(semanticGrouping, "running");
+    /**
+     * `GET /generations?limit=&offset=0` con la generación completa (etapas, advertencias
+     * y conteos). El contrato pagina con `limit ≤ 100`.
+     */
+    async listGenerations(limit: number, signal?: AbortSignal): Promise<Generation[]> {
+        const params = new URLSearchParams({
+            limit: String(limit),
+            offset: "0",
+        });
+        const list = await request<GenerationListDto>(
+            `/generations?${params}`,
+            { signal },
+        );
+        return list.items.map(mapGeneration);
+    },
+
+    /** `DELETE /generations/{id}` (204). El backend solo elimina generaciones en estado final. */
+    async deleteGeneration(id: string): Promise<void> {
+        await request<void>(`/generations/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+        });
     },
 };
