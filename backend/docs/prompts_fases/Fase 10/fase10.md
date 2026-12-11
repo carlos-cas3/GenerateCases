@@ -42,6 +42,7 @@ Regla de despacho para no rediscutirlo cada vez:
 | F10-03 | P1: corte del marcador de beneficio (corte temprano) — banco de evaluación con reglas de corte candidatas vs actual; semilla = los 6 errores de la auditoría F10-02 §11.4, regresión = las 43 HU revisadas y la captura 189/189; incluye la advertencia generalizada (D-1 de F10-02) y la medición de «porque» (nivel 5, flag existente) | [issue_f10-03_corte_marcadores.md](issue_f10-03_corte_marcadores.md) | alta | ✅ cerrado (implementado 2026-12-07; revisión y cierre 2026-12-08, §11.5 del issue): banco re-corrido en vivo con los veredictos humanos — idéntico fila por fila (D-1 regla B+B2+C+E+D: arreglados 6/6, rotos 0/37, captura 219/219 intacta, held-out US28 sin cambios); D-2 v4 nueva, default `P1_RULES_VERSION=v4` (rollback `v3`); D-3 «porque» activo en v4; D-4 advertencia `P1_FIELD_SUSPECT` (cobertura < 20 %, precisión 1.00 / sensibilidad 0.50 sobre las 43; con v4 dispara 2/219); suite 708 passed re-verificada; frase falsa de §11.1 corregida en la revisión | 2026-12-06 | 2026-12-08 |
 | F10-04 | P2: ¿debe el LLM consumir las advertencias de P1? — banco de 3 brazos (A actual / B semántica de campos / C +`issues` en el lote) sobre el corpus con Ollama local, `temperature=0`; verificación humana del responsable con muestra prefijada; resuelve la frase marcada en F10-02 §4.3 | [issue_f10-04_consumo_advertencias_p2.md](issue_f10-04_consumo_advertencias_p2.md) | media-alta | ✅ cerrado (2026-12-08, revisión §11.4 del issue): banco 3 brazos × 219 HU (44 lotes/brazo, invalidas A=8 B=2 C=2; modelo registrado `qwen3.5:latest`, seed 20261208); muestra 51 → 14 juzgables, veredictos humanos transcritos (hoja local + CSV commiteable sin texto); **D-1 = A con números**: mejora_marcadas B=0 C=0 — el único cambio real (US21:HU-111) lo rechazó el humano y B/C fabrican la duda de US28:HU-008 (el «mejora» bruto era artefacto de los lotes fallidos de A); D-2 no aplica; D-3 aplicada (frase de F10-02 §4.3 corregida); suite 717 passed re-verificada; hallazgo derivado → F10-05 | 2026-12-08 | 2026-12-08 |
 | F10-05 | P2: rúbrica RF/RNF/negocio en el prompt — banco actual vs +preguntas clave; semilla = los 5 casos con veredicto humano de F10-04, regresión = los 9 controles heredados | [issue_f10-05_criterios_rf_rnf_negocio.md](issue_f10-05_criterios_rf_rnf_negocio.md) | media | ✅ cerrado (2026-12-10, revisión §11 del issue): banco 3 brazos × 44 lotes (132 llamadas; firma `qwen3.5:latest`, seed 20261208; lotes fallidos A=4 R3/R5=2 → 20 HU excluidas); verificación humana del responsable sobre la muestra completa (164 filas → 146 RF juzgados + 162 categorías; hoja local + CSV commiteable sin texto); **D-1 = A con números**: ningún brazo acierta los 5 semilla (A=4/5 R3=4/5 R5=3/5; heredados 9/9), RF juzgados A 74,7 % / R3 67,8 % / R5 76,0 %, fidelidad de semillas 1/2 en R3 y R5 — y la auditoría ubica el error dominante en el **anclaje de la extracción** (beneficio convertido en RF / funcionalidad inventada) en los TRES brazos, no en la discriminación que la rúbrica atacaba; D-2 no aplica; suite 738 passed re-verificada; hallazgos derivados → semillero §5 (anclaje del beneficio; servicios externos n=48) | 2026-12-08 | 2026-12-10 |
+| F10-06 | P2: anclaje del beneficio y anti-invención en la extracción de RF — banco actual vs +reglas de anclaje vs +few-shot sintético; semillas = las 37 filas con `rf_A=no` de la auditoría humana de F10-05, regresión = las 109 aprobadas + los 9 heredados + las 5 semillas de categoría | [issue_f10-06_anclaje_beneficio_p2.md](issue_f10-06_anclaje_beneficio_p2.md) | media-alta | 🔲 redactado (2026-12-10; programación por decidir) | 2026-12-10 | — |
 
 ## 4. Decisiones de la fase
 
@@ -105,20 +106,15 @@ Regla de despacho para no rediscutirlo cada vez:
   advertencias — más 2 fallos de fidelidad del RF al texto (US21:HU-079 «enviar»→«solicitar»,
   US28:HU-027 RF no explícito). Rúbrica de preguntas clave en el prompt, validada con banco
   propio: los veredictos de F10-04 son semilla (5 casos) y regresión (9 controles).
-- **Anclaje del beneficio / anti-invención en la extracción de P2 (hallazgo de la auditoría
-  humana de F10-05, 2026-12-10):** el error dominante del pipeline no es la discriminación
-  RF/RNF/negocio sino la extracción — la cláusula «para…» (beneficio) convertida en RF
-  adicional, o funcionalidad inventada que la HU no detalla. Presente en los TRES brazos
-  del banco (rúbrica incluida) y en el prompt actual de producción: ~20 de los 37
-  `rf_A=no` de la auditoría son de este patrón. Issue futuro: reglas de anclaje sobre el
-  prompt base (el beneficio no se convierte en RF; no emitir lo que la HU no pide;
-  atomicidad) + few-shot con filas de la auditoría. Semillas ya etiquetadas: las filas con
-  `rf_A=no` de `docs/calibracion_resultados/eval_f10-05_veredictos.csv` (146 filas juzgadas).
-- **Historias que dependen de servicios externos (hallazgo n=48 de la auditoría de
-  F10-05):** US21:HU-032 («que los elementos aparezcan en los primeros lugares de los
-  resultados de búsqueda de Google») — los tres brazos la clasifican
-  `candidata_funcional` cuando la visibilidad depende de un servicio externo al sistema.
-  Entra al issue del anclaje como criterio explícito o advertencia, no como issue propio.
+- ~~**Anclaje del beneficio / anti-invención en la extracción de P2 (hallazgo de la auditoría
+  humana de F10-05, 2026-12-10)**~~ — **promocionada a F10-06** (2026-12-10):
+  `issue_f10-06_anclaje_beneficio_p2.md`. La maduró el responsable al cerrar F10-05: ~20 de
+  los 37 `rf_A=no` de su auditoría son beneficio convertido en RF o funcionalidad
+  inventada, en los TRES brazos incluido el actual; semillas ya etiquetadas (las 37 filas
+  `rf_A=no` del CSV de F10-05); banco A / B reglas / C +few-shot sintético.
+- ~~**Historias que dependen de servicios externos (hallazgo n=48 de la auditoría de
+  F10-05)**~~ — **absorbida por F10-06** (2026-12-10): el criterio de dependencia externa
+  es la regla 4 del texto candidato (D-2) de `issue_f10-06_anclaje_beneficio_p2.md`.
 
 ## 6. Criterios de cierre de la fase
 
@@ -173,6 +169,11 @@ aplica. F10-05 cerrado ✅ — las cinco filas de §3 en ✅. Al semillero: ancl
 (issue futuro con semillas ya etiquetadas) y n=48 (servicios externos). Para cerrar la fase
 falta: destino del resto del semillero (guía de calidad de entrada; issue del anclaje) y
 `cierre_documental_fase10.md`.
+2026-12-10 (mismo día): F10-06 redactada (🔲) y anclada a esta fase por decisión del
+responsable — la fase 10 queda 🟡 con este único pendiente de §3 mientras avanza con lo
+siguiente (la fase de embeddings/P3-P4 se abre aparte). Semillero al día: solo queda con
+destino pendiente la «guía de calidad de entrada». Para cerrar la fase 10 falta:
+correr/revisar F10-06, ese destino y `cierre_documental_fase10.md`.
 Mapa de evidencias citables (afirmación → número → fuente → comando → commit), para redactar
 la tesis sin rebuscar: [evidencias_fase10.md](evidencias_fase10.md) — se actualiza en la
 misma pasada del ✅ de cada issue (creado en la revisión de F10-01/F10-02, 2026-12-06).
