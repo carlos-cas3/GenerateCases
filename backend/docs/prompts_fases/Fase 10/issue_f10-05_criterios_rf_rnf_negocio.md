@@ -1,8 +1,15 @@
 # Issue F10-05 — P2: rúbrica RF/RNF/negocio en el prompt (banco actual vs +preguntas clave)
 
-Estado: 🔲 pendiente (redactado 2026-12-08 por el agente; propuesto por el responsable tras la
-verificación humana de F10-04). Programación — f10-05 o apertura de fase 11 — la decide el
-responsable al madurarlo.
+Estado: ✅ cerrado (2026-12-10, revisión y cierre §11 del issue): banco corrido por tercero
+(`d7bf0f0`: 3 brazos × 44 lotes = 132 llamadas, firma `qwen3.5:latest`, seed 20261208),
+informe regenerado en vivo con `--report-only`, verificación humana del responsable sobre la
+muestra completa (146 RF juzgados + 162 categorías; hoja local + CSV commiteable sin texto)
+y **D-1 = A con números** — ningún brazo acierta los 5 semilla (A=4/5, R3=4/5, R5=3/5;
+heredados 9/9 los tres) y la auditoría ubica el error dominante en el anclaje de la
+extracción (beneficio convertido en RF / funcionalidad inventada) en los TRES brazos, no en
+la discriminación que la rúbrica atacaba. D-2 no aplica; producción intacta. Hallazgos
+derivados → `fase10.md` §5 (anclaje del beneficio como issue futuro; servicios externos
+n=48).
 
 ## 0. Qué hay que hacer (resumen ejecutivo)
 
@@ -152,8 +159,8 @@ repository/persistencia, frontend, tests existentes (solo añadir).
 
 | # | Decisión | Estado |
 |---|---|---|
-| D-1 | Paquete a adoptar (A actual / R3 cascada de clasificación / R5 cascada + filtro de fidelidad) | **Abierta** — la decide el responsable con la tabla §11 y los veredictos humanos; «se queda el actual» con números es cierre válido. |
-| D-2 | Redacción final exacta de la sección de preguntas (cascada Q1–Q3 + filtro Q4–Q5, texto candidato en §1) | **Abierta** — la madura el responsable; propuesta suya con el texto candidato ya redactado. |
+| D-1 | Paquete a adoptar (A actual / R3 cascada de clasificación / R5 cascada + filtro de fidelidad) | **Decidida (2026-12-10): A** — ningún brazo acierta los 5 semilla (A=4/5, R3=4/5, R5=3/5; heredados 9/9 los tres); RF juzgados: A 74,7 % · R3 67,8 % · R5 76,0 %; fidelidad de semillas 1/2 en R3 y R5. «No se puede afirmar mucho: no hubo mucho cambio porque el problema estaba en otro lado» (responsable). Producción intacta. |
+| D-2 | Redacción final exacta de la sección de preguntas (cascada Q1–Q3 + filtro Q4–Q5, texto candidato en §1) | **No aplica (2026-12-10)** — D-1 = A: no se adopta redacción alguna; el texto candidato de §1 queda como evidencia del experimento. |
 
 ## 8. Riesgos
 
@@ -168,15 +175,25 @@ repository/persistencia, frontend, tests existentes (solo añadir).
 
 ## 9. Criterios de cierre
 
-- [ ] Banco corrido (3 brazos × 4 docs, por el implementador): tabla pegada en «Estado de
+- [x] Banco corrido (3 brazos × 4 docs, por el implementador): tabla pegada en «Estado de
       implementación» con la línea de config literal (modelo/num_ctx/semilla).
-- [ ] Muestra humana fijada con semilla ANTES de mirar; verificación del responsable en chat
+      (2026-12-09, `d7bf0f0`: 3 brazos × 44 lotes = 132 llamadas; firma `qwen3.5:latest`,
+      `num_ctx=16384`, `seed=20261208`, lote=5, p1=v4; lotes fallidos A=4 / R3=R5=2 →
+      `excluidas_por_fallo=20`; tabla en §11.1.)
+- [x] Muestra humana fijada con semilla ANTES de mirar; verificación del responsable en chat
       (hoja local + CSV commiteado sin texto) y tabla calculada con código.
-- [ ] D-1 y D-2 decididas por el responsable con la tabla en mano.
-- [ ] Si D-1 = R: implementado con versionado/rollback (§4.4), tests añadidos, suite verde,
-      tests existentes sin editar. Si D-1 = A: no se toca producción y queda registrado.
-- [ ] Filas de `fase10.md` §3/§7 y `evidencias_fase10.md` actualizadas por el revisor con el
-      resultado en mano.
+      (164 filas — 5 semillas, 9 heredados, 10 controles con seed 20261209, 155 cambios —;
+      servidas completas por tandas en chat 2026-12-09/10; veredictos transcritos a
+      `datasets/pyunml/manual_auditoria-f10-05.txt` (local) y
+      `docs/calibracion_resultados/eval_f10-05_veredictos.csv` (sin texto); tabla calculada
+      con código en §11.2.)
+- [x] D-1 y D-2 decididas por el responsable con la tabla en mano.
+      (2026-12-10: D-1 = A, D-2 = no aplica — §11.3.)
+- [x] Si D-1 = A: no se toca producción y queda registrado.
+      (Producción intacta: `d7bf0f0` solo añade banco + tests; «No tocar» sin cambios; PASO 2
+      no ejecutado — §11.3/§11.4.)
+- [x] Filas de `fase10.md` §3/§7 y `evidencias_fase10.md` actualizadas por el revisor con el
+      resultado en mano. (Mismo día de la decisión, 2026-12-10.)
 
 ## 10. Referencias
 
@@ -187,4 +204,81 @@ repository/persistencia, frontend, tests existentes (solo añadir).
 
 ## 11. Estado de implementación
 
-(Vacío — lo rellena quien implementa: versión del código, comandos de ejecución y tabla pegada.)
+Implementación (tercero, `d7bf0f0`, 2026-12-09): solo los dos archivos de la tabla §5, ambos
+nuevos — `scripts/eval_p2_rubric.py` (439 líneas) y `tests/test_eval_p2_rubric.py` (223
+líneas, 10 tests); nada del «No tocar»; tests existentes sin editar (los otros diffs de
+`tests/` vienen del merge de main `8ace067`, no del implementador); PASO 2 no ejecutado
+(correcto: D-1 abierta). Hallazgo formal de la revisión: el implementador no actualizó el
+issue en sitio (cabecera quedó 🔲 y §11 vacío); se subsanó transcribiendo la corrida desde
+las cachés + `--report-only`.
+
+### 11.1 Corrida (regenerada en vivo desde la caché, sin LLM)
+
+    PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p2_rubric.py \
+        --report-only --model qwen3.5:latest --num-ctx 16384      (exit=0, segundos)
+
+Firma en las tres cachés (`datasets/pyunml/eval_f10-05_*.json`): `ollama/qwen3.5:latest`,
+`temperature=0.0`, `num_ctx=16384`, `think=False`, `seed=20261208`, lote=5, `max_retries=2`,
+`p1=v4`, docs U27/US21/US24/US28, `prompt_sha` por brazo (dc142f09 / 7ddddf0a / 57ee81bd).
+3 brazos × 44 lotes = 132 llamadas; lotes fallidos A=4 (U27#3, US24#2, US24#4, US28#3),
+R3=R5=2 (US24#2, US24#4) → `excluidas_por_fallo=20` (fuera de la muestra juzgable).
+
+    brazo  validas  invalidas  retries  candidata  requiere_aclar  no_apl  fallo  rf
+    A          40          4        8        193                4       2     20  289
+    R3         42          2        4        205                0       4     10  273
+    R5         42          2        4        204                0       5     10  292
+    discrepancies: r3_vs_a cat=4 rf=145 | r5_vs_a cat=5 rf=134 | r5_vs_r3 cat=1 rf=106
+
+### 11.2 Métricas pre-registradas y verificación humana
+
+Métrica §4.3 (semillas + heredados, congelada antes de la corrida):
+
+    semillas: A=4/5, R3=4/5, R5=3/5 — NINGÚN brazo acierta los 5.
+      - US21:HU-111 (esperada `requiere_aclaracion`): A acierta; R3 y R5 pasan a
+        `candidata_funcional` y fabrican el RF «gestionar la disposición formal».
+      - US24:HU-024 (esperada `no_aplicable`): A falla; R3 y R5 corrigen (GDPR = RNF).
+      - US28:HU-008 (esperada `candidata_funcional`): A y R3 aciertan; R5 reclasifica a
+        `no_aplicable` — el filtro Q4–Q5, que solo debía filtrar RF, cambió la categoría.
+      - US21:HU-079 y US28:HU-027: categoría correcta en los tres brazos.
+    heredados (9): 9/9 en A, R3 y R5 — sin degradación (el riesgo §8.1 no se materializó).
+    fidelidad de semillas: US21:HU-079 → R3 redacta «debe ENVIAR» (la HU pide «solicitar»);
+    R5 fiel. US28:HU-027 → R3 elimina el RF inventado; A y R5 lo emiten.
+
+Auditoría humana del responsable (2026-12-09/10, muestra servida completa por tandas en
+chat): 164 filas → 146 RF juzgados + 162 categorías (n=7 y n=125 fuera por lote fallido).
+Veredictos transcritos con notas a `docs/calibracion_resultados/eval_f10-05_veredictos.csv`
+(commiteable, sin texto de terceros; fuente local
+`datasets/pyunml/manual_auditoria-f10-05.txt`), tabla calculada con código:
+
+    RF respaldados/atómicos (146 juzgados):  A 109 (74,7 %) · R3 99 (67,8 %) · R5 111 (76,0 %)
+    categorías correctas (162 juzgables):    A 158 · R3 160 · R5 159
+    R3: 9 extracciones vacías (US21:HU-026..035, dos lotes enteros), las 9 juzgadas NO.
+    cambios de categoría (los 5): correcciones reales n=12, n=95, n=127 (R3/R5 corrigen lo
+    que A tenía mal); regresiones n=119 (R3 y R5 rompen) y n=149 (solo R5 rompe).
+    controles limpios (8 juzgables): hallazgo n=48 (US21:HU-032, «boleto al estrellato» /
+    Google): los TRES brazos clasifican mal — depende de un servicio externo.
+
+Patrón dominante señalado por el responsable: la cláusula «para…» (beneficio) convertida en
+RF adicional, o funcionalidad inventada que la HU no detalla — presente en los TRES brazos
+(~20 de los 37 `rf_A=no` del brazo actual). El error dominante es de anclaje de extracción,
+no de la discriminación RF/RNF/negocio que la rúbrica atacaba.
+
+### 11.3 Decisión (responsable, 2026-12-10)
+
+**D-1 = A** — «se queda el actual» con números: no hay evidencia para adoptar (R3 pierde en
+RF, rompe HU-111, introduce «enviar» y deja 9 candidatas sin RF; R5 apenas supera en RF,
+rompe dos semillas y falla la fidelidad de HU-027). «No se puede afirmar mucho; no hubo
+mucho cambio porque el problema estaba en otro lado» (responsable). **D-2 = no aplica.**
+Producción intacta (el commit `d7bf0f0` solo añade banco + tests).
+
+### 11.4 Revisión y cierre (revisor, sesión nueva, 2026-12-10)
+
+Verificado en vivo: suite 738 passed, 15 deselected (11,25 s) — verde (717 de F10-04 + 11
+del merge de main + 10 del banco); `git show --stat d7bf0f0` = solo los dos archivos de §5;
+`--report-only` regeneró el informe completo sin LLM (exit=0); hoja
+`datasets/pyunml/eval_f10-05_muestra.tsv` byte-idéntica a la regenerada desde la caché
+(auténtica, veredictos vacíos al generarse); sha256 del corpus cotejado contra la bitácora
+(US24 coincide con `bitacora/p1.md`); CSV de veredictos escrito (164 filas, sin texto de
+terceros). Hallazgos derivados al semillero (`fase10.md` §5): (a) anclaje del beneficio /
+anti-invención como issue futuro — semillas = filas con `rf_A=no` de esta auditoría; (b)
+historias que dependen de servicios externos (n=48).
