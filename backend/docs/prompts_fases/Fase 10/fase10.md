@@ -23,7 +23,8 @@ Regla de despacho para no rediscutirlo cada vez:
 | Tipo de cambio | Dónde va |
 |---|---|
 | Logs, trazabilidad, diagnóstico, arranque, observabilidad | Fase 9 (`issue_f9-XX`) |
-| Calidad de una etapa: heurística/regex→NLP, prompts, parámetros de extracción | Fase 10 (`issue_f10-XX`) |
+| Calidad de una etapa P1/P2: heurística/regex→NLP, prompts, parámetros de extracción | Fase 10 (`issue_f10-XX`) — su fila F10-06 sigue viva |
+| Calidad de P3/P4 (modelo de embeddings, parámetros de HDBSCAN) | Fase 11 (`issue_f11-XX`) — abierta 2026-12-10 ([../Fase 11/fase11.md](../Fase%2011/fase11.md)) |
 | Contratos del pipeline, RPC, `schema.sql` | No se reabre la fase 1–8 que los introdujo: el issue de la fase activa (9/10) lo declara explícitamente, coordina y cita la fase de origen hacia atrás |
 | Bug de una fase cerrada | Issue de la fase activa según su tipo (operación → F9; calidad → F10), referenciando el origen |
 
@@ -171,7 +172,9 @@ falta: destino del resto del semillero (guía de calidad de entrada; issue del a
 `cierre_documental_fase10.md`.
 2026-12-10 (mismo día): F10-06 redactada (🔲) y anclada a esta fase por decisión del
 responsable — la fase 10 queda 🟡 con este único pendiente de §3 mientras avanza con lo
-siguiente (la fase de embeddings/P3-P4 se abre aparte). Semillero al día: solo queda con
+siguiente (la fase de embeddings/P3-P4 se abre aparte; abierta el mismo día como
+[../Fase 11/fase11.md](../Fase%2011/fase11.md) — issues F11-01/F11-02 redactados 🔲).
+Semillero al día: solo queda con
 destino pendiente la «guía de calidad de entrada». Para cerrar la fase 10 falta:
 correr/revisar F10-06, ese destino y `cierre_documental_fase10.md`.
 Mapa de evidencias citables (afirmación → número → fuente → comando → commit), para redactar
