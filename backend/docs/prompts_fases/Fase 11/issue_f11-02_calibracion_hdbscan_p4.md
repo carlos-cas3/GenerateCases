@@ -1,8 +1,9 @@
 # Issue F11-02 — P4: calibración de HDBSCAN (min_cluster_size, min_samples) con auditoría humana de coherencia
 
-> **Estado:** 🔲 pendiente (redactado 2026-12-10 por el agente; fila F11-02 de `fase11.md` §3.
-> Depende de la decisión D-1 de F11-01: el sweep corre sobre el espacio elegido allí.
-> Programación por decidir).
+> **Estado:** 🟡 parada 1 en curso (2026-12-13): sweep corrido sobre el brazo A (D-1 de F11-01)
+> y muestra de auditoría fijada; **faltan los veredictos del responsable, D-1/D-2 y el held-out
+> de la ganadora**. Ningún default movido (§11). (Redactado 2026-12-10; fila F11-02 de
+> `fase11.md` §3.)
 > **Prioridad:** alta. **Depende de:** F11-01 (parada 1 decidida y vectores cacheados).
 > **Tipo:** calidad de etapa (calibración; resuelve la advertencia #6 de
 > `docs/pipeline_roadmap.md`).
@@ -143,15 +144,18 @@ piso D-32 y las validaciones), `.env` local, datasets `.txt` de terceros.
 
 ## 9. Criterios de cierre
 
-- [ ] Sweep corrido (21 configs × muestra) con la config actual como baseline; tabla en §11.
+- [x] Sweep corrido (21 configs × muestra) con la config actual como baseline; tabla en §11.
 - [ ] Muestra de auditoría fijada con semilla antes de mirar; ítems servidos al responsable
       en chat por tandas; veredictos transcritos (hoja local + CSV commiteable).
-- [ ] Held-out US28 corrido con la config ganadora.
-- [ ] Parada 1 entregada: tabla + veredictos agregados; sin defaults movidos.
+      *(Parcial 2026-12-13: muestra fijada, 31 ítems distintos, 1.ª tanda servida; faltan la 2.ª
+      tanda y los veredictos.)*
+- [ ] Held-out US28 corrido con la config ganadora. *(Espera a D-1; baseline en §11.)*
+- [ ] Parada 1 entregada: tabla + veredictos agregados; sin defaults movidos. *(Tabla
+      entregada y defaults intactos; faltan los veredictos agregados.)*
 - [ ] D-1/D-2 decididas por el responsable.
 - [ ] Si hay flip: defaults + `.env.example` + fila de bitácora con el sondeo que lo decidió +
       suite verde + pins del `.env` informados.
-- [ ] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a 🟡, checklist, §11 con
+- [x] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a 🟡, checklist, §11 con
       output real (solo el responsable pasa a ✅ en la revisión de cierre).
 
 ## 10. Referencias
@@ -168,5 +172,128 @@ piso D-32 y las validaciones), `.env` local, datasets `.txt` de terceros.
 
 ## 11. Estado de implementación
 
-(vacío — lo llena quien implementa: fecha, archivos tocados, output real de pytest,
-desviaciones respecto al diseño; el revisor la valida antes de cerrar)
+### Parada 1 (parte cuantitativa + muestra servida) — 2026-12-13 (implementador, rama `revision_fase11`)
+
+**Archivos tocados (git):** `scripts/eval_p4_sweep.py` (nuevo),
+`docs/calibracion_resultados/eval_f11-02_veredictos.csv` (nuevo, solo códigos, veredictos
+vacíos), `docs/calibracion_resultados/bitacora/p4.md` (filas 1-4), este issue y la fila F11-02
+de `fase11.md` §3. **Locales (`.gitignore`):** `datasets/pyunml/eval_f11-02_sweep_A.json`,
+`eval_f11-02_report.md`, `eval_f11-02_muestra.tsv`. `config.py`, `.env.example`, `.env` y todo
+el «No tocar» siguen intactos; ningún default movido.
+
+**Comandos:**
+
+```
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p4_sweep.py                # sweep + informe + muestra
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p4_sweep.py --report-only  # desde la caché del sweep
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p4_sweep.py --heldout M,S  # PENDIENTE: ganadora sobre US28
+```
+
+**Entrada:** `eval_f11-01_A_vectors.json` sha256 `e89d942c…cbe395` (= el citado en F11-01 §11);
+RF congelados sha256 `75565673…f108f9e`. Muestra 252 RF (U27 40, US21 181, US24 31); held-out
+US28 37 RF. El sweep usa el adaptador real de P4 (`HDBSCANClusteringClient`).
+
+**Pruebas (§6):**
+
+- Sanity: (2,1) reproduce F11-01 sobre el mismo espacio — muestra 52 clusters / 97 sin asignar /
+  mayor 9; held-out 11 / 7 / 4; también coinciden las listas de tamaños. El script se detiene si
+  no cuadra.
+- `--report-only`: informe **byte a byte idéntico** (`cmp`). Una segunda corrida completa
+  reproduce también idénticos el sweep y el CSV.
+- Pytest **no se corrió**: §6 lo pide solo en la parada 2, y no se tocó `ai_service/`.
+
+**Tabla del sweep (output real; muestra U27+US21+US24 en un solo P4):**
+
+| min_cluster_size | min_samples | clusters_count | Sin asignar (%) | Cluster mayor | Clusters ≥3 RF | Clusters que mezclan docs | |
+|---|---|---|---|---|---|---|---|
+| 2 | 1 | 52 | 97 (38.5 %) | 9 | 20 | 7 | **baseline** · finalista |
+| 2 | 2 | 17 | 119 (47.2 %) | 32 | 17 | 3 |  |
+| 2 | 3 | 15 | 146 (57.9 %) | 27 | 10 | 3 |  |
+| 3 | 1 | 20 | 111 (44.0 %) | 30 | 20 | 4 | finalista |
+| 3 | 2 | 17 | 119 (47.2 %) | 32 | 17 | 3 |  |
+| 3 | 3 | 10 | 152 (60.3 %) | 27 | 10 | 3 |  |
+| 4 | 1 | 17 | 99 (39.3 %) | 37 | 17 | 3 | finalista |
+| 4 | 2 | 13 | 128 (50.8 %) | 32 | 13 | 3 |  |
+| 4 | 3 | 10 | 152 (60.3 %) | 27 | 10 | 3 |  |
+| 5 | 1 | 11 | 123 (48.8 %) | 37 | 11 | 3 |  |
+| 5 | 2 | 8 | 148 (58.7 %) | 32 | 8 | 3 |  |
+| 5 | 3 | 5 | 142 (56.3 %) | 56 | 5 | 3 |  |
+| 6 | 1 | 8 | 133 (52.8 %) | 37 | 8 | 3 |  |
+| 6 | 2 | 7 | 143 (56.7 %) | 32 | 7 | 3 |  |
+| 6 | 3 | 5 | 142 (56.3 %) | 56 | 5 | 3 |  |
+| 8 | 1 | 6 | 134 (53.2 %) | 37 | 6 | 3 |  |
+| 8 | 2 | 6 | 149 (59.1 %) | 32 | 6 | 3 |  |
+| 8 | 3 | 4 | 137 (54.4 %) | 56 | 4 | 2 |  |
+| 10 | 1 | 6 | 134 (53.2 %) | 37 | 6 | 3 |  |
+| 10 | 2 | 4 | 138 (54.8 %) | 58 | 4 | 3 |  |
+| 10 | 3 | 3 | 145 (57.5 %) | 56 | 3 | 2 |  |
+
+**Por documento** (complemento no pedido en §2.1: así corre P4 en el pipeline real, una
+generación = un documento). Celdas: clusters / sin asignar / cluster mayor:
+
+| Config | U27 (40 RF) | US21 (181 RF) | US24 (31 RF) | Sin asignar total (%) |
+|---|---|---|---|---|
+| 2,1 | 11 / 15 / 4 | 35 / 69 / 9 | 6 / 14 / 4 | 98 (38.9 %) |
+| 2,2 | 2 / 32 / 6 | 16 / 87 / 18 | 4 / 18 / 4 | 137 (54.4 %) |
+| 2,3 | 2 / 26 / 12 | 12 / 107 / 17 | 3 / 21 / 4 | 154 (61.1 %) |
+| 3,1 | 2 / 28 / 9 | 17 / 82 / 14 | 2 / 6 / 22 | 116 (46.0 %) |
+| 3,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 14 / 91 / 18 | 3 / 18 / 6 | 149 (59.1 %) |
+| 3,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 9 / 111 / 17 | 2 / 23 / 4 | 174 (69.0 %) |
+| 4,1 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 14 / 77 / 20 | 3 / 17 / 5 | 134 (53.2 %) |
+| 4,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 11 / 100 / 18 | 2 / 18 / 7 | 158 (62.7 %) |
+| 4,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 9 / 111 / 17 | 2 / 23 / 4 | 174 (69.0 %) |
+| 5,1 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 8 / 91 / 22 | 2 / 17 / 9 | 148 (58.7 %) |
+| 5,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 6 / 111 / 19 | 2 / 18 / 7 | 169 (67.1 %) |
+| 5,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 4 / 80 / 75 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 151 (59.9 %) |
+| 6,1 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 6 / 101 / 22 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 172 (68.3 %) |
+| 6,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 87 / 71 | 2 / 18 / 7 | 145 (57.5 %) |
+| 6,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 85 / 75 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 156 (61.9 %) |
+| 8,1 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 78 / 78 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 149 (59.1 %) |
+| 8,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 87 / 71 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 158 (62.7 %) |
+| 8,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 85 / 75 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 156 (61.9 %) |
+| 10,1 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 3 / 78 / 78 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 149 (59.1 %) |
+| 10,2 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 2 / 77 / 89 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 148 (58.7 %) |
+| 10,3 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 2 / 80 / 88 | **0 clusters** (INSUFFICIENT_REQUIREMENTS) | 151 (59.9 %) |
+
+**Lectura (hechos de las tablas; la decisión es del responsable):**
+
+- La baseline (2,1) tiene el menor ruido de las 21 configs, en la muestra conjunta y por
+  documento. En la muestra, (4,1) casi la iguala (99 frente a 97) con clusters mucho mayores
+  (mayor 37 frente a 9). De los 52 clusters de la baseline, 32 son pares.
+- **La muestra conjunta oculta un fallo:** U27 por sí solo (40 RF) da **0 clusters** con toda
+  config de `min_cluster_size` ≥ 3 salvo (3,1). En el pipeline eso es
+  `INSUFFICIENT_REQUIREMENTS` y cero casos (trampa T11 de `fallos_silenciosos.md`). Afecta a la
+  finalista (4,1).
+- (3,1) sí forma clusters en los tres documentos, pero en US24 uno de los 2 clusters reúne 22
+  de los 31 RF.
+- Subir `min_samples` aumenta el ruido en todo `min_cluster_size` ≤ 4 (§8).
+- Ninguna config da 0 clusters en la muestra conjunta. Si el clustering es incoherente (D-2) lo
+  dicen los veredictos, no esta tabla.
+
+**Finalistas:** (2,1), (4,1) y (3,1). Regla fijada solo con números, antes de mirar la
+composición: baseline + las 2 configs con menos RF sin asignar en la muestra (empates → más
+clusters; particiones repetidas no cuentan).
+
+**Muestra de auditoría:** semilla 20261210; 15 clusters por finalista = 45 filas, estratificadas
+por tamaño (2 · 3-4 · ≥5 RF, reparto proporcional). Hay **31 ítems distintos**: un cluster
+idéntico en varias configs comparte `n` y se juzga una vez. Los ítems van barajados y se sirven
+sin decir su config. El script no reescribe una muestra existente.
+
+**Held-out US28:** solo la baseline (número ya publicado en F11-01): 37 RF, 11 clusters, 7 sin
+asignar (18.9 %), mayor 4. La ganadora corre tras D-1; las otras finalistas no se corrieron para
+no gastar el held-out antes de decidir.
+
+**Hashes de los locales:** `sweep_A.json` `acd3a328…1c48c5`, `muestra.tsv` `ef41e723…4576db`,
+`report.md` `0da65de1…88b2d8` (el informe cambiará al transcribir veredictos o añadir held-out).
+
+**Desviaciones / notas para el revisor:**
+
+- El CSV añade la columna `n` (número con el que responde el responsable) a las de §4.2.
+- Columnas/tabla extra en el informe: «Clusters que mezclan docs» y la tabla por documento.
+- La muestra audita clusters del P4 conjunto (lectura de §4, igual que F11-01): algunos mezclan
+  documentos, cosa que no ocurre en el pipeline.
+- `--arm B|C` escribe su sweep y `eval_f11-02_report_<brazo>.md`, sin tocar la muestra (§8).
+  No se ha corrido.
+
+**Pendiente:** veredictos del responsable → transcribir a TSV y CSV → D-1/D-2 → held-out de la
+ganadora → parada 2 si hay flip (recordar los pins `P4_*` del `.env`).
