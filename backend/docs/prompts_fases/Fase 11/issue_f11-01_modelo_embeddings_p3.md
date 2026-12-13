@@ -1,8 +1,9 @@
 # Issue F11-01 — P3: modelo local de embeddings para un corpus en español (banco actual vs multilingüe)
 
-> **Estado:** 🟡 parada 1 entregada (2026-12-13, rama `revision_fase11`): banco corrido
-> 3 brazos × {muestra, held-out}, tabla y composición en §11; D-1/D-2 pendientes del
-> responsable; ningún default movido. (Redactado 2026-12-10; fila F11-01 de `fase11.md` §3.)
+> **Estado:** ✅ cerrado (2026-12-13, revisión de cierre en la rama `revision_fase11`): parada 1
+> verificada contra el informe regenerado con `--report-only`; **D-1 = A (`all-mpnet-base-v2`)
+> se queda y D-2 = sin flip** (no hay parada 2). Ningún default se movió. (Redactado
+> 2026-12-10; fila F11-01 de `fase11.md` §3.)
 > **Prioridad:** alta. **Depende de:** nada (es el primero de la fase; F11-02 depende de este).
 > **Tipo:** calidad de etapa (calibración; método F10: evaluar antes de sustituir, D-F10-2).
 
@@ -185,11 +186,11 @@ F9-01 de `core/startup_checks.py`) — se declara aquí, se decide allá.
       sha256 verificado de la entrada (la revisión regenera con `--report-only`).
 - [x] Sha256 de la entrada (`eval_f10-05_A.json`) verificado al cargar y citado en §11.
 - [x] Parada 1 entregada al responsable: solo la tabla y la composición; sin defaults movidos.
-- [ ] D-1/D-2 decididas por el responsable (registradas como decisiones cerradas aquí).
-- [ ] Si hay flip (parada 2): default + `.env.example` + fila de bitácora + suite verde +
-      pins del `.env` informados al responsable.
-- [x] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a 🟡, checklist de cierre,
-      §11 con el output real de pytest (solo el responsable pasa a ✅ en la revisión).
+- [x] D-1 = A (`all-mpnet-base-v2`) se queda; D-2 = sin flip (cerradas 2026-12-13; §11).
+- [x] Sin flip: la parada 2 no aplica (`config.py`, `.env.example` y `.env` intactos).
+- [x] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a ✅, checklist con
+      evidencia y §11 con la verificación de la revisión (el ✅ lo autorizó el responsable;
+      sin tests nuevos: el banco es el producto, §6).
 
 ## 10. Referencias
 
@@ -274,4 +275,30 @@ de terceros y viven en el informe local):**
   US21 y US24. Si el responsable prefiere P4 por documento, es un cambio de agrupación en el
   banco y se re-reporta con `--report-only` sobre las mismas cachés.
 - Empates de tamaño en el ranking se rompen por el menor `doc:código` (determinista).
-- Nada decidido: D-1/D-2 quedan abiertas para el responsable; F11-02 no arrancó.
+### Revisión y cierre — 2026-12-13 (revisor)
+
+**Diff auditado:** `git show --stat bad9fa4` toca exactamente los 4 archivos de §5 (script
+nuevo, este issue, `fase11.md` §3, `bitacora/p3.md`); `config.py` y `.env.example` intactos
+(último commit que los toca: `82d5a68`); `HEAD` = `origin/revision_fase11`.
+
+**Verificado en vivo (sondas offline, sin re-embeddear):**
+
+- `eval_f10-05_A.json` sha256 completo
+  `75565673144ad846ac580f8af255e19abe9b5fb5f463a0200b1af4932f108f9e` = §1 ✔.
+- Cachés de vectores: 289 ítems por brazo, dims 768/768/512, todos finitos; por documento
+  40/181/31/37 (= 252 muestra + 37 held-out) ✔.
+- Caché de P2: 44 lotes y fallidos exactamente `U27#3, US24#2, US24#4, US28#3` ✔.
+- `--report-only` sobre las tres cachés: exit 0 e informe **byte a byte idéntico** al
+  entregado; la tabla de §11 y la composición de códigos coinciden con el informe regenerado ✔.
+- Hashes de los entregables como los cita §11: A `e89d942c…cbe395`, B `742e5529…c634e6`,
+  C `1ee96ace…7d3be9`, reporte `14e78501…a9668` ✔.
+- No re-verificado: tiempos de carga y tamaños de descarga (exigen recargar/descargar modelos;
+  no intervienen en la decisión).
+
+**D-1 = A se queda.** Los tres brazos dejan prácticamente el mismo ruido (A 97, B 95, C 101
+RF sin asignar de 252) y el held-out no repite el orden de la muestra (A 7 de 37); B no
+justifica 1.1 GB de descarga ni 18 s de carga. **D-2 = sin flip:** no se tocan `config.py`,
+`.env.example` ni `.env`; el pin local `EMBEDDINGS_MODEL=all-mpnet-base-v2` sigue vigente.
+
+**Cierre:** issue ✅ (autorizado por el responsable, 2026-12-13). F11-02 desbloqueado: corre
+sobre las cachés de vectores del brazo A.
