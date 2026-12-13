@@ -1,10 +1,18 @@
 import { useAsyncData } from "@/shared/hooks/useAsyncData";
+import { isActiveStatus } from "../services/generationMappers";
 import { generationService } from "../services/generationService";
 import type { RecentExecution } from "../types";
+import { POLL_INTERVAL_MS } from "./useExecutionProgress";
 
 const NO_EXECUTIONS: RecentExecution[] = [];
 
-/** Últimas generaciones (sin polling: quien la usa llama a `reload` cuando cambia algo). */
+/** Se refresca solo mientras alguna de las recientes siga en cola o en ejecución (cero polling en reposo). */
+const pollWhileAnyActive = (executions: RecentExecution[] | undefined) =>
+    executions?.some((execution) => isActiveStatus(execution.status))
+        ? POLL_INTERVAL_MS
+        : undefined;
+
+/** Últimas generaciones; con polling ligero mientras haya una activa. */
 export function useRecentExecutions(limit: number) {
     const { data, isLoading, error, reload } = useAsyncData(
         (signal) => generationService.listRecentExecutions(limit, signal),
@@ -13,6 +21,7 @@ export function useRecentExecutions(limit: number) {
             errorMessage: "No se pudieron cargar las ejecuciones recientes.",
             initialData: NO_EXECUTIONS,
             keepPreviousData: true,
+            refreshInterval: pollWhileAnyActive,
         },
     );
 

@@ -11,10 +11,13 @@ export function AppShell() {
     const active = NAV_ITEMS.find(
         (item) =>
             item.href &&
-            matchPath(
+            (matchPath(
                 { path: item.href, end: item.href === ROUTES.generation },
                 pathname,
-            ),
+            ) ||
+                // «Generación» también queda activa en el seguimiento de una ejecución.
+                (item.href === ROUTES.generation &&
+                    matchPath({ path: "/generation", end: false }, pathname))),
     );
 
     const handleNavigate = (key: string) => {

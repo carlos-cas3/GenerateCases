@@ -1,7 +1,7 @@
 /** Adaptadores puros DTO del backend → tipos de la UI. Sin efectos ni dependencias de React. */
 import type { ExecutionStatus, StageStatus } from '@/shared/types';
 import { getStageUi } from '../utils/stageUi';
-import type { ExecutionStage, Generation, GenerationSummary, RecentExecution } from '../types';
+import type { ExecutionStage, Generation, GenerationSummary, LlmRun, RecentExecution } from '../types';
 import type {
   ApiGenerationStatus,
   ApiStageStatus,
@@ -9,6 +9,7 @@ import type {
   GenerationListDto,
   GenerationStageDto,
   GenerationSummaryDto,
+  LlmRunDto,
 } from './generationDto';
 
 const GENERATION_STATUS: Record<ApiGenerationStatus, ExecutionStatus> = {
@@ -51,6 +52,17 @@ function mapSummary(dto: GenerationSummaryDto): GenerationSummary {
   };
 }
 
+const mapLlmRun = (dto: LlmRunDto): LlmRun => ({
+  provider: dto.provider,
+  model: dto.model,
+  promptVersion: dto.prompt_version,
+  inputTokens: dto.input_tokens ?? undefined,
+  outputTokens: dto.output_tokens ?? undefined,
+  attempts: dto.attempts,
+  latencyMs: dto.latency_ms ?? undefined,
+  unitId: dto.unit_id ?? undefined,
+});
+
 export function mapStage(dto: GenerationStageDto): ExecutionStage {
   const errorMessage = dto.error_message ?? undefined;
   return {
@@ -62,9 +74,14 @@ export function mapStage(dto: GenerationStageDto): ExecutionStage {
     // Advertencias tal cual llegan: el mensaje legible lo escribe el backend.
     warnings:
       dto.warnings.length > 0
-        ? dto.warnings.map(({ code, message }) => ({ code, message }))
+        ? dto.warnings.map(({ code, message, details }) => ({
+            code,
+            message,
+            details: details ?? undefined,
+          }))
         : undefined,
     runtimeInfo: dto.runtime_info ?? undefined,
+    llmRuns: dto.llm_runs.length > 0 ? dto.llm_runs.map(mapLlmRun) : undefined,
     // La decisión de expandir (error, advertencias o conteos) la toma quien muestra la etapa.
     errorMessage,
     durationLabel: formatDuration(dto.started_at, dto.completed_at),

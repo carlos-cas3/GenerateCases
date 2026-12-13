@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { useComparisonSelection } from "@/features/comparison";
+// Import directo del hook (no del barrel) para que historial y comparación queden en chunks separados.
+import { useComparisonSelection } from "@/features/comparison/hooks/useComparisonSelection";
 import { HistoryPage } from "@/features/history";
 import { historyDetailPath, ROUTES } from "./paths";
 

@@ -1,21 +1,44 @@
+import { Suspense } from "react";
+import type { ReactNode } from "react";
+import LinearProgress from "@mui/material/LinearProgress";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
-import { ComparisonPage } from "@/features/comparison";
-import { GenerationPage } from "@/features/generation";
 import { AppShell } from "./AppShell";
-import { ExecutionDetailRoute } from "./ExecutionDetailRoute";
-import { HistoryRoute } from "./HistoryRoute";
+import { GenerationRoute } from "./GenerationRoute";
+import {
+    ComparisonPage,
+    ExecutionDetailRoute,
+    ExecutionRoute,
+    HistoryRoute,
+} from "./lazyRoutes";
 import { ROUTES } from "./paths";
+
+/** Mientras llega el chunk de la vista: barra fina arriba, sin mover el layout. */
+const routeFallback = (
+    <LinearProgress
+        aria-label="Cargando vista"
+        sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: "appBar", height: 2 }}
+    />
+);
+
+const withSuspense = (element: ReactNode) => (
+    <Suspense fallback={routeFallback}>{element}</Suspense>
+);
 
 export const routes: RouteObject[] = [
     {
         path: ROUTES.generation,
         element: <AppShell />,
         children: [
-            { index: true, element: <GenerationPage /> },
-            { path: ROUTES.history, element: <HistoryRoute /> },
-            { path: ROUTES.historyDetail, element: <ExecutionDetailRoute /> },
-            { path: ROUTES.comparison, element: <ComparisonPage /> },
+            // Ruta índice eager: siempre se necesita al abrir «/».
+            { index: true, element: <GenerationRoute /> },
+            { path: ROUTES.executionDetail, element: withSuspense(<ExecutionRoute />) },
+            { path: ROUTES.history, element: withSuspense(<HistoryRoute />) },
+            {
+                path: ROUTES.historyDetail,
+                element: withSuspense(<ExecutionDetailRoute />),
+            },
+            { path: ROUTES.comparison, element: withSuspense(<ComparisonPage />) },
             { path: "*", element: <Navigate to={ROUTES.generation} replace /> },
         ],
     },

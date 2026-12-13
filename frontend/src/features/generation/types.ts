@@ -8,6 +8,21 @@ export interface ExecutionStageWarning {
   code: string;
   /** Mensaje legible en español que entrega el backend. */
   message: string;
+  /** Datos estructurados de la advertencia (p. ej. códigos de regla por HU); tal cual llegan. */
+  details?: Record<string, unknown>;
+}
+
+/** Una llamada al modelo de lenguaje (`llm_runs`). Solo la informan P2 y P6. */
+export interface LlmRun {
+  provider: string;
+  model: string;
+  promptVersion: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  attempts: number;
+  latencyMs?: number;
+  /** Unidad de trabajo a la que corresponde la llamada (lote de P2, unidad de contexto de P6). */
+  unitId?: string;
 }
 
 export interface ExecutionStage {
@@ -21,6 +36,8 @@ export interface ExecutionStage {
   warnings?: ExecutionStageWarning[];
   /** Métricas crudas de la ejecución (`runtime_info`); el texto visible lo deriva `stageRuntimeInfo`. */
   runtimeInfo?: Record<string, unknown>;
+  /** Llamadas al modelo de la etapa (solo P2 y P6); ausente si la etapa no usó el LLM. */
+  llmRuns?: LlmRun[];
   /** Ej.: "12 s". */
   durationLabel?: string;
   /** Mensaje de error de la etapa, si la API lo informa. */
@@ -38,7 +55,7 @@ export interface RecentExecution {
   status: ExecutionStatus;
 }
 
-/** Conteos finales de la generación (solo presentes al completar; aún sin lugar en la UI). */
+/** Conteos finales de la generación (solo presentes al completar). */
 export interface GenerationSummary {
   userStoriesCount: number;
   requirementsCount: number;

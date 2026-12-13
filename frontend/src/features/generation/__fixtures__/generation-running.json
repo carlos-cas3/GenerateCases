@@ -30,10 +30,10 @@
           "message": "3 HU tienen advertencias de estructura.",
           "details": {
             "HU-004": [
-              "MISSING_ROLE"
+              "P1_FIELD_SUSPECT"
             ],
             "HU-011": [
-              "BENEFIT_MARKER_WEAK"
+              "STORY_TOO_LONG"
             ],
             "HU-017": [
               "MISSING_BENEFIT"
@@ -43,15 +43,28 @@
       ],
       "llm_runs": [],
       "runtime_info": {
-        "rules_version": "v2",
+        "rules_version": "v4",
         "language": "es",
-        "max_story_chars": 2000,
+        "max_story_chars": 5000,
         "blocks_found": 31,
         "stories_identified": 28,
         "stories_unresolved": 2,
         "valid_count": 24,
         "warning_count": 3,
-        "invalid_count": 1
+        "invalid_count": 1,
+        "benefit_marker_counts": {
+          "con el fin de": 3,
+          "para": 8,
+          "para que": 16
+        },
+        "benefit_strength_counts": {
+          "none": 1,
+          "strong": 19,
+          "weak": 8
+        },
+        "discarded_marker_counts": {
+          "para": 2
+        }
       },
       "started_at": "2026-12-10T20:00:00.005000Z",
       "completed_at": "2026-12-10T20:00:00.615000Z",

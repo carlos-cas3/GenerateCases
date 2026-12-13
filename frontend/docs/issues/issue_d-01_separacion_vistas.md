@@ -1,6 +1,6 @@
 # Issue d-01 — Separar la carga del archivo de la vista de ejecución del pipeline
 
-> **Estado:** 🔲 redactado (2026-12-10; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-13; pendiente revisión visual del responsable y checklist §7 contra backend local real — ver §13)
 > **Rama:** `diseno-frontend` — los issues del frontend viven en `frontend/docs/issues/`
 > y se iteran en esta rama, SIN sistema de fases (decisión del responsable, 2026-12-10:
 > «dejarlo aquí simplemente en esta rama [...] e ir iterando»; las fases quedan para el
@@ -468,11 +468,12 @@ iterable: ajustes visuales van en issues siguientes de la serie d-XX, sin reabri
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-6) verificados; tabla de chunks antes/después pegada en §13.
-- [ ] Checklist §7 corrido completo con backend local.
-- [ ] Diff acotado a la tabla §6; cero cambios en el «No tocar» (revisar con
-      `git diff --stat` antes de entregar).
-- [ ] Cabecera a 🟡 y §13 lleno con output real de build/lint (quien implementa).
+- [x] Objetivos §3 (1-7) verificados; tabla de chunks antes/después pegada en §13.
+- [ ] Checklist §7 corrido completo con backend local (corrido con un mock local de los
+      fixtures, NO con el backend: ver §13.6).
+- [x] Diff acotado a la tabla §6 + 5 archivos de `src/app` justificados en §13.7; cero
+      cambios en el «No tocar» (revisado con `git status`/`git diff --stat`).
+- [x] Cabecera a 🟡 y §13 lleno con output real de build/lint (quien implementa).
 - [ ] Revisión visual del responsable a 1366×768 y en su pantalla; él pasa a ✅.
 
 ## 11. Referencias
@@ -505,6 +506,207 @@ iterable: ajustes visuales van en issues siguientes de la serie d-XX, sin reabri
 
 ## 13. Estado de implementación
 
-(la añade quien implementa: fecha, archivos tocados, tabla de chunks con bytes
-crudos/gzip, output real de `npm run build` y `npm run lint`, desviaciones respecto a
-este diseño, y el resultado del checklist §7 con backend local)
+### 13.1 Resumen
+
+Implementado el 2026-12-13 en la rama `issue_d-01` (base `d1f960e`, que incluye `5c12f67`).
+Sin commit todavía: el cambio queda en el árbol de trabajo para revisión del responsable.
+
+- `/` («Generación de casos de prueba»): solo `DocumentUploadCard` (7 col) +
+  `RecentExecutionsCard` (5 col) a `md+`, apiladas en `xs`. Guard D-4 desde recientes con
+  Alert «Hay una ejecución en curso — Ver ejecución». Iniciar o «Ver detalles» navegan a
+  `/generation/:id`.
+- `/generation/:executionId`: header (volver, documento, fecha, agrupación, duración total,
+  chip global) + banda (`LinearProgress` «N completadas · M omitidas · de T etapas · %» y, al
+  completar, chips del `summary`: HU, RF, clústeres o «Sin agrupación semántica», casos,
+  unidades fallidas) + carril `StageRail` (7 col a `lg+`, 4+3 a `md`, 1 col en `xs/sm`,
+  conectores `ChevronRight` solo a `lg+`) + `StageDetailDialog` (conteos, advertencias con
+  `code` y `details` como JSON formateado, error, tabla de `llm_runs`, `runtime_info` como
+  lista clave/valor con anidados en JSON). Id inválido (400) o inexistente (404) →
+  «Ejecución no disponible» + botón volver.
+- Fixtures p1 corregidos (§5.7) y bundle partido por rutas + vendor.
+
+### 13.2 Archivos tocados
+
+| # §6 | Archivo | Estado |
+|---|---|---|
+| 1 | `src/app/paths.ts` | + `executionDetail` y `executionDetailPath()` |
+| 2 | `src/app/routes.tsx` | + hija `/generation/:executionId`; `Suspense` (fallback: `LinearProgress` fija de 2 px arriba, sin mover el layout); índice eager. Los `lazy()` viven en `src/app/lazyRoutes.tsx` (ver 13.7) |
+| 3 | `src/app/AppShell.tsx` | match extra `{ path: "/generation", end: false }` solo para el item `/` |
+| 4 | `src/features/generation/pages/GenerationPage.tsx` | reescrita (sin `LAYOUTS`, sin pipeline, sin `?g=`) |
+| 5 | `src/features/generation/pages/ExecutionPage.tsx` | NUEVO |
+| 6 | `src/features/generation/components/StageRail.tsx` | NUEVO |
+| 7 | `src/features/generation/components/StageDetailDialog.tsx` | NUEVO |
+| 8 | `src/features/generation/hooks/useActiveGenerationId.ts` | ELIMINADO (`git rm`; grep previo: único consumidor `GenerationPage.tsx`, no estaba en `index.ts`) |
+| 9 | `src/features/generation/index.ts` | + `ExecutionPage`/`ExecutionPageProps` y `GenerationPageProps`; nada renombrado ni quitado |
+| 10 | `src/features/generation/types.ts` | + `LlmRun`, + `llmRuns?` en `ExecutionStage`, + `details?` en `ExecutionStageWarning` (ver 13.7) |
+| 11 | `src/features/generation/services/generationMappers.ts` | `mapStage` conserva `llm_runs` → `llmRuns` y `warnings[].details` |
+| 12 | `vite.config.ts` | `build.rolldownOptions.output.codeSplitting.groups` `vendor-react` / `vendor-mui` (ver 13.7) |
+| 13 | `src/features/generation/hooks/useRecentExecutions.ts` | existía en esa ruta; + `refreshInterval` función: `POLL_INTERVAL_MS` (2000) solo si alguna reciente está activa, `undefined` si no |
+| 14 | `__fixtures__/generation-{running,completed-clustering,completed-no-clustering,failed-p4,list}.json` | p1 corregido (13.5) |
+| — | `src/app/GenerationRoute.tsx`, `src/app/ExecutionRoute.tsx`, `src/app/lazyRoutes.tsx` | NUEVOS fuera de §6 (13.7) |
+| — | `src/app/HistoryRoute.tsx`, `src/app/providers/AppProviders.tsx` | 1 import cada uno, fuera de §6 (13.7) |
+
+«No tocar»: `git status` sobre `src/features/history/**`, `useAsyncData.ts`,
+`ExecutionPipeline.tsx`, `ExecutionProgressCard.tsx`, `DocumentUploadCard.tsx`,
+`RecentExecutionsCard.tsx`, `utils/stageUi.ts`, `utils/stageRuntimeInfo.ts`,
+`generationService.ts`, `generationDto.ts`, `src/shared/api/**`, `theme.ts`,
+`src/components/**`, `src/features/comparison/**`, `src/features/metrics/**`,
+`package.json`, `package-lock.json`, `.env`, `.env.example` → sin cambios.
+
+### 13.3 `npm run lint` (output real)
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+
+LINT_EXIT=0
+```
+
+### 13.4 `npm run build` (output real) y tabla de chunks
+
+```
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 810 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                   0.65 kB │ gzip:   0.35 kB
+dist/assets/ExecutionRoute-BsCjDd74.js            0.28 kB │ gzip:   0.22 kB
+dist/assets/useComparisonSelection-D7hH428_.js    0.31 kB │ gzip:   0.23 kB
+dist/assets/ExecutionDetailRoute-DlNTIReZ.js      0.32 kB │ gzip:   0.24 kB
+dist/assets/HistoryRoute-B2UfXtzq.js              0.35 kB │ gzip:   0.25 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js          0.59 kB │ gzip:   0.36 kB
+dist/assets/comparison-MkeqL-sJ.js               19.77 kB │ gzip:   6.46 kB
+dist/assets/generation-CMg9ywJI.js               20.34 kB │ gzip:   6.17 kB
+dist/assets/history-CKFLjdFe.js                  24.05 kB │ gzip:   7.98 kB
+dist/assets/index-gnnX6qCO.js                    25.53 kB │ gzip:   9.57 kB
+dist/assets/vendor-react-BHoNP8NK.js            312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-B5WnZaF1.js              372.73 kB │ gzip: 115.61 kB
+
+✓ built in 1.38s
+BUILD_EXIT=0
+```
+
+(El aviso «Some chunks are larger than 500 kB» del build anterior ya no aparece.)
+
+Bytes medidos con `ls -la dist/assets` (crudos) y `gzip -c <archivo> | wc -c`:
+
+| Chunk | Cuándo se descarga | Crudo (B) | gzip (B) |
+|---|---|---:|---:|
+| **ANTES** `index-tPj_EwdO.js` (re-medido hoy sobre `d1f960e`) | siempre | 761.044 | 235.608 |
+| `index-gnnX6qCO.js` (app + `/` + shared) | inicial | 25.538 | 9.555 |
+| `vendor-react-BHoNP8NK.js` | inicial (modulepreload) | 312.541 | 97.626 |
+| `vendor-mui-B5WnZaF1.js` | inicial (modulepreload) | 372.738 | 114.295 |
+| `rolldown-runtime-WkwZ5CU-.js` | inicial (modulepreload) | 599 | 397 |
+| **Total inicial DESPUÉS** | | **711.416** | **221.873** |
+| `ExecutionRoute-BsCjDd74.js` | al abrir `/generation/:id` | 288 | 246 |
+| `generation-CMg9ywJI.js` (vista de ejecución + pipeline vertical) | `/generation/:id` o `/history/:id` | 20.342 | 6.210 |
+| `HistoryRoute-B2UfXtzq.js` | `/history` | 351 | 283 |
+| `ExecutionDetailRoute-DlNTIReZ.js` | `/history/:id` | 327 | 277 |
+| `history-CKFLjdFe.js` | `/history` o `/history/:id` | 24.057 | 8.011 |
+| `useComparisonSelection-D7hH428_.js` | `/history` | 313 | 271 |
+| `comparison-MkeqL-sJ.js` | `/comparison` | 19.770 | 6.537 |
+
+Objetivo §3.4 cumplido: inicial 711.416 B (−6,5 %) / 221.873 B gzip (−5,8 %), ambos bajo
+761.044 / 235.608; historial, comparación y la vista de ejecución en chunks async. Nota: los
+vendor llevan TODO lo de MUI/React que usa cualquier vista (D-7 los quiere para caché), por
+eso el inicial no baja más; el código propio inicial pasó de estar mezclado a 25,5 kB.
+
+### 13.5 Fidelidad p1/p2 (§5.7) — re-verificada contra el backend del árbol actual
+
+Backend sin commits en `backend/ai_service` posteriores a `2a4f163`
+(`git log 2a4f163..HEAD -- backend/ai_service` vacío). Citas de §5.7 vigentes con estos
+desplazamientos menores: `runtime_info` de P1 en `p1_normalize.py:110-121` (claves
+`:111-119`, `**_marker_counts(output)` en `:120`), `_marker_counts` en `:320-337`,
+`P1_FIELD_SUSPECT` `:56`, `MISSING_BENEFIT` `:207`, `STORY_TOO_LONG` `:229`,
+`UNRESOLVED_FRAGMENTS` `:258`, `STORIES_WITH_WARNINGS` `:267`; `config.py:71` (v4), `:74`
+(5000), `:77` (p2 prompt v1), `:36` (`llm_pipeline`). Vocabulario de marcadores tomado de
+`p1_statement.py:69-84` (etiquetas `para que`/`con el fin de` = strong, `para` = weak).
+
+Cambios aplicados (script sobre JSON, mismo formato 2 espacios + CRLF):
+
+1. `rules_version` `v2`→`v4` y `max_story_chars` `2000`→`5000` en los **7** bloques p1 (§5.7
+   decía 6: `generation-list.json` tiene 3 con `runtime_info`, + 4 archivos con 1).
+2. + `benefit_marker_counts`, `benefit_strength_counts`, `discarded_marker_counts` al final
+   del `runtime_info` (orden del backend). Bloques de 28 HU: strengths
+   `{none:1, strong:19, weak:8}` (=28; el `none` es HU-017 con `MISSING_BENEFIT`), marcadores
+   `{"con el fin de":3, "para":8, "para que":16}` (=27 = strong+weak), descartados
+   `{"para":2}`. Bloque de 22 HU (no-clustering): `{strong:16, weak:6}` (=22),
+   `{"con el fin de":2, "para":6, "para que":14}`, `{"para":1}`.
+3. `STORIES_WITH_WARNINGS.details`: HU-004 `MISSING_ROLE`→`P1_FIELD_SUSPECT`, HU-011
+   `BENEFIT_MARKER_WEAK`→`STORY_TOO_LONG`; HU-017 `MISSING_BENEFIT` intacto.
+
+Grep de verificación (§3.7): 7× `"rules_version": "v4"`, 7× `"max_story_chars": 5000`, 7× cada
+clave de conteos; códigos de regla presentes solo `MISSING_BENEFIT`, `P1_FIELD_SUSPECT`,
+`STORY_TOO_LONG` (6 c/u); 0× `MISSING_ROLE` / `BENEFIT_MARKER_WEAK` / `"v2"` en p1.
+
+Hallazgos adicionales NO corregidos (fuera de los 4 puntos de §5.7; decide el responsable,
+candidatos a d-02):
+
+- `invalid_count: 1` en los bloques de 28 HU: P1 nunca produce HU `invalid` hoy
+  (`p1_normalize.py:246`: solo `VALID` o `VALID_WITH_WARNINGS`); fiel sería `0` (y
+  `valid_count` 25).
+- `blocks_found: 31` con 28 identificadas + 2 no resueltas: `blocks_found` es `len(blocks)`,
+  cada bloque termina en HU o en fragmento (`p1_normalize.py:160-165`) y el preámbulo cuenta
+  como fragmento pero no como bloque (`:159`), así que cuadraría 29 o 30, nunca 31.
+- `generation-completed-no-clustering.json`: `warning_count: 2` y `stories_unresolved: 1`
+  pero `warnings: []`; el backend emitiría `UNRESOLVED_FRAGMENTS` y `STORIES_WITH_WARNINGS`.
+- (Fiel, sin cambio) los `"prompt_version": "v2"` que quedan en los fixtures son de P6 y
+  coinciden con `p6_prompt_version` default `v2` (`config.py:112`).
+
+### 13.6 Checklist §7
+
+Corrido el 2026-12-13 con `vite preview` del build + **un mock local de solo lectura** que
+sirve los fixtures corregidos (`/api/v1/generations` y `/generations/{id}`; 400/404 desde
+`error-*.json`), medido con Chrome headless vía DevTools Protocol. **No** se usó el backend
+local: el `backend/.env` del repo apunta al Supabase real y levantarlo habría escrito
+generaciones en la base compartida (y, con `PIPELINE_STAGES=real`, llamado al LLM). Por eso
+falta el paso «iniciar una generación» real; queda para la revisión del responsable.
+
+| Ítem | Resultado |
+|---|---|
+| lint / build | ✅ (13.3, 13.4) |
+| `/` sin tarjeta de pipeline | ✅ grep: 0 `ExecutionProgressCard`/`ExecutionPipeline` en `GenerationPage.tsx`; 0 `useActiveGenerationId`/`?g=` en `src`; captura OK |
+| Iniciar → navega a `/generation/:id` | ⏳ código (`handleStarted` → `onOpenExecution`) — sin POST real (ver arriba) |
+| Guard + Alert con ejecución activa | ✅ mock con una `running`: Alert «Hay una ejecución en curso…», botón deshabilitado, «Ver ejecución» → `/generation/1111…` |
+| Sin scroll vertical | ✅ `scrollHeight <= innerHeight` `true` (768/768 y 1080/1080) a 1366×768 y 1920×1080 en running, failed, failed **con dialog abierto**, completed y completed sin clustering |
+| Polling | ✅ recientes: 3 GET en 4,5 s con una activa y **0** sin activas; en la vista de ejecución 0 GET de listado y 2 GET del id en 4,5 s (un solo polling a la vez) |
+| «Ver detalles» → `/generation/:id`; F5 | ✅ navega; recarga directa muestra la ejecución |
+| Id inválido / inexistente | ✅ `/generation/no-es-uuid` → «El enlace de la ejecución no es válido.»; uuid desconocido → «La ejecución ya no existe.»; ambos con botón volver, sin crash |
+| Dialog de etapa | ✅ P1 conteos + 2 advertencias con `details` en JSON (incl. `P1_FIELD_SUSPECT`); P2 y P6 con tabla `llm_runs`; P7 «Esta etapa no informa datos de ejecución.» (sin métricas inventadas); 0× `[object Object]` en P1/P2/P6/P7 |
+| Nav activo | ✅ «Generación» en `/` y `/generation/:id`; «Historial» en `/history` y `/history/:id` |
+| Network | ✅ en `/` solo `index`, `rolldown-runtime`, `vendor-react`, `vendor-mui`; `ExecutionRoute`+`generation` al abrir la ejecución; `HistoryRoute`+`history`+`useComparisonSelection` al ir a Historial; `comparison` al ir a Comparación |
+| Historial «se ve como hoy» | ⏳ código intacto (No tocar) y chunk carga; falta el vistazo visual del responsable |
+| Fidelidad p1/p2 re-verificada | ✅ 13.5 |
+
+### 13.7 Desviaciones respecto al diseño
+
+1. **Wrappers de ruta en `src/app`** (`GenerationRoute.tsx`, `ExecutionRoute.tsx`): §5.2 pedía
+   `useParams` dentro de `ExecutionPage`. Se siguió la convención vigente
+   (`ExecutionDetailRoute.tsx`: «la feature no conoce el router»): las páginas reciben
+   `executionId`/`onBack` y `onOpenExecution` por props, y la app resuelve rutas con
+   `executionDetailPath`. Así ninguna feature importa de `@/app`.
+2. **`lazyRoutes.tsx` aparte**: con los `lazy()` dentro de `routes.tsx`, `eslint` falla
+   (`react-refresh/only-export-components`, 4 errores) porque ese archivo también exporta
+   `routes`/`router`.
+3. **Imports directos en vez del barrel** (`AppProviders.tsx`, `HistoryRoute.tsx`,
+   `GenerationRoute.tsx`): el barrel de comparison re-exporta `ComparisonPage` y al importarse
+   estático (por el provider) arrastraba comparación + historial + métricas al chunk inicial
+   (Rolldown avisaba `INEFFECTIVE_DYNAMIC_IMPORT`); lo mismo el barrel de generation con
+   `ExecutionPage`. Sin tocar los barrels («No tocar» de comparison), se importan desde la app
+   los módulos concretos. Pendiente d-XX: separar en comparison una entrada pública
+   «selección» para volver al import por barrel.
+4. **`codeSplitting.groups` en vez de `manualChunks`**: el proyecto usa Vite 8 (Rolldown),
+   donde `output.manualChunks` está `@deprecated` («use `output.codeSplitting`») y
+   `build.rollupOptions` es alias de `build.rolldownOptions`. Mismo resultado pedido
+   (`vendor-react`: react, react-dom, react-router(-dom), scheduler; `vendor-mui`: @mui/*,
+   @emotion/*).
+5. **`details?` en `ExecutionStageWarning`** (types + mapper, aditivo/opcional): necesario para
+   el bullet de §7 (`warnings.details` legibles); §6 fila 10 solo nombraba `llmRuns`.
+6. **Dialog de la etapa fallida**: no se abre solo al montar (§5.2 lo dejaba a decidir);
+   el Alert de fallo trae «Ver etapa fallida», que lo abre. Reversible.
+7. **Título de `/`**: se conserva «Generación de casos de prueba»; «Nueva generación» ya es el
+   título de `DocumentUploadCard` y repetirlo duplicaba el encabezado.

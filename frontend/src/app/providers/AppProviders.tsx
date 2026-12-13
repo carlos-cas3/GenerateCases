@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
-import { ComparisonSelectionProvider } from "@/features/comparison";
+// Import directo del provider (no del barrel): el barrel re-exporta `ComparisonPage` y la metería,
+// junto con historial y métricas, en el chunk inicial (ver `lazyRoutes.tsx`).
+import { ComparisonSelectionProvider } from "@/features/comparison/providers/ComparisonSelectionProvider";
 import { theme } from "./theme";
 
 /** Providers globales. El estado que debe sobrevivir al cambio de ruta se monta aquí. */

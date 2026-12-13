@@ -6,8 +6,13 @@ export const ROUTES = {
     history: "/history",
     historyDetail: "/history/:executionId",
     comparison: "/comparison",
+    executionDetail: "/generation/:executionId",
 } as const;
 
 /** Ruta de detalle de una ejecución: «/history/e-113». */
 export const historyDetailPath = (executionId: string) =>
     generatePath(ROUTES.historyDetail, { executionId });
+
+/** Seguimiento en vivo de una generación: «/generation/<uuid>». */
+export const executionDetailPath = (executionId: string) =>
+    generatePath(ROUTES.executionDetail, { executionId });
