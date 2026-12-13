@@ -1,13 +1,15 @@
-# Issue d-02 — Vista de generación: pipeline depurado, detalle por bloques y acceso con buscador
+# Issue d-01-v2 — Mejoras de la vista de generación: pipeline depurado, detalle por bloques y acceso con buscador
 
 > **Estado:** 🔲 pendiente (diseño cerrado por el responsable el 2026-12-13; listo para implementar)
 > **Rama:** `issue_d-01` — d-01 vive en `frontend/docs/issues/` sobre `origin/main` y
 > `origin/issue_d-01`; su implementación está solo en `origin/issue_d-01` (`d423124`), aún no
 > fusionada a `main`. Este issue se escribe en la rama activa `issue_d-01`; si se abre una rama
-> propia para d-02, actualizar este campo. Sin sistema de fases (convención del frontend,
+> propia para d-01-v2, actualizar este campo. Sin sistema de fases (convención del frontend,
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera; quien implementa actualiza el
 > documento en sitio y llena §13. Si el implementador trabaja en otra máquina, commit y push
 > ANTES de entregarle el issue.
+> **Numeración:** d-01-v2 es la mejora de d-01; NO consume d-02, que queda reservado por la
+> rama `issue-innecestext`. Los pendientes de esta serie continúan en d-03+.
 > **Prioridad:** alta · **Depende de:** d-01 (implementación en esta rama) · **Tipo:** rediseño
 > de UI + navegación (sin backend)
 > **Nota de uso:** este issue es también la guía de la información recopilada el 2026-12-13 para
@@ -606,7 +608,7 @@ modal, los bloques y el filtro de P7 son criterios de este issue.
 - Ajuste visual fino del modal y de la lista (colores, densidad, iconografía) tras la revisión
   del responsable.
 - El pendiente de d-01 sobre la jerarquía del detalle fallido queda resuelto por el bloque
-  Error de este issue; cerrarlo junto con d-02.
+  Error de este issue; cerrarlo junto con este issue (d-01-v2).
 
 ## 13. Estado de implementación
 
