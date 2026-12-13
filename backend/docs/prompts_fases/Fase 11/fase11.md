@@ -43,7 +43,7 @@ Regla de despacho (hereda F10 §2 con la adición de esta fase):
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F11-01 | P3: modelo local de embeddings para un corpus en español — banco actual (`all-mpnet-base-v2`, entrenado en inglés) vs multilingües, con la métrica de efecto en P4 sobre los RF congelados (caché brazo A de F10-05, D-F11-4); cero llamadas al LLM; rollback = valor de `EMBEDDINGS_MODEL` | [issue_f11-01_modelo_embeddings_p3.md](issue_f11-01_modelo_embeddings_p3.md) | alta | 🔲 redactado (2026-12-10; programación por decidir) | 2026-12-10 | — |
+| F11-01 | P3: modelo local de embeddings para un corpus en español — banco actual (`all-mpnet-base-v2`, entrenado en inglés) vs multilingües, con la métrica de efecto en P4 sobre los RF congelados (caché brazo A de F10-05, D-F11-4); cero llamadas al LLM; rollback = valor de `EMBEDDINGS_MODEL` | [issue_f11-01_modelo_embeddings_p3.md](issue_f11-01_modelo_embeddings_p3.md) | alta | 🟡 parada 1 entregada (2026-12-13, rama `revision_fase11`: banco 3 brazos × {muestra, held-out}, tabla en §11 del issue; D-1/D-2 pendientes, ningún default movido) | 2026-12-10 | — |
 | F11-02 | P4: calibración HDBSCAN (`min_cluster_size`, `min_samples`) sobre los vectores del espacio elegido en F11-01 — sweep offline + auditoría humana de coherencia por muestreo + held-out US28; resuelve la advertencia #6 del roadmap | [issue_f11-02_calibracion_hdbscan_p4.md](issue_f11-02_calibracion_hdbscan_p4.md) | alta | 🔲 redactado (2026-12-10; depende de D-1 de F11-01) | 2026-12-10 | — |
 
 ## 4. Decisiones de la fase
