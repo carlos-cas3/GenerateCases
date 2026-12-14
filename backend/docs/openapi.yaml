@@ -34,8 +34,9 @@ info:
 
     ## Convenciones
 
-    - **Estados de generación:** `queued`, `running`, `completed`, `failed`.
-    - **Estados de etapa (P1–P7):** `pending`, `running`, `completed`, `failed`, `skipped`.
+    - **Estados de generación:** `queued`, `running`, `completed`, `failed`, `cancelled`.
+    - **Estados de etapa (P1–P7):** `pending`, `running`, `completed`, `failed`, `skipped`,
+      `cancelled`.
     - **Estados de relación RF–CP:** `pending`, `validated`, `rejected`. Una relación propuesta
       por el LLM (`pending`) **no** cuenta como cobertura; solo `validated` lo hace.
     - **Agrupamiento ≠ cobertura:** pertenecer a un cluster no implica que un caso de prueba
@@ -62,6 +63,10 @@ info:
       `INSUFFICIENT_CONTEXT`, D-36). Sin clustering, P5 y P6 se ejecutan: P5 forma lotes de RF
       (D-39). El detalle de cada etapa está en
       `docs/prompts_fases/Fase 3/pipeline_design.md`.
+    - **Cancelación:** `POST /generations/{generation_id}/cancel` registra la intención en
+      `cancelled_at`; el pipeline se detiene en el siguiente corte y la generación termina en
+      `cancelled`. La etapa en curso queda `cancelled`, las siguientes `pending` y los
+      resultados ya obtenidos se conservan.
     - Los endpoints marcados con `x-status: proposed` son extensiones propuestas que aún no
       figuran en el README.
   contact:
@@ -426,6 +431,43 @@ paths:
                 error:
                   code: GENERATION_IN_PROGRESS
                   message: La generación está en procesamiento y no puede eliminarse.
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/generations/{generation_id}/cancel:
+    post:
+      tags: [Generations]
+      operationId: cancelGeneration
+      summary: Cancelar una generación en curso
+      description: |
+        Registra la intención de cancelar en `cancelled_at` sin cambiar `status`. El pipeline la
+        consulta entre etapas y entre llamadas al modelo: la llamada en vuelo termina y su
+        resultado se conserva. Después la generación pasa a `cancelled`, con `summary` de lo
+        persistido. Es idempotente: repetirla mientras sigue activa devuelve `202` sin cambiar la
+        marca original.
+      parameters:
+        - $ref: "#/components/parameters/GenerationId"
+      responses:
+        "202":
+          description: Cancelación registrada. `status` puede seguir `queued` o `running`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Generation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/GenerationNotFound"
+        "409":
+          description: La generación ya terminó (`completed`, `failed` o `cancelled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: GENERATION_NOT_ACTIVE
+                  message: La generación ya terminó y no puede cancelarse.
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -925,6 +967,7 @@ components:
             - METHOD_NOT_ALLOWED
             - DOCUMENT_IN_USE
             - GENERATION_IN_PROGRESS
+            - GENERATION_NOT_ACTIVE
             - PAYLOAD_TOO_LARGE
             - UNSUPPORTED_MEDIA_TYPE
             - AI_SERVICE_UNAVAILABLE
@@ -1008,17 +1051,17 @@ components:
     # ---------- Generaciones ----------
     GenerationStatus:
       type: string
-      enum: [queued, running, completed, failed]
+      enum: [queued, running, completed, failed, cancelled]
     StageStatus:
       type: string
-      enum: [pending, running, completed, failed, skipped]
+      enum: [pending, running, completed, failed, skipped, cancelled]
       description: |
         `skipped`: etapa omitida por una condición del flujo (P3 y P4 con clustering
         deshabilitado; P3–P7 cuando P2 no extrae requisitos; P6–P7 cuando, con clustering
         activo, ningún RF queda asignado a un cluster, D-36). Sin clustering, P5 y P6 se
         ejecutan: P5 forma lotes de RF (D-39). Si una etapa falla, las
         posteriores quedan en `pending`, no en `skipped`. `failed` en P7 no hace fallar la
-        generación.
+        generación. `cancelled`: etapa que estaba en curso al cancelarse la generación.
     GenerationConfiguration:
       type: object
       description: |
@@ -1112,8 +1155,9 @@ components:
     GenerationSummary:
       type: object
       description: >-
-        Conteos de la generación (D-F7-8). Se escribe al completar el pipeline; mientras tanto, y en
-        generaciones `failed`, `summary` es `null`. Las relaciones validadas y las métricas quedan para P7.
+        Conteos de la generación (D-F7-8). Se escribe al completar o cancelar el pipeline
+        (conteos parciales); mientras tanto, y en generaciones `failed`, `summary` es `null`. También puede
+        serlo en una `cancelled` cerrada por un reinicio del servicio. Las relaciones validadas y las métricas quedan para P7.
       required: [user_stories_count, requirements_count, clusters_count, test_cases_count, test_cases_failed_units]
       properties:
         user_stories_count:
@@ -1152,7 +1196,13 @@ components:
         completed_at:
           type: [string, "null"]
           format: date-time
-          description: Se registra al alcanzar un estado final (`completed` o `failed`).
+          description: Se registra al alcanzar un estado final (`completed`, `failed` o `cancelled`).
+        cancelled_at:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            Momento en que se pidió cancelar (no es el estado). Con `status` `queued` o
+            `running`, la cancelación está en curso.
     GenerationList:
       type: object
       required: [items, pagination]

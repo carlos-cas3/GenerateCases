@@ -9,6 +9,7 @@ import pytest
 
 from ai_service.clients.llm_fake import FakeLlmClient
 from ai_service.core.errors import DuplicateEntryError, LlmContextLengthError, LlmError, LlmRateLimitError
+from ai_service.pipeline.cancellation import PipelineCancelled
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
 from ai_service.pipeline.contracts.common import LlmSettings
 from ai_service.pipeline.contracts.p2 import P2Config
@@ -16,6 +17,7 @@ from ai_service.pipeline.prompts.p2 import resolve_p2_prompt
 from ai_service.pipeline.stages import RequirementsStage, StageError
 from ai_service.repositories.in_memory import InMemoryPipelineResultsRepository, InMemoryStore
 from tests import contract_factories as f
+from tests.factories import cancel_after_calls
 
 HU1_CLASSIFICATION = {
     "user_story_code": "HU-001",
@@ -371,3 +373,60 @@ def test_prompt_documents_is_functional() -> None:
     text = resolve_p2_prompt("v1").text
     assert "### Requisitos funcionales vs no funcionales" in text
     assert '"is_functional": true' in text and '"is_functional": false' in text
+
+
+# --- cancelación (F9-05) ---
+
+
+async def test_cancel_between_batches_persists_the_completed_ones(context, results, store) -> None:
+    llm = FakeLlmClient([HU1_OK, HU2_OK])
+    context.cancellation = cancel_after_calls(llm, 1)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await _stage(llm, results).run(context)
+
+    assert len(llm.requests) == 1  # el segundo lote no se pide
+    assert sorted(store.requirements[context.generation_id]) == ["RF-001", "RF-002"]
+    stories = store.user_stories[context.generation_id]
+    assert stories["HU-001"]["classification"] == "candidata_funcional"
+    assert "classification" not in stories["HU-002"]
+    assert len(caught.value.llm_runs) == 1
+    assert caught.value.warnings[0].code == "CANCELLED_WITH_PARTIAL"
+    assert caught.value.warnings[0].details == {"batches_completed": 1, "batches_total": 2, "persisted": True}
+    assert caught.value.runtime_info["batches"] == 1 and caught.value.runtime_info["requirements_count"] == 2
+
+
+async def test_cancel_before_the_first_batch_persists_nothing(context, results, store) -> None:
+    llm = FakeLlmClient()
+    context.cancellation = cancel_after_calls(llm, 0)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await _stage(llm, results).run(context)
+
+    assert llm.requests == [] and context.generation_id not in store.requirements
+    assert caught.value.warnings == () and caught.value.llm_runs == ()
+
+
+async def test_cancel_avoids_paying_for_retries_and_keeps_the_spent_tokens(context, results) -> None:
+    llm = FakeLlmClient(["no es json", HU1_OK])
+    context.cancellation = cancel_after_calls(llm, 1)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await _stage(llm, results).run(context)
+
+    assert len(llm.requests) == 1
+    assert [(run.attempts, run.output_tokens is not None) for run in caught.value.llm_runs] == [(1, True)]
+
+
+async def test_partial_persistence_failure_still_cancels_and_is_declared(context, store) -> None:
+    class Broken(InMemoryPipelineResultsRepository):
+        async def persist_p2_requirements(self, generation_id, payload):
+            raise DuplicateEntryError()
+
+    llm = FakeLlmClient([HU1_OK])
+    context.cancellation = cancel_after_calls(llm, 1)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await _stage(llm, Broken(store)).run(context)
+
+    assert caught.value.warnings[0].details["persisted"] is False

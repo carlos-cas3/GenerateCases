@@ -20,6 +20,8 @@
    persiste nada. Si no, persiste al final cada unidad exitosa con `persist_p6_unit` (D-F7-7),
    numerando `CP-xxx` globalmente al persistir (D-F7-6): una unidad cuya persistencia falla pasa a
    `failed_units` sin consumir códigos, y el umbral se vuelve a evaluar.
+   Si se cancela la generación (F9-05), se corta antes de la siguiente unidad o reintento: no se
+   evalúa el umbral y se persisten las unidades ya completadas (aviso `CANCELLED_WITH_PARTIAL`).
 7. Deja el `P6Output` en `context.p6_output` (lo lee `PipelineRunService` para el summary).
 """
 
@@ -35,6 +37,7 @@ from pydantic import ValidationError
 
 from ai_service.clients.llm import LlmClient, LlmRequest, LlmResponse
 from ai_service.core.errors import LlmContextLengthError, LlmError, PersistenceError
+from ai_service.pipeline.cancellation import CANCELLED_WITH_PARTIAL_CODE, PipelineCancelled
 from ai_service.pipeline.context import PipelineContext
 from ai_service.pipeline.contracts.common import UnitStrategy
 from ai_service.pipeline.contracts.p5 import ContextRequirement, ContextUnit, GenerationContext
@@ -65,6 +68,7 @@ logger = logging.getLogger(__name__)
 PromptResolver = Callable[[str, UnitStrategy], ResolvedP6Prompt]
 
 THRESHOLD_EXCEEDED_CODE = "GENERATION_THRESHOLD_EXCEEDED"
+UNIT_CANCELLED_CODE = "CANCELLED"
 
 
 @dataclass(slots=True)
@@ -114,7 +118,14 @@ class GenerationStage(StageBase):
         prompt = self._resolve_prompt(self._config.prompt_version, generation_context.strategy)
         units = generation_context.units
 
-        results = [await self._run_unit(context, prompt, generation_context, unit) for unit in units]
+        results: list[_UnitResult] = []
+        for unit in units:
+            if await context.cancellation():
+                raise await self._cancelled(context, prompt, generation_context, results)
+            result = await self._run_unit(context, prompt, generation_context, unit)
+            results.append(result)
+            if result.failure is not None and result.failure.error_code == UNIT_CANCELLED_CODE:
+                raise await self._cancelled(context, prompt, generation_context, results)
 
         failures = [result.failure for result in results if result.failure is not None]
         self._check_threshold(len(failures), len(units))
@@ -123,13 +134,7 @@ class GenerationStage(StageBase):
             failures.extend(persistence_failures)
             self._check_threshold(len(failures), len(units))
 
-        order = {unit.unit_id: index for index, unit in enumerate(units)}
-        failures.sort(key=lambda item: order[item.unit_id])
-        output = P6Output(
-            units=tuple(outputs),
-            uncovered_requirement_codes=_uncovered(units, outputs),
-            failed_units=tuple(failures),
-        )
+        output = _output(units, outputs, failures)
         context.p6_output = output
         logger.info(
             "P6 completada generation_id=%s estrategia=%s unidades=%s fallidas=%s casos=%s",
@@ -138,22 +143,63 @@ class GenerationStage(StageBase):
         return StageResult(
             warnings=self._warnings(output, results),
             llm_runs=tuple(result.run for result in results if result.run is not None),
-            runtime_info={
-                "strategy": generation_context.strategy.value,
-                "prompt_version": prompt.prompt_version,
-                "provider": self._config.llm.provider,
-                "model": self._config.llm.model,
-                "max_retries": self._config.max_retries,
-                "failure_threshold": self._config.failure_threshold,
-                "max_cases_multiplier": self._config.max_cases_multiplier,
-                "max_cases_absolute": self._config.max_cases_absolute,
-                "units": len(units),
-                "units_succeeded": len(output.units),
-                "units_failed": len(output.failed_units),
-                "test_cases_count": len(output.test_cases),
-                "retries_used": sum(result.retries for result in results),
-                "uncovered_requirements": len(output.uncovered_requirement_codes),
-            },
+            runtime_info=self._runtime_info(prompt, generation_context, output, results),
+        )
+
+    def _runtime_info(
+        self,
+        prompt: ResolvedP6Prompt,
+        generation_context: GenerationContext,
+        output: P6Output,
+        results: Sequence[_UnitResult],
+    ) -> dict[str, Any]:
+        return {
+            "strategy": generation_context.strategy.value,
+            "prompt_version": prompt.prompt_version,
+            "provider": self._config.llm.provider,
+            "model": self._config.llm.model,
+            "max_retries": self._config.max_retries,
+            "failure_threshold": self._config.failure_threshold,
+            "max_cases_multiplier": self._config.max_cases_multiplier,
+            "max_cases_absolute": self._config.max_cases_absolute,
+            "units": len(generation_context.units),
+            "units_succeeded": len(output.units),
+            "units_failed": len(output.failed_units),
+            "test_cases_count": len(output.test_cases),
+            "retries_used": sum(result.retries for result in results),
+            "uncovered_requirements": len(output.uncovered_requirement_codes),
+        }
+
+    async def _cancelled(
+        self,
+        context: PipelineContext,
+        prompt: ResolvedP6Prompt,
+        generation_context: GenerationContext,
+        results: Sequence[_UnitResult],
+    ) -> PipelineCancelled:
+        """Persiste las unidades completadas, sin evaluar el umbral, y devuelve la señal (F9-05 §4.4)."""
+        units = generation_context.units
+        failures = [result.failure for result in results if result.failure is not None]
+        outputs, persistence_failures = await self._persist(context, [r for r in results if r.failure is None])
+        output = _output(units, outputs, [*failures, *persistence_failures])
+        context.p6_output = output  # lo lee `PipelineRunService` para el summary parcial
+        saved, failed, not_requested = len(output.units), len(output.failed_units), len(units) - len(results)
+        logger.info(
+            "P6 cancelada generation_id=%s guardadas=%s fallidas=%s no_solicitadas=%s casos=%s",
+            context.generation_id, saved, failed, not_requested, len(output.test_cases),
+        )
+        partial = StageWarning(
+            code=CANCELLED_WITH_PARTIAL_CODE,
+            message=(
+                f"Generación cancelada: {saved} unidad(es) guardadas, {failed} fallidas y "
+                f"{not_requested} no solicitadas."
+            ),
+            details={"guardadas": saved, "fallidas": failed, "no_solicitadas": not_requested},
+        )
+        return PipelineCancelled(
+            warnings=(partial, *self._warnings(output, results)),
+            llm_runs=tuple(result.run for result in results if result.run is not None),
+            runtime_info=self._runtime_info(prompt, generation_context, output, results),
         )
 
     # ------------------------------------------------------------- unidades
@@ -192,6 +238,8 @@ class GenerationStage(StageBase):
             return result
 
         while attempts < max_attempts:
+            if attempts and await context.cancellation():  # no pagar reintentos tras el corte
+                return fail(UNIT_CANCELLED_CODE, f"La unidad {unit.unit_id} se canceló antes de reintentarse.")
             attempts += 1
             try:
                 response = await self._llm.complete(request)
@@ -421,6 +469,18 @@ def _unit_output(unit_id: str, response: P6LlmResponse, first_number: int) -> P6
             )
         )
     return P6UnitOutput(unit_id=unit_id, test_cases=tuple(cases))
+
+
+def _output(
+    units: Sequence[ContextUnit], outputs: Sequence[P6UnitOutput], failures: Sequence[UnitFailure]
+) -> P6Output:
+    """`P6Output` con las unidades fallidas en el orden de las unidades de contexto."""
+    order = {unit.unit_id: index for index, unit in enumerate(units)}
+    return P6Output(
+        units=tuple(outputs),
+        uncovered_requirement_codes=_uncovered(units, outputs),
+        failed_units=tuple(sorted(failures, key=lambda item: order[item.unit_id])),
+    )
 
 
 def _uncovered(units: Sequence[ContextUnit], outputs: Sequence[P6UnitOutput]) -> tuple[str, ...]:

@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-from ai_service.schemas.generations import GenerationStatus
+from ai_service.schemas.generations import GenerationStatus, StageKey, StageStatus
 from tests.conftest import DOCUMENT_ID, ClientFactory
 from tests.factories import add_generation
 
@@ -63,6 +63,28 @@ def test_failed_generation_contract(client_factory: ClientFactory, validate) -> 
     validate(client.get(f"{URL}/{generation_id}").json(), "Generation")
 
 
+def test_cancelled_generation_contract(client: TestClient, store, validate) -> None:
+    active = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING)
+    response = client.post(f"{URL}/{active}/cancel")
+    assert response.status_code == 202
+    validate(response.json(), "Generation")
+
+    cancelled = add_generation(
+        store, document_id=DOCUMENT_ID, status=GenerationStatus.CANCELLED,
+        stage_statuses={StageKey.P1: StageStatus.COMPLETED, StageKey.P2: StageStatus.CANCELLED},
+    )
+    validate(client.get(f"{URL}/{cancelled}").json(), "Generation")
+    conflict = client.post(f"{URL}/{cancelled}/cancel")
+    assert conflict.status_code == 409
+    validate(conflict.json(), "Error")
+
+
+def test_status_enums_match_the_spec() -> None:
+    schemas = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))["components"]["schemas"]
+    assert schemas["GenerationStatus"]["enum"] == [status.value for status in GenerationStatus]
+    assert schemas["StageStatus"]["enum"] == [status.value for status in StageStatus]
+
+
 def test_error_contracts(client: TestClient, store, validate) -> None:
     active = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING)
     responses = [
@@ -84,7 +106,7 @@ def test_error_contracts(client: TestClient, store, validate) -> None:
 
 
 def test_stage_metadata_contract(store, validate) -> None:
-    from ai_service.schemas.generations import LlmRun, StageKey, StageStatus, StageWarning
+    from ai_service.schemas.generations import LlmRun, StageWarning
     from ai_service.services.generations import to_generation
 
     generation_id = add_generation(

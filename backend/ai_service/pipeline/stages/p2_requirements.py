@@ -9,6 +9,8 @@
 4. Consolida los lotes en un `P2Output` (códigos `RF-xxx` consecutivos) y lo persiste con
    `persist_p2_requirements`. Antes de numerar descarta los RF marcados `is_functional=False`
    (D-NFR-1): se registran en el log y en el aviso `NON_FUNCTIONAL_DISCARDED`.
+   Si se cancela la generación (F9-05), se corta antes del siguiente lote o reintento y se
+   persisten igual los lotes ya completados (aviso `CANCELLED_WITH_PARTIAL`).
 5. 0 RF → aviso `NO_REQUIREMENTS_EXTRACTED` y `skip_remaining=True` (D-29).
 """
 
@@ -18,13 +20,14 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import uuid4
 
 from pydantic import ValidationError
 
 from ai_service.clients.llm import LlmClient, LlmRequest, LlmResponse
 from ai_service.core.errors import LlmContextLengthError, LlmError, PersistenceError
+from ai_service.pipeline.cancellation import CANCELLED_WITH_PARTIAL_CODE, PipelineCancelled
 from ai_service.pipeline.context import PipelineContext
 from ai_service.pipeline.contracts.common import StoryClassificationCategory, StoryValidationStatus
 from ai_service.pipeline.contracts.p1 import UserStory
@@ -97,8 +100,12 @@ class RequirementsStage(StageBase):
         size = self._config.max_stories_per_call
         batches = [p2_input.user_stories[i : i + size] for i in range(0, len(p2_input.user_stories), size)]
         results: list[_BatchResult] = []
-        for number, batch in enumerate(batches, start=1):
-            results.append(await self._run_batch(context, prompt, batch, number))
+        try:
+            for number, batch in enumerate(batches, start=1):
+                await context.cancellation.raise_if_cancelled()
+                results.append(await self._run_batch(context, prompt, batch, number))
+        except PipelineCancelled as exc:
+            raise await self._cancelled(context, prompt, results, len(batches), exc) from exc
 
         output, discarded = self._consolidate(results)
         for draft in discarded:
@@ -120,19 +127,67 @@ class RequirementsStage(StageBase):
         return StageResult(
             warnings=self._warnings(output, results, discarded),
             llm_runs=tuple(result.run for result in results),
-            runtime_info={
-                "prompt_version": prompt.prompt_version,
-                "provider": self._config.llm.provider,
-                "model": self._config.llm.model,
-                "max_stories_per_call": size,
-                "max_retries": self._config.max_retries,
-                "batches": len(batches),
-                "retries_used": sum(result.retries for result in results),
-                "stories_processed": len(stories),
-                "requirements_count": len(output.requirements),
-                "classification_counts": {category.value: categories.get(category.value, 0) for category in StoryClassificationCategory},
-            },
+            runtime_info=self._runtime_info(prompt, output, results),
             skip_remaining=not output.requirements,
+        )
+
+    def _runtime_info(
+        self, prompt: ResolvedP2Prompt, output: P2Output, results: Sequence[_BatchResult]
+    ) -> dict[str, Any]:
+        categories = Counter(item.category.value for item in output.classifications)
+        return {
+            "prompt_version": prompt.prompt_version,
+            "provider": self._config.llm.provider,
+            "model": self._config.llm.model,
+            "max_stories_per_call": self._config.max_stories_per_call,
+            "max_retries": self._config.max_retries,
+            "batches": len(results),
+            "retries_used": sum(result.retries for result in results),
+            "stories_processed": len(output.classifications),
+            "requirements_count": len(output.requirements),
+            "classification_counts": {category.value: categories.get(category.value, 0) for category in StoryClassificationCategory},
+        }
+
+    async def _cancelled(
+        self,
+        context: PipelineContext,
+        prompt: ResolvedP2Prompt,
+        results: Sequence[_BatchResult],
+        total_batches: int,
+        signal: PipelineCancelled,
+    ) -> PipelineCancelled:
+        """Persiste los lotes completados y devuelve la señal con sus metadatos (F9-05 §4.4).
+
+        Un fallo al persistir no impide cancelar: se declara en el aviso.
+        """
+        llm_runs = (*(result.run for result in results), *signal.llm_runs)
+        if not results:
+            return PipelineCancelled(llm_runs=llm_runs)
+        output, discarded = self._consolidate(results)
+        persisted = True
+        try:
+            await self._results.persist_p2_requirements(context.generation_id, output.to_rpc_payload())
+        except PersistenceError as exc:
+            persisted = False
+            logger.warning("P2 parcial no persistido generation_id=%s code=%s", context.generation_id, exc.code)
+        logger.info(
+            "P2 cancelada generation_id=%s lotes=%s/%s rf=%s persistido=%s",
+            context.generation_id, len(results), total_batches, len(output.requirements), persisted,
+        )
+        message = (
+            f"Generación cancelada: se guardaron {len(results)} de {total_batches} lote(s) de HU."
+            if persisted
+            else "Generación cancelada: no se pudieron guardar los lotes completados."
+        )
+        partial = StageWarning(
+            code=CANCELLED_WITH_PARTIAL_CODE,
+            message=message,
+            details={"batches_completed": len(results), "batches_total": total_batches, "persisted": persisted},
+        )
+        return PipelineCancelled(
+            warnings=(partial, *self._warnings(output, results, discarded)),
+            llm_runs=llm_runs,
+            runtime_info=self._runtime_info(prompt, output, results),
         )
 
     # ----------------------------------------------------------------- lotes
@@ -148,7 +203,20 @@ class RequirementsStage(StageBase):
         errors: list[str] = []
         max_attempts = self._config.max_retries + 1
 
+        def run() -> LlmRun:
+            return LlmRun(
+                provider=self._config.llm.provider,
+                model=self._config.llm.model,
+                prompt_version=prompt.prompt_version,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                attempts=attempts,
+                latency_ms=latency_ms,
+            )
+
         while attempts < max_attempts:
+            if attempts and await context.cancellation():  # no pagar reintentos tras el corte
+                raise PipelineCancelled(llm_runs=(run(),))
             attempts += 1
             try:
                 response = await self._llm.complete(request)
@@ -174,16 +242,7 @@ class RequirementsStage(StageBase):
             latency_ms = _add(latency_ms, response.latency_ms)
             parsed = self._parse(context, response, codes, number, attempts)
             if parsed is not None:
-                run = LlmRun(
-                    provider=self._config.llm.provider,
-                    model=self._config.llm.model,
-                    prompt_version=prompt.prompt_version,
-                    input_tokens=input_tokens,
-                    output_tokens=output_tokens,
-                    attempts=attempts,
-                    latency_ms=latency_ms,
-                )
-                return _BatchResult(response=parsed, run=run, retries=attempts - 1, errors=errors)
+                return _BatchResult(response=parsed, run=run(), retries=attempts - 1, errors=errors)
             errors.append("LLM_INVALID_OUTPUT")
 
         raise StageError(

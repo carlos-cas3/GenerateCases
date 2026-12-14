@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from ai_service.pipeline.cancellation import CancellationToken
+
 if TYPE_CHECKING:
     from ai_service.pipeline.contracts.p1 import P1Output
     from ai_service.pipeline.contracts.p2 import P2Output
@@ -90,3 +92,6 @@ class PipelineContext:
     p4_output: P4Output | None = field(default=None)
     p5_output: P5Output | None = field(default=None)
     p6_output: P6Output | None = field(default=None)
+
+    # --- cancelación (F9-05): lo fija el orquestador; P2, P3 y P6 lo consultan entre llamadas ---
+    cancellation: CancellationToken = field(default_factory=CancellationToken.never, repr=False, compare=False)

@@ -1,16 +1,19 @@
-"""Casos de uso de generaciones: crear, consultar, listar y eliminar."""
+"""Casos de uso de generaciones: crear, consultar, listar, cancelar y eliminar."""
 
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 from uuid import UUID
 
-from ai_service.core.errors import DocumentNotFound, GenerationNotFound
+from ai_service.core.errors import DocumentNotFound, GenerationNotActive, GenerationNotFound
+from ai_service.core.time import utc_now
+from ai_service.pipeline.cancellation import CancellationToken
 from ai_service.pipeline.catalog import get_stage_definition
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
 from ai_service.repositories.documents import DocumentsRepository
 from ai_service.repositories.generations import GenerationsRepository
 from ai_service.schemas.generations import (
+    ACTIVE_GENERATION_STATUSES,
     CreateGenerationRequest,
     Generation,
     GenerationConfiguration,
@@ -33,7 +36,7 @@ class TaskScheduler(Protocol):
 
 
 def to_generation(record: GenerationRecord) -> Generation:
-    """Construye la respuesta pública. `summary` es `null` hasta que el pipeline completa (D-F7-8)."""
+    """Construye la respuesta pública. `summary` es `null` hasta que el pipeline completa o se cancela (D-F7-8)."""
     stages = []
     for stage in record.stages:
         definition = get_stage_definition(stage.stage_key)
@@ -67,6 +70,7 @@ def to_generation(record: GenerationRecord) -> Generation:
         created_at=record.created_at,
         started_at=record.started_at,
         completed_at=record.completed_at,
+        cancelled_at=record.cancelled_at,
     )
 
 
@@ -112,7 +116,8 @@ class GenerationsService:
         context = PipelineContext(
             generation_id=generation_id, document_id=request.document_id, configuration=configuration
         )
-        scheduler.add_task(self._pipeline_runs.run, context)
+        token = CancellationToken(lambda: self._generations.get_cancelled_at(generation_id))
+        scheduler.add_task(self._pipeline_runs.run, context, token)
         logger.info("Generación creada y programada generation_id=%s", generation_id)
         return to_generation(record)
 
@@ -139,6 +144,18 @@ class GenerationsService:
             items=[to_generation(record) for record in records],
             pagination=Pagination(limit=limit, offset=offset, total=total),
         )
+
+    async def cancel(self, generation_id: UUID) -> Generation:
+        """Registra la intención de cancelar (F9-05). El estado lo cambia solo el pipeline (D-1)."""
+        requested = await self._generations.request_cancel(generation_id, at=utc_now())
+        record = await self._generations.get_by_id(generation_id)
+        if record is None:
+            raise GenerationNotFound()
+        # Si esta llamada escribió la marca, el pipeline pudo cerrar antes de la relectura: sigue siendo 202.
+        if not requested and record.status not in ACTIVE_GENERATION_STATUSES:
+            raise GenerationNotActive()
+        logger.info("cancelacion_solicitada generation_id=%s status=%s", generation_id, record.status.value)
+        return to_generation(record)
 
     async def delete(self, generation_id: UUID) -> None:
         """Elimina una generación final y sus datos dependientes."""

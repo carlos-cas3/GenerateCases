@@ -7,6 +7,8 @@
    dimensión o de vector inválido no se reintentan: el mismo modelo los reproduciría.
 4. Ensambla `P3Output` (vectores finitos y de dimensión uniforme) y lo deja en
    `context.p3_output`. **No persiste** (D-09): P4 lo consume en memoria.
+
+Si se cancela la generación (F9-05), corta antes del siguiente lote o reintento sin guardar nada.
 """
 
 import asyncio
@@ -73,6 +75,7 @@ class EmbeddingsStage(StageBase):
         responses: list[EmbeddingsResponse] = []
         retries_used = 0
         for number, batch in enumerate(batches, start=1):
+            await context.cancellation.raise_if_cancelled()
             response, retries = await self._run_batch(context, batch, number)
             retries_used += retries
             responses.append(response)
@@ -138,6 +141,8 @@ class EmbeddingsStage(StageBase):
         errors: list[str] = []
         attempts = 0
         while True:
+            if attempts:
+                await context.cancellation.raise_if_cancelled()
             attempts += 1
             try:
                 response = await self._client.embed(request)

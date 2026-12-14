@@ -13,10 +13,12 @@ from ai_service.core.errors import (
     EmbeddingsError,
     EmbeddingsInvalidVectorError,
 )
+from ai_service.pipeline.cancellation import PipelineCancelled
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
 from ai_service.pipeline.contracts.p3 import P3Config
 from ai_service.pipeline.stages import EmbeddingsStage, StageError
 from tests import contract_factories as f
+from tests.factories import cancel_after_calls
 
 TEMPLATE = "{description}"
 
@@ -174,3 +176,15 @@ def test_invalid_input_template_is_rejected(template: str) -> None:
 def test_min_cluster_size_below_two_is_rejected() -> None:
     with pytest.raises(ValueError):
         Settings(_env_file=None, p4_min_cluster_size=1)
+
+
+async def test_cancel_between_batches_stops_without_output() -> None:
+    client = FakeEmbeddingsClient([_response(2), _response(1)])
+    ctx = _context(3)
+    ctx.cancellation = cancel_after_calls(client, 1)
+
+    with pytest.raises(PipelineCancelled):
+        await _stage(client, batch_size=2).run(ctx)
+
+    assert len(client.requests) == 1
+    assert ctx.p3_output is None

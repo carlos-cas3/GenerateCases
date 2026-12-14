@@ -1,6 +1,6 @@
 # Issue F9-05 — Cancelación de generaciones en curso (estado `cancelled`, endpoint y corte cooperativo)
 
-> **Estado:** 🔲 redactado (2026-12-13; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14), pendiente de revisión y de aplicar el DDL en Supabase (§11)
 > **Prioridad:** alta — hoy una generación en `queued`/`running` no puede cancelarse: ni el
 > usuario ni la operación tienen salida, y `DELETE` responde 409 mientras está activa.
 > **Depende de:** nada de la fase 9. Toca decisiones cerradas sin revertirlas: D-F7-1/D-F7-2
@@ -354,16 +354,16 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 ## 9. Criterios de cierre (checklist)
 
 - [ ] `openapi.yaml` y `schema.sql` actualizados; DDL aplicado en Supabase y anotado en §11.
-- [ ] `POST /generations/{id}/cancel` con 202/404/409 e idempotencia probada.
-- [ ] `cancelled` en generación y etapas con tests de contrato verdes.
-- [ ] Corte antes de P1, entre etapas, en los bucles de P2/P3/P6 y antes de `completed`.
-- [ ] Persistencia parcial de P2 y P6 y `summary` parcial con conteos reales.
-- [ ] `StageCancelled` y `PipelineCancelled` persistidos; guardas `expected` respetadas.
-- [ ] `mark_interrupted` distingue canceladas de interrumpidas.
-- [ ] `DELETE` sobre `cancelled` → 204.
-- [ ] `pytest -q` completo verde, sin regresiones en umbral, P7 ni borrado de documentos.
-- [ ] Fila F9-05 de `fase9.md` actualizada a 🟡 por quien implemente.
-- [ ] §11 con fecha, archivos tocados, output real de `pytest` y desviaciones.
+- [x] `POST /generations/{id}/cancel` con 202/404/409 e idempotencia probada.
+- [x] `cancelled` en generación y etapas con tests de contrato verdes.
+- [x] Corte antes de P1, entre etapas, en los bucles de P2/P3/P6 y antes de `completed`.
+- [x] Persistencia parcial de P2 y P6 y `summary` parcial con conteos reales.
+- [x] `StageCancelled` y `PipelineCancelled` persistidos; guardas `expected` respetadas.
+- [x] `mark_interrupted` distingue canceladas de interrumpidas.
+- [x] `DELETE` sobre `cancelled` → 204.
+- [x] `pytest -q` completo verde, sin regresiones en umbral, P7 ni borrado de documentos.
+- [x] Fila F9-05 de `fase9.md` actualizada a 🟡 por quien implemente.
+- [x] §11 con fecha, archivos tocados, output real de `pytest` y desviaciones.
 
 ## 10. Referencias
 
@@ -386,5 +386,39 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 
 ## 11. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, output real de `pytest -q`,
-DDL aplicado en Supabase y desviaciones respecto al diseño.)_
+**Implementado el 2026-12-14 en la rama `issue_d-01`, en un commit propio previo a d-05.**
+
+**Pendiente: el DDL NO está aplicado en Supabase.** `schema.sql` ya lo trae (bloque «F9-05»); se
+aplica a mano. Aplicarlo **antes** de usar la cancelación: sin la columna, `POST /cancel`
+responde 500. El resto del servicio sí funciona sin el DDL: el token registra un aviso por ejecución
+y sigue como «no cancelada», y `mark_interrupted` lee `select("*")` para no depender de la columna.
+Los tests de integración (`-m integration`) no se corrieron: golpean Supabase real.
+
+Salida de `pytest -q` (base: 767 passed, 15 deselected):
+
+```
+799 passed, 15 deselected in 32.22s
+```
+
+**Archivos tocados:** los de §5, más `schemas/records.py` (columna `cancelled_at` en
+`GenerationRecord`), `tests/factories.py` (token de prueba) y `tests/test_p3_embeddings.py`.
+
+**Desviaciones y precisiones respecto al diseño:**
+
+1. **Chequeo también antes de cada reintento** en P2, P3 y P6, además del inicio de cada vuelta. Sin
+   él, un lote con reintentos podía pagar varias llamadas tras el corte e incumplir el objetivo 4.
+   En P6 la unidad cortada entre reintentos cuenta como fallida con código `CANCELLED`.
+2. **Último chequeo sin caché** (`fresh=True`) antes de `PipelineCompleted`: la caché de 1 s podía
+   ocultar una cancelación hecha durante P7. Queda una ventana mínima entre ese chequeo y la
+   escritura de `completed`; en ese caso la generación queda `completed` con `cancelled_at`.
+3. **Escritura condicional en la BD.** `request_cancel` actualiza solo si la generación está activa y
+   sin marca, en una sola sentencia. Si el pipeline cierra justo después, la petición que escribió
+   la marca responde 202 con el estado final, no 409.
+4. **`get_cancelled_at` en el repositorio**: lectura de una sola columna para el token, en vez de
+   traer la generación completa cada segundo. Un fallo de esa lectura no tumba la generación.
+5. **P2 también emite `CANCELLED_WITH_PARTIAL`** (`batches_completed`, `batches_total`,
+   `persisted`); si falla la persistencia parcial, se cancela igual y el aviso lo declara.
+6. **Un fallo real posterior a la petición sigue siendo `failed`:** si la llamada en vuelo era el
+   último intento de un lote de P2/P3 y falla, o P6 supera el umbral tras procesar su última unidad.
+7. **`summary` tras un reinicio:** una generación cerrada como `cancelled` por `mark_interrupted`
+   queda con `summary` null (§4.6 no lo pide); d-05 ya lo contempla con una nota.

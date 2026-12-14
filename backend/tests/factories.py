@@ -1,11 +1,14 @@
 """Constructores de escenarios: generaciones en estados concretos y Storage falso."""
 
+import itertools
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from ai_service.clients.storage import build_storage_path
 from ai_service.core.errors import StoredDocumentUnavailable
+from ai_service.pipeline.cancellation import CACHE_SECONDS, CancellationToken
 from ai_service.repositories.in_memory import InMemoryStore
 from ai_service.schemas.generations import GenerationStatus, StageKey, StageStatus
 from ai_service.schemas.records import GenerationRecord, StageRecord
@@ -64,3 +67,13 @@ class FakeDocumentStorage:
     async def remove(self, storage_path: str) -> None:
         self.removes.append(storage_path)
         self.objects.pop(storage_path, None)
+
+
+def cancel_after_calls(client: Any, calls: int) -> CancellationToken:
+    """Token que pide cancelar cuando el cliente fake (LLM o embeddings) ya recibió `calls` llamadas."""
+
+    async def read() -> datetime | None:
+        return BASE_TIME if len(client.requests) >= calls else None
+
+    clock = itertools.count(step=CACHE_SECONDS + 1)  # sin efecto de caché
+    return CancellationToken(read, clock=lambda: next(clock))

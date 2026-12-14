@@ -53,6 +53,11 @@ class GenerationInProgress(AppError):
     default_message = "La generación está en procesamiento y no puede eliminarse."
 
 
+class GenerationNotActive(AppError):
+    code = "GENERATION_NOT_ACTIVE"
+    default_message = "La generación ya terminó y no puede cancelarse."
+
+
 class FeatureNotImplemented(AppError):
     code = "NOT_IMPLEMENTED"
     default_message = "Funcionalidad aún no implementada."

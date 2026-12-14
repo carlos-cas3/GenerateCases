@@ -273,26 +273,72 @@ class SupabaseGenerationsRepository:
         if result != "deleted":
             raise RuntimeError(f"Resultado inesperado de delete_generation_if_final: {result!r}")
 
-    async def mark_interrupted(self, *, message: str, code: str, at: datetime) -> list[UUID]:
+    async def request_cancel(self, generation_id: UUID, *, at: datetime) -> bool:
         active = [value.value for value in ACTIVE_GENERATION_STATUSES]
         response = await self._run(
-            lambda: self._client.table("generations").select("id").in_("status", active).execute()
+            lambda: self._client.table("generations")
+            .update({"cancelled_at": at.isoformat()})
+            .eq("id", str(generation_id))
+            .in_("status", active)
+            .is_("cancelled_at", "null")
+            .execute()
         )
-        ids = [row["id"] for row in response.data or []]
+        return bool(response.data)
+
+    async def get_cancelled_at(self, generation_id: UUID) -> datetime | None:
+        response = await self._run(
+            lambda: self._client.table("generations")
+            .select("cancelled_at")
+            .eq("id", str(generation_id))
+            .limit(1)
+            .execute()
+        )
+        rows = response.data or []
+        value = rows[0].get("cancelled_at") if rows else None
+        return datetime.fromisoformat(value) if value else None
+
+    async def mark_interrupted(self, *, message: str, code: str, at: datetime) -> list[UUID]:
+        active = [value.value for value in ACTIVE_GENERATION_STATUSES]
+        # `*` y no `cancelled_at`: el arranque no depende de que el DDL de F9-05 ya esté aplicado.
+        response = await self._run(
+            lambda: self._client.table("generations").select("*").in_("status", active).execute()
+        )
+        rows = response.data or []
+        cancelled = [row["id"] for row in rows if row.get("cancelled_at")]
+        interrupted = [row["id"] for row in rows if not row.get("cancelled_at")]
+
+        closed = _payload(completed_at=at)
+        failed = {**closed, "status": GenerationStatus.FAILED.value, "error_message": message}
+        return [
+            *await self._close_active(
+                cancelled,
+                stage={**closed, "status": StageStatus.CANCELLED.value},
+                generation={**closed, "status": GenerationStatus.CANCELLED.value},
+            ),
+            *await self._close_active(
+                interrupted,
+                stage={**failed, "status": StageStatus.FAILED.value, "error_code": code},
+                generation=failed,
+            ),
+        ]
+
+    async def _close_active(
+        self, ids: Sequence[str], *, stage: dict[str, Any], generation: dict[str, Any]
+    ) -> list[UUID]:
+        """Cierra generaciones aún activas y su etapa `running` con los campos indicados."""
         if not ids:
             return []
-
-        failed = _payload(error_message=message, completed_at=at)
+        active = [value.value for value in ACTIVE_GENERATION_STATUSES]
         await self._run(
             lambda: self._client.table("generation_stages")
-            .update({"status": StageStatus.FAILED.value, "error_code": code, **failed})
+            .update(stage)
             .in_("generation_id", ids)
             .eq("status", StageStatus.RUNNING.value)
             .execute()
         )
         updated = await self._run(
             lambda: self._client.table("generations")
-            .update({"status": GenerationStatus.FAILED.value, **failed})
+            .update(generation)
             .in_("id", ids)
             .in_("status", active)
             .execute()

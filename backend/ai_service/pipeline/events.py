@@ -42,6 +42,16 @@ class StageFailed(_Event):
     error_code: str
 
 
+class StageCancelled(_Event):
+    """La etapa en curso se detuvo por cancelación, con los metadatos de lo que alcanzó a hacer."""
+
+    type: Literal["stage_cancelled"] = "stage_cancelled"
+    stage_key: StageKey
+    warnings: tuple[StageWarning, ...] = ()
+    llm_runs: tuple[LlmRun, ...] = ()
+    runtime_info: dict[str, Any] | None = None
+
+
 class PipelineCompleted(_Event):
     type: Literal["pipeline_completed"] = "pipeline_completed"
 
@@ -51,8 +61,19 @@ class PipelineFailed(_Event):
     error_message: str
 
 
+class PipelineCancelled(_Event):
+    type: Literal["pipeline_cancelled"] = "pipeline_cancelled"
+
+
 PipelineEvent = Annotated[
-    StageStarted | StageCompleted | StageSkipped | StageFailed | PipelineCompleted | PipelineFailed,
+    StageStarted
+    | StageCompleted
+    | StageSkipped
+    | StageFailed
+    | StageCancelled
+    | PipelineCompleted
+    | PipelineFailed
+    | PipelineCancelled,
     Field(discriminator="type"),
 ]
 

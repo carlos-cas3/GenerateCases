@@ -272,20 +272,34 @@ class InMemoryGenerationsRepository:
         del self._store.generations[generation_id]
         del self._store.insertion_order[generation_id]
 
+    async def request_cancel(self, generation_id: UUID, *, at: datetime) -> bool:
+        record = self._store.generations.get(generation_id)
+        if record is None or record.status not in ACTIVE_GENERATION_STATUSES or record.cancelled_at is not None:
+            return False
+        record.cancelled_at = at
+        return True
+
+    async def get_cancelled_at(self, generation_id: UUID) -> datetime | None:
+        record = self._store.generations.get(generation_id)
+        return record.cancelled_at if record else None
+
     async def mark_interrupted(self, *, message: str, code: str, at: datetime) -> list[UUID]:
         interrupted: list[UUID] = []
         for record in self._store.generations.values():
             if record.status not in ACTIVE_GENERATION_STATUSES:
                 continue
+            cancelled = record.cancelled_at is not None
             for stage in record.stages:
                 if stage.status == StageStatus.RUNNING:
-                    stage.status = StageStatus.FAILED
-                    stage.error_message = message
-                    stage.error_code = code
+                    stage.status = StageStatus.CANCELLED if cancelled else StageStatus.FAILED
                     stage.completed_at = at
-            record.status = GenerationStatus.FAILED
-            record.error_message = message
+                    if not cancelled:
+                        stage.error_message = message
+                        stage.error_code = code
+            record.status = GenerationStatus.CANCELLED if cancelled else GenerationStatus.FAILED
             record.completed_at = at
+            if not cancelled:
+                record.error_message = message
             interrupted.append(record.id)
         return interrupted
 
