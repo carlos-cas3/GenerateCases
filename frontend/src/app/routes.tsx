@@ -12,7 +12,8 @@ import {
     GenerationsRoute,
     HistoryRoute,
 } from "./lazyRoutes";
-import { ROUTES } from "./paths";
+import { LegacyExecutionRedirect, LegacyResultRedirect } from "./LegacyRedirects";
+import { LEGACY_ROUTES, ROUTES } from "./paths";
 
 /** Mientras llega el chunk de la vista: barra fina arriba, sin mover el layout. */
 const routeFallback = (
@@ -35,12 +36,20 @@ export const routes: RouteObject[] = [
             { index: true, element: <GenerationRoute /> },
             { path: ROUTES.generationList, element: withSuspense(<GenerationsRoute />) },
             { path: ROUTES.executionDetail, element: withSuspense(<ExecutionRoute />) },
-            { path: ROUTES.history, element: withSuspense(<HistoryRoute />) },
+            { path: ROUTES.results, element: withSuspense(<HistoryRoute />) },
             {
-                path: ROUTES.historyDetail,
+                path: ROUTES.resultDetail,
                 element: withSuspense(<ExecutionDetailRoute />),
             },
             { path: ROUTES.comparison, element: withSuspense(<ComparisonPage />) },
+            // URLs anteriores: redirigen a su equivalente, antes del comodín.
+            {
+                path: LEGACY_ROUTES.generationList,
+                element: <Navigate to={ROUTES.generationList} replace />,
+            },
+            { path: LEGACY_ROUTES.executionDetail, element: <LegacyExecutionRedirect /> },
+            { path: LEGACY_ROUTES.results, element: <Navigate to={ROUTES.results} replace /> },
+            { path: LEGACY_ROUTES.resultDetail, element: <LegacyResultRedirect /> },
             { path: "*", element: <Navigate to={ROUTES.generation} replace /> },
         ],
     },

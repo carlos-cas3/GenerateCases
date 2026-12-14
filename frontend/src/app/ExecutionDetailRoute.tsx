@@ -12,7 +12,7 @@ export function ExecutionDetailRoute() {
             // Otra ejecución = estado nuevo (aviso «no encontrada» limpio).
             key={executionId}
             executionId={executionId}
-            onBack={() => navigate(ROUTES.history)}
+            onBack={() => navigate(ROUTES.results)}
         />
     );
 }

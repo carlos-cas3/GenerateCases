@@ -4,8 +4,8 @@ import type { HistoryFilters, SortDirection, SortKey, SortState } from './types'
 /** Alias de las etiquetas compartidas: lo consumen la comparación y la descarga. */
 export const HISTORY_STATUS_LABEL = STATUS_LABEL;
 
-/** Nombre PROVISIONAL de la página de resultados (`/history/:id`): se renombra solo aquí. */
-export const TRACEABILITY_LABEL = 'Trazabilidad';
+/** Título de la ficha de resultados (`/results/:id`): se renombra solo aquí. */
+export const TRACEABILITY_LABEL = 'Resultado de la ejecución';
 
 export const PAGE_SIZE_OPTIONS = [5, 10] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];

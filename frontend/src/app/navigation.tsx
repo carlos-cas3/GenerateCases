@@ -20,9 +20,9 @@ export const NAV_ITEMS: NavItem[] = [
         icon: <ViewTimelineRoundedIcon fontSize="small" />,
     },
     {
-        key: "history",
+        key: "results",
         label: "Resultados",
-        href: ROUTES.history,
+        href: ROUTES.results,
         icon: <HistoryRoundedIcon fontSize="small" />,
     },
     {

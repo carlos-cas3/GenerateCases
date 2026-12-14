@@ -26,7 +26,7 @@ import type { StageBlockId } from "../utils/stageDetail";
 import { stageProgress } from "../utils/stageProgress";
 
 export interface ExecutionPageProps {
-    /** Identificador de la generación (viene de la ruta `/generation/:executionId`). */
+    /** Identificador de la generación (viene de la ruta `/generations/:executionId`). */
     executionId: string;
     /** Vuelve al «Historial de generaciones». */
     onBack: () => void;
