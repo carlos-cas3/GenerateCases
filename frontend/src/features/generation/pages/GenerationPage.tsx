@@ -9,7 +9,6 @@ import { RecentExecutionsCard } from '../components/RecentExecutionsCard';
 import { useRecentExecutions } from '../hooks/useRecentExecutions';
 import { useStartGeneration } from '../hooks/useStartGeneration';
 import { isActiveStatus } from '../services/generationMappers';
-import type { Generation } from '../types';
 
 const RECENT_EXECUTIONS_LIMIT = 3;
 
@@ -26,18 +25,26 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
   const [file, setFile] = useState<File | null>(null);
   const [semanticGrouping, setSemanticGrouping] = useState(true);
 
-  const recent = useRecentExecutions(RECENT_EXECUTIONS_LIMIT);
+  const {
+    executions: recentExecutions,
+    isLoading: isLoadingRecent,
+    error: recentError,
+    reload: reloadRecent,
+  } = useRecentExecutions(RECENT_EXECUTIONS_LIMIT);
 
-  // Al crearse la generación se pasa directo a su seguimiento.
-  const handleStarted = useCallback(
-    (started: Generation) => onOpenExecution(started.id),
-    [onOpenExecution],
-  );
+  // Al crearse la generación no se navega: se recargan las recientes y la fila nueva es la señal.
+  // Se recuerda la lista previa para no permitir otro envío hasta que llegue la actualizada.
+  const [outdatedRecent, setOutdatedRecent] = useState<typeof recentExecutions>();
+  const handleStarted = useCallback(() => {
+    setOutdatedRecent(recentExecutions);
+    reloadRecent();
+  }, [recentExecutions, reloadRecent]);
+  const isRefreshingRecent = outdatedRecent === recentExecutions && !recentError;
   const generation = useStartGeneration(handleStarted);
 
   // Una sola generación a la vez (regla de interfaz, no garantía del backend): se deduce de las
   // recientes, que se refrescan solas mientras alguna siga activa.
-  const runningExecution = recent.executions.find((execution) => isActiveStatus(execution.status));
+  const runningExecution = recentExecutions.find((execution) => isActiveStatus(execution.status));
 
   const handleSubmit = async () => {
     if (!file) return;
@@ -51,7 +58,8 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           Generación de casos de prueba
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Carga un documento y configura la ejecución. Al iniciarla pasarás a su seguimiento.
+          Carga un documento y configura la ejecución. La nueva generación aparecerá en
+          «Ejecuciones recientes»; abre su detalle desde ahí.
         </Typography>
       </Box>
 
@@ -86,15 +94,15 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           onSemanticGroupingChange={setSemanticGrouping}
           onSubmit={handleSubmit}
           isSubmitting={generation.isCreating}
-          submitDisabled={!!runningExecution}
+          submitDisabled={!!runningExecution || isRefreshingRecent}
           errorMessage={generation.error}
         />
         <RecentExecutionsCard
-          executions={recent.executions}
+          executions={recentExecutions}
           maxItems={RECENT_EXECUTIONS_LIMIT}
-          isLoading={recent.isLoading}
-          errorMessage={recent.error}
-          onRetry={recent.reload}
+          isLoading={isLoadingRecent}
+          errorMessage={recentError}
+          onRetry={reloadRecent}
           onViewDetails={onOpenExecution}
         />
       </Box>

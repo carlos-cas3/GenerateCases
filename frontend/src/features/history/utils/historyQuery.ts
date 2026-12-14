@@ -39,6 +39,9 @@ function compareNullable(a: number | null, b: number | null, factor: number) {
     return factor * (a - b);
 }
 
+const toTime = (iso: string | null) =>
+    iso === null ? null : new Date(iso).getTime();
+
 /**
  * Con búsqueda activa, la relevancia es el criterio principal; el orden elegido en la tabla
  * ordena dentro de cada nivel. Sin búsqueda, solo aplica el orden elegido.
@@ -82,11 +85,12 @@ export function sortRecords(
                 break;
             }
 
-            case "uploadedAt": {
-                result =
-                    factor *
-                    (new Date(a.uploadedAt).getTime() -
-                        new Date(b.uploadedAt).getTime());
+            case "completedAt": {
+                result = compareNullable(
+                    toTime(a.completedAt),
+                    toTime(b.completedAt),
+                    factor,
+                );
                 break;
             }
 
@@ -96,7 +100,7 @@ export function sortRecords(
             }
         }
 
-        // Desempate estable: más reciente primero y luego por id.
+        // Desempate estable: la subida más reciente primero y luego por id.
         return (
             result ||
             new Date(b.uploadedAt).getTime() -

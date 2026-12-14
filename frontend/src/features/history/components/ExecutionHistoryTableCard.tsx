@@ -25,7 +25,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
-import { HISTORY_STATUS_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
+import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
 import type { CompareStatus } from "../utils/comparison";
@@ -83,7 +83,7 @@ const SORTABLE: Record<
     SortableColumn
 > = {
     document: { key: "documentName", label: "Documento" },
-    date: { key: "uploadedAt", label: "Fecha de subida" },
+    date: { key: "completedAt", label: "Fecha de término" },
     hu: {
         key: "huCount",
         label: "HU",
@@ -227,7 +227,7 @@ export function ExecutionHistoryTableCard({
     return (
         <BaseCard
             title="Historial de ejecuciones"
-            description="Selecciona 2 ejecuciones del mismo documento para compararlas, o varias para eliminarlas."
+            description="Consulta los resultados de tus ejecuciones, compáralas y adminístralas."
             headerAction={
                 selected.length > 0 ? (
                     <Box
@@ -458,18 +458,22 @@ export function ExecutionHistoryTableCard({
                                                         whiteSpace: "nowrap",
                                                     }}
                                                 >
-                                                    {formatDateTime(
-                                                        record.uploadedAt,
-                                                    )}
+                                                    <Tooltip
+                                                        title={`Subida el ${formatDateTime(record.uploadedAt)}`}
+                                                        describeChild
+                                                    >
+                                                        <span>
+                                                            {record.completedAt
+                                                                ? formatDateTime(
+                                                                      record.completedAt,
+                                                                  )
+                                                                : "—"}
+                                                        </span>
+                                                    </Tooltip>
                                                 </TableCell>
                                                 <TableCell>
                                                     <StatusChip
                                                         status={record.status}
-                                                        label={
-                                                            HISTORY_STATUS_LABEL[
-                                                                record.status
-                                                            ]
-                                                        }
                                                     />
                                                 </TableCell>
                                                 <TableCell
@@ -508,8 +512,8 @@ export function ExecutionHistoryTableCard({
                                                         }}
                                                     >
                                                         <ActionButton
-                                                            label="Ver detalles"
-                                                            ariaLabel={`Ver detalles de ${rowLabel}`}
+                                                            label="Ver resultados"
+                                                            ariaLabel={`Ver resultados de ${record.documentName}, ${formatDateTime(record.completedAt ?? record.uploadedAt)}`}
                                                             icon={
                                                                 <VisibilityOutlinedIcon fontSize="small" />
                                                             }

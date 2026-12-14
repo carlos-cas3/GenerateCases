@@ -1,6 +1,6 @@
 # Issue d-01-v3 — Generación como seguimiento: iniciar sin salto, volver a la lista y lista depurada
 
-> **Estado:** 🔲 pendiente
+> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
 > **Rama:** `issue_d-01` — aquí viven d-01, d-01-v2 y este issue; la implementación de
 > d-01/d-01-v2 está solo en `origin/issue_d-01` (no fusionada a `main`). Implementar sobre esta
 > rama o una que la incluya; el .md se escribe aquí junto a los demás issues de la serie.
@@ -259,11 +259,11 @@ progreso en % y la columna «Clustering» visible son criterios de este issue.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-7) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
-- [ ] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
-- [ ] Checklist §7 corrido con la build y el mock de fixtures.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa).
+- [x] Objetivos §3 (1-7) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
+- [x] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
+- [x] Checklist §7 corrido con la build y el mock de fixtures.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
@@ -288,8 +288,50 @@ progreso en % y la columna «Clustering» visible son criterios de este issue.
 
 ## 13. Estado de implementación
 
-🔲 Sin implementar.
+🟡 Implementado el 2026-12-14 en `issue_d-01`; pendiente de la revisión visual del responsable.
 
-Cuando se implemente: cabecera a 🟡, checklist de cierre marcado, esta sección con el output
-real de `npm run lint` / `npm run build`, tabla de chunks antes/después y la evidencia del
-checklist §7. El responsable revisa y pasa a ✅.
+### 13.1 Notas de implementación
+
+§2 coincide con el código, salvo un punto:
+
+- **Quitar el salto sí reabría un doble envío.** §2.1 y §5.1 dan el guard por suficiente, pero
+  entre la respuesta del POST y la recarga de recientes el botón volvía a quedar activo (antes lo
+  tapaba la navegación). `GenerationPage` mantiene el envío deshabilitado hasta que llega la lista
+  actualizada o su error. Si la recarga falla, el envío se habilita de nuevo. **A confirmar por
+  el responsable.**
+- El comentario de `GenerationRoute.tsx` aún menciona «el pipeline del historial», retirado en
+  d-03; no se tocó por estar fuera de §6.
+
+### 13.2 Lint y build
+
+Los tres issues (d-01-v3, d-03 y d-04) se implementaron juntos, en ese orden: la medición es del
+conjunto. `npm run lint`: sin errores ni avisos. `npm run build`: verde, 842 módulos (antes 843).
+
+| Chunk | Antes (kB / gzip) | Después (kB / gzip) |
+|---|---|---|
+| `index` (inicial) | 26,04 / 9,72 | 26,45 / 9,84 |
+| `vendor-react` (inicial) | 312,54 / 98,70 | 312,54 / 98,70 |
+| `vendor-mui` (inicial) | 397,08 / 122,95 | 397,07 / 122,95 |
+| `generation` (async) | 33,60 / 10,01 | 28,16 / 8,77 |
+| `GenerationsRoute` (async) | 7,00 / 2,85 | 6,36 / 2,60 |
+| `history` (async) | 23,92 / 7,92 | 28,16 / 9,06 |
+| `comparison` (async) | 19,77 / 6,46 | 19,77 / 6,46 |
+
+Sin chunks nuevos.
+
+### 13.3 Checklist §7
+
+Chrome automatizado a 1366 px sobre la build de producción y un mock en memoria con los fixtures.
+No se probó contra el backend real. Sin errores de consola.
+
+| # | Resultado |
+|---|---|
+| 1 Inicio | ✅ la URL sigue en `/`; la fila nueva aparece primera, «En espera»; un solo POST |
+| 2 Ver detalles | ✅ abre `/generation/:id` (probado con la fila nueva) |
+| 3 Volver | ✅ desde recientes y desde «Ejecución no disponible» cae en `/generation`; desde la lista no se probó aparte (mismo botón) |
+| 4 Lista | ✅ sin «Etapa actual»; completada 100 %, fallida en P4 50 %; sin «N/6» |
+| 5 Acción | ✅ ojo verde y `aria-label` con documento y fecha |
+| 6 Paginación | ✅ abre en 5; opciones 5/10/25/50; la vuelta a la página 1 no se probó (lógica sin cambios) |
+| 7 Copia | ✅ |
+| 8 Build | ✅ §13.2 |
+| 9 Alcance | ✅ solo los 5 archivos de §6 (más los de d-03 y d-04) |

@@ -4,8 +4,8 @@
  */
 export { HistoryPage } from "./pages/HistoryPage";
 export type { HistoryPageProps } from "./pages/HistoryPage";
-export { ExecutionDetailPage } from "./components/ExecutionDetailPage";
-export type { ExecutionDetailPageProps } from "./components/ExecutionDetailPage";
+export { TraceabilityPage } from "./pages/TraceabilityPage";
+export type { TraceabilityPageProps } from "./pages/TraceabilityPage";
 
 export { useExecutions } from "./hooks/useExecutions";
 export { HISTORY_STATUS_LABEL } from "./constants";

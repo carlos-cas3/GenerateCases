@@ -6,6 +6,8 @@ export interface ExecutionRecord {
     documentName: string;
     /** ISO string. */
     uploadedAt: string;
+    /** ISO string. `null` = la ejecución no ha terminado. */
+    completedAt: string | null;
     status: ExecutionStatus;
     /** Historias de usuario, requisitos funcionales y casos de prueba. `null` = aún no disponible. */
     huCount: number | null;
@@ -25,7 +27,7 @@ export interface HistoryFilters {
 
 export type SortKey =
     | "documentName"
-    | "uploadedAt"
+    | "completedAt"
     | "huCount"
     | "rfCount"
     | "cpCount";
@@ -41,11 +43,15 @@ export interface ExecutionFailure {
     /** Etapa del pipeline donde ocurrió. */
     stage: string;
     message: string;
+    /** Código estable del fallo (p. ej. `CLUSTERING_FAILED`), si el backend lo informa. */
+    code?: string;
 }
 
-/** Ejecución con la información de su página de detalle. Hoy sale de un mock; luego, del backend. */
+/** Ejecución con la información de su página de resultados. */
 export interface ExecutionDetail extends ExecutionRecord {
     failure?: ExecutionFailure;
+    /** Duración total, p. ej. «2 min 5 s». Solo si la ejecución terminó. */
+    durationLabel?: string;
 }
 
 /** Respuesta de descarga del backend: el archivo y el nombre con el que se guarda. */

@@ -16,12 +16,12 @@ import Typography from "@mui/material/Typography";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
-import ViewTimelineRoundedIcon from "@mui/icons-material/ViewTimelineRounded";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import type { Generation } from "../types";
-import { currentStageLabel, GENERATION_STATUS_LABEL, LIST_PAGE_SIZES } from "../utils/generationListQuery";
+import { LIST_PAGE_SIZES } from "../utils/generationListQuery";
 import { stageProgress } from "../utils/stageProgress";
 
 export interface GenerationListCardProps {
@@ -43,13 +43,11 @@ export interface GenerationListCardProps {
     onReload: () => void;
 }
 
-const COLUMNS = ["Documento", "Fecha", "Estado", "Etapa actual", "Avance", "Clustering"];
+const COLUMNS = ["Documento", "Fecha", "Estado", "Progreso", "Clustering"];
 const SKELETON_ROWS = 5;
 
 function GenerationRow({ generation, onOpen }: { generation: Generation; onOpen: () => void }) {
     const progress = stageProgress(generation.stages);
-    const finished = progress.completed + progress.skipped;
-    const stageLabel = currentStageLabel(generation);
     const createdAt = formatDateTime(generation.createdAt);
 
     return (
@@ -61,12 +59,7 @@ function GenerationRow({ generation, onOpen }: { generation: Generation; onOpen:
             </TableCell>
             <TableCell sx={{ whiteSpace: "nowrap" }}>{createdAt}</TableCell>
             <TableCell>
-                <StatusChip status={generation.status} label={GENERATION_STATUS_LABEL[generation.status]} />
-            </TableCell>
-            <TableCell sx={{ maxWidth: 240 }}>
-                <Typography variant="body2" noWrap title={stageLabel}>
-                    {stageLabel}
-                </Typography>
+                <StatusChip status={generation.status} />
             </TableCell>
             <TableCell>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -80,11 +73,11 @@ function GenerationRow({ generation, onOpen }: { generation: Generation; onOpen:
                                   ? "success"
                                   : "primary"
                         }
-                        aria-label={`Avance de ${generation.documentName}`}
+                        aria-label={`Progreso de ${generation.documentName}`}
                         sx={{ width: 72, height: 6, borderRadius: 3, bgcolor: "divider" }}
                     />
                     <Typography variant="caption" color="text.secondary">
-                        {finished}/{progress.total}
+                        {progress.percent} %
                     </Typography>
                 </Box>
             </TableCell>
@@ -103,11 +96,11 @@ function GenerationRow({ generation, onOpen }: { generation: Generation; onOpen:
                 <Tooltip title="Ver pipeline" describeChild>
                     <IconButton
                         size="small"
-                        color="primary"
+                        color="success"
                         aria-label={`Ver pipeline de ${generation.documentName}, ${createdAt}`}
                         onClick={onOpen}
                     >
-                        <ViewTimelineRoundedIcon fontSize="small" />
+                        <VisibilityOutlinedIcon fontSize="small" />
                     </IconButton>
                 </Tooltip>
             </TableCell>

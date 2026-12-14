@@ -1,6 +1,6 @@
 # Issue d-03 — Historial de resultados: fecha de término y página de Trazabilidad (nombre provisional)
 
-> **Estado:** 🔲 pendiente
+> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
 > **Rama:** `issue_d-01` — el .md se escribe aquí junto a d-01-v2/v3; d-03 es el siguiente número
 > libre tras d-02, reservado por la rama `issue-innecestext` (verificado en el remoto el
 > 2026-12-13). Implementar sobre esta rama o una que incluya d-01-v2 (de la que depende).
@@ -316,12 +316,12 @@ en este issue.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-7) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
-- [ ] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
-- [ ] Checklist §7 corrido con la build y el mock de fixtures.
-- [ ] La página no muestra «Ruta:», ni JSON crudo, ni el carril vertical.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa).
+- [x] Objetivos §3 (1-7) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
+- [x] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
+- [x] Checklist §7 corrido con la build y el mock de fixtures.
+- [x] La página no muestra «Ruta:», ni JSON crudo, ni el carril vertical.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
@@ -352,8 +352,52 @@ en este issue.
 
 ## 13. Estado de implementación
 
-🔲 Sin implementar.
+🟡 Implementado el 2026-12-14 en `issue_d-01`; pendiente de la revisión visual del responsable.
 
-Cuando se implemente: cabecera a 🟡, checklist de cierre marcado, esta sección con el output
-real de `npm run lint` / `npm run build`, tabla de chunks antes/después y la evidencia del
-checklist §7. El responsable revisa y pasa a ✅.
+### 13.1 Notas de implementación
+
+- **Barrel de `generation`:** además de las funciones de §5.2 exporta `isRecord` y `toFields`
+  (para aplanar el algoritmo de P4 sin duplicar etiquetas), `formatDuration` (duración total) y
+  los tipos `ExecutionStage` y `GenerationSummary`. `stageDetail.ts` no se editó.
+- **`ExecutionDetail`** gana `durationLabel`, que usa la cabecera.
+- **Barras:** «Etiqueta: total» se muestra con su unidad: «Tamaño por clúster: 38 RF en total».
+- **`TRACEABILITY_LABEL`** se usa solo en el H1. §5.4 pedía también el subtítulo, pero repetía la
+  misma palabra justo debajo; ahí va el documento. **A confirmar por el responsable.**
+- **Ejecución fallida:** las etapas que no llegaron a correr dicen «En espera» y «La etapa aún no
+  publica resultados.»; es el estado que envía el backend y el texto de `emptyStageText`.
+- La descripción de la tabla ya no dice que se comparan 2 ejecuciones del mismo documento (copia
+  de §5.4); la regla se sigue mostrando al seleccionar.
+
+### 13.2 Lint y build
+
+Los tres issues (d-01-v3, d-03 y d-04) se implementaron juntos, en ese orden: la medición es del
+conjunto. `npm run lint`: sin errores ni avisos. `npm run build`: verde, 842 módulos (antes 843).
+
+| Chunk | Antes (kB / gzip) | Después (kB / gzip) |
+|---|---|---|
+| `index` (inicial) | 26,04 / 9,72 | 26,45 / 9,84 |
+| `vendor-react` (inicial) | 312,54 / 98,70 | 312,54 / 98,70 |
+| `vendor-mui` (inicial) | 397,08 / 122,95 | 397,07 / 122,95 |
+| `generation` (async) | 33,60 / 10,01 | 28,16 / 8,77 |
+| `GenerationsRoute` (async) | 7,00 / 2,85 | 6,36 / 2,60 |
+| `history` (async) | 23,92 / 7,92 | 28,16 / 9,06 |
+| `comparison` (async) | 19,77 / 6,46 | 19,77 / 6,46 |
+
+Sin chunks nuevos.
+
+### 13.3 Checklist §7
+
+Chrome automatizado a 1366 px sobre la build de producción y un mock en memoria con los fixtures.
+No se probó contra el backend real. Sin errores de consola.
+
+| # | Resultado |
+|---|---|
+| 1 Fecha de término | ✅ «—» al final en ambos sentidos; descendente por defecto; tooltip «Subida el …» |
+| 2 Ojo | ✅ H1 «Trazabilidad»; sin editar, eliminar ni descargar; vuelve a `/history` |
+| 3 Completada | ✅ cabecera, 5 tarjetas, advertencias, 6 etapas y modelo; sin JSON crudo |
+| 4 Fallida | ✅ mensaje, etapa y «Código: CLUSTERING_FAILED»; resumen «—» con su nota |
+| 5 En ejecución / en cola | ✅ «Aún no hay resultados», sin tarjetas ni tablas |
+| 6 Sin pipeline vertical | ✅ `/generation/:id` conserva su carril (el modal no se volvió a probar: no cambió) |
+| 7 F5 y 404 | ✅ carga directa por URL; id inexistente → «Ejecución no encontrada» |
+| 8 Build | ✅ §13.2 |
+| 9 Alcance | ✅ solo los archivos de §6 (más los de d-01-v3 y d-04) |

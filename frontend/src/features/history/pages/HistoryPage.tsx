@@ -132,8 +132,8 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
                         Historial de ejecuciones
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Busca, filtra, compara y administra las generaciones
-                        realizadas.
+                        Consulta los resultados de tus ejecuciones, compáralas y
+                        adminístralas.
                     </Typography>
                 </Box>
                 {/* Siempre pegado a la derecha del header; desactivado hasta que la selección sea válida. */}
@@ -175,7 +175,7 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
                     }
                     onClearSelection={() => setSelectedIds([])}
                     compareStatus={compareStatus}
-                    // «Ver detalles» y «Editar» los conecta quien compone la página (ver app/HistoryRoute.tsx).
+                    // «Ver resultados» y «Editar» los conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
                     onEdit={(record) => onEdit?.(record)}
                     onDeleteRequest={requestDelete}

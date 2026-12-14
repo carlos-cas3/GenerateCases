@@ -1,6 +1,6 @@
 # Issue d-04 — Etiquetas de estado unificadas (opción A)
 
-> **Estado:** 🔲 pendiente
+> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
 > **Rama:** `issue_d-01` — el .md se escribe aquí junto a d-01-v2/v3 y d-03; implementar
 > **después** de d-01-v3 y d-03 (los tres tocan los mismos archivos de etiquetas y la ruta no
 > está fusionada a `main`). Si se abre una rama propia, actualizar este campo.
@@ -228,11 +228,11 @@ Ninguna: D-1…D-4 cerradas (§5.3).
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-6) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
-- [ ] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
-- [ ] Checklist §7 corrido con la build y el mock de fixtures.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa).
+- [x] Objetivos §3 (1-6) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
+- [x] Diff acotado a §6; «No tocar» intacto (`git status` y `git diff --stat`).
+- [x] Checklist §7 corrido con la build y el mock de fixtures.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
@@ -256,8 +256,41 @@ Ninguna: D-1…D-4 cerradas (§5.3).
 
 ## 13. Estado de implementación
 
-🔲 Sin implementar.
+🟡 Implementado el 2026-12-14 en `issue_d-01`; pendiente de la revisión visual del responsable.
 
-Cuando se implemente: cabecera a 🟡, checklist de cierre marcado, esta sección con el output
-real de `npm run lint` / `npm run build`, tabla de chunks antes/después y la evidencia del
-checklist §7. El responsable revisa y pasa a ✅.
+### 13.1 Notas de implementación
+
+Sin diferencias con §2. Implementado después de d-01-v3 y d-03, como pedía §4.
+
+### 13.2 Lint y build
+
+Los tres issues (d-01-v3, d-03 y d-04) se implementaron juntos, en ese orden: la medición es del
+conjunto. `npm run lint`: sin errores ni avisos. `npm run build`: verde, 842 módulos (antes 843).
+
+| Chunk | Antes (kB / gzip) | Después (kB / gzip) |
+|---|---|---|
+| `index` (inicial) | 26,04 / 9,72 | 26,45 / 9,84 |
+| `vendor-react` (inicial) | 312,54 / 98,70 | 312,54 / 98,70 |
+| `vendor-mui` (inicial) | 397,08 / 122,95 | 397,07 / 122,95 |
+| `generation` (async) | 33,60 / 10,01 | 28,16 / 8,77 |
+| `GenerationsRoute` (async) | 7,00 / 2,85 | 6,36 / 2,60 |
+| `history` (async) | 23,92 / 7,92 | 28,16 / 9,06 |
+| `comparison` (async) | 19,77 / 6,46 | 19,77 / 6,46 |
+
+Sin chunks nuevos.
+
+### 13.3 Checklist §7
+
+Chrome automatizado a 1366 px sobre la build de producción y un mock en memoria con los fixtures.
+No se probó contra el backend real. Sin errores de consola.
+
+| # | Resultado |
+|---|---|
+| 1 Generación | ✅ chips y filtro con la opción A |
+| 2 Historial | ✅ tabla y ficha con las mismas palabras; filtro idéntico al de Generación |
+| 3 Ejecución | ✅ chip global y de etapas unificados; «Omitida» no cambió y no se probó aparte |
+| 4 Resto de la app | ✅ recientes y combobox de comparación; la descarga simulada hereda el alias (no se abrió el archivo) |
+| 5 Sin restos | ✅ sin «Pendiente», «En proceso», «Completado» ni «Error» en los mapas de estado |
+| 6 Sin cambios visuales | ✅ tonos e iconos intactos (solo cambian textos en `statusConfig.ts`) |
+| 7 Build | ✅ §13.2 |
+| 8 Alcance | ✅ solo los 9 archivos de §6 (más los de d-01-v3 y d-03) |

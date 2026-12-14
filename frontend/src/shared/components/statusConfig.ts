@@ -8,9 +8,10 @@ interface StatusConfig {
   tone: StatusTone;
 }
 
+/** Fuente única de las etiquetas de estado de toda la interfaz. */
 export const STATUS_CONFIG: Record<ExecutionStatus, StatusConfig> = {
-  pending: { label: 'Pendiente', tone: 'neutral' },
-  in_progress: { label: 'En proceso', tone: 'primary' },
+  pending: { label: 'En espera', tone: 'neutral' },
+  in_progress: { label: 'En ejecución', tone: 'primary' },
   completed: { label: 'Completada', tone: 'success' },
   failed: { label: 'Fallida', tone: 'error' },
 };
@@ -20,6 +21,23 @@ export const STAGE_STATUS_CONFIG: Record<StageStatus, StatusConfig> = {
   ...STATUS_CONFIG,
   skipped: { label: 'Omitida', tone: 'neutral' },
 };
+
+/** Solo el texto (singular), para quien no pinta el chip. */
+export const STATUS_LABEL: Record<ExecutionStatus, string> = {
+  pending: STATUS_CONFIG.pending.label,
+  in_progress: STATUS_CONFIG.in_progress.label,
+  completed: STATUS_CONFIG.completed.label,
+  failed: STATUS_CONFIG.failed.label,
+};
+
+/** Opciones del filtro «Estado» de cualquier lista de ejecuciones (en plural). */
+export const STATUS_FILTER_OPTIONS: { value: ExecutionStatus | 'all'; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'pending', label: 'En espera' },
+  { value: 'in_progress', label: 'En ejecución' },
+  { value: 'completed', label: 'Completadas' },
+  { value: 'failed', label: 'Fallidas' },
+];
 
 /** Color de texto/icono del tema para un tono. */
 export const toneColor = (tone: StatusTone) => (tone === 'neutral' ? 'text.secondary' : `${tone}.main`);

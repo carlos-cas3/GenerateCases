@@ -1,15 +1,11 @@
-import type { ExecutionStatus } from '@/shared/types';
+import { STATUS_LABEL } from '@/shared/components/statusConfig';
 import type { HistoryFilters, SortDirection, SortKey, SortState } from './types';
 
-/** Etiquetas del historial (el estado «pending» representa la cola). */
-export const HISTORY_STATUS_LABEL: Record<ExecutionStatus, string> = {
-  completed: 'Completado',
-  in_progress: 'En proceso',
-  pending: 'Pendiente',
-  failed: 'Error',
-};
+/** Alias de las etiquetas compartidas: lo consumen la comparación y la descarga. */
+export const HISTORY_STATUS_LABEL = STATUS_LABEL;
 
-export const STATUS_FILTER_ORDER: ExecutionStatus[] = ['completed', 'in_progress', 'pending', 'failed'];
+/** Nombre PROVISIONAL de la página de resultados (`/history/:id`): se renombra solo aquí. */
+export const TRACEABILITY_LABEL = 'Trazabilidad';
 
 export const PAGE_SIZE_OPTIONS = [5, 10] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
@@ -18,12 +14,12 @@ export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 export const COMPARE_SELECTION_SIZE = 2;
 
 export const DEFAULT_FILTERS: HistoryFilters = { query: '', status: 'all', clustering: 'all' };
-export const DEFAULT_SORT: SortState = { key: 'uploadedAt', direction: 'desc' };
+export const DEFAULT_SORT: SortState = { key: 'completedAt', direction: 'desc' };
 
 /** Primer sentido al ordenar una columna: nombre A→Z; fecha y conteos de mayor a menor. */
 export const DEFAULT_DIRECTION: Record<SortKey, SortDirection> = {
   documentName: 'asc',
-  uploadedAt: 'desc',
+  completedAt: 'desc',
   huCount: 'desc',
   rfCount: 'desc',
   cpCount: 'desc',

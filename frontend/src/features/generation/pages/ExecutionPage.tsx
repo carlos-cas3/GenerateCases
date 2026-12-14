@@ -21,23 +21,16 @@ import { StageDetailDialog } from "../components/StageDetailDialog";
 import { StageRail } from "../components/StageRail";
 import { useExecutionProgress } from "../hooks/useExecutionProgress";
 import { formatDuration } from "../services/generationMappers";
-import type { ExecutionStage, ExecutionStatus, Generation } from "../types";
+import type { ExecutionStage, Generation } from "../types";
 import type { StageBlockId } from "../utils/stageDetail";
 import { stageProgress } from "../utils/stageProgress";
 
 export interface ExecutionPageProps {
     /** Identificador de la generación (viene de la ruta `/generation/:executionId`). */
     executionId: string;
-    /** Vuelve a «Nueva generación». */
+    /** Vuelve a la lista de «Generación». */
     onBack: () => void;
 }
-
-const OVERALL_LABEL: Record<ExecutionStatus, string> = {
-    pending: "En espera",
-    in_progress: "En ejecución",
-    completed: "Completada",
-    failed: "Fallida",
-};
 
 const PAGE_SX = { py: { xs: 3, md: 5 } } as const;
 const BAND_SX = { p: { xs: 2, sm: 2.5 }, borderRadius: "14px", borderColor: "divider" } as const;
@@ -122,8 +115,8 @@ function ConnectionIndicator({
 
 function BackButton({ onBack }: { onBack: () => void }) {
     return (
-        <Tooltip title="Volver a nueva generación">
-            <IconButton onClick={onBack} aria-label="Volver a nueva generación" edge="start">
+        <Tooltip title="Volver a generación">
+            <IconButton onClick={onBack} aria-label="Volver a generación" edge="start">
                 <ArrowBackRoundedIcon />
             </IconButton>
         </Tooltip>
@@ -244,7 +237,7 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
                     message={goneMessage}
                     action={
                         <Button variant="contained" startIcon={<ArrowBackRoundedIcon />} onClick={onBack}>
-                            Volver a nueva generación
+                            Volver a generación
                         </Button>
                     }
                 />
@@ -318,7 +311,7 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
                                 Duración total {duration}
                             </Typography>
                         )}
-                        <StatusChip status={generation.status} label={OVERALL_LABEL[generation.status]} />
+                        <StatusChip status={generation.status} />
                     </Box>
                 )}
             </Box>

@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 import FilterAltOffOutlinedIcon from "@mui/icons-material/FilterAltOffOutlined";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { STATUS_FILTER_OPTIONS } from "@/shared/components/statusConfig";
 import { GenerationListCard } from "../components/GenerationListCard";
 import { useGenerationList } from "../hooks/useGenerationList";
 import {
@@ -17,7 +18,6 @@ import {
     LIST_PAGE_SIZES,
     paginateGenerations,
     queryGenerations,
-    STATUS_FILTER_OPTIONS,
 } from "../utils/generationListQuery";
 import type { GenerationListFilters, GenerationStatusFilter } from "../utils/generationListQuery";
 

@@ -12,7 +12,7 @@ export function ExecutionRoute() {
             // Otra ejecución = estado nuevo (diálogo cerrado, aviso «no disponible» limpio).
             key={executionId}
             executionId={executionId}
-            onBack={() => navigate(ROUTES.generation)}
+            onBack={() => navigate(ROUTES.generationList)}
         />
     );
 }
