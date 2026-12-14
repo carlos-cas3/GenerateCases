@@ -129,7 +129,7 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
                         component="h1"
                         sx={{ fontWeight: 700 }}
                     >
-                        Historial de ejecuciones
+                        Resultados
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                         Consulta los resultados de tus ejecuciones, compáralas y

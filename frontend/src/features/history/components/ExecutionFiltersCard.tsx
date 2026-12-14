@@ -32,7 +32,7 @@ export function ExecutionFiltersCard({
     <BaseCard sx={[{ height: 'auto' }, ...(Array.isArray(sx) ? sx : [sx])]}>
       <Box
         role="search"
-        aria-label="Filtros del historial de ejecuciones"
+        aria-label="Filtros de ejecuciones"
         sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}
       >
         <TextField

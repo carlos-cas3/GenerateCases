@@ -15,13 +15,13 @@ export const NAV_ITEMS: NavItem[] = [
     },
     {
         key: "generation-list",
-        label: "Generación",
+        label: "Historial de generaciones",
         href: ROUTES.generationList,
         icon: <ViewTimelineRoundedIcon fontSize="small" />,
     },
     {
         key: "history",
-        label: "Historial",
+        label: "Resultados",
         href: ROUTES.history,
         icon: <HistoryRoundedIcon fontSize="small" />,
     },

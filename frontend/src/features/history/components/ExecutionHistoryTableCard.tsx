@@ -226,7 +226,7 @@ export function ExecutionHistoryTableCard({
 
     return (
         <BaseCard
-            title="Historial de ejecuciones"
+            title="Ejecuciones"
             description="Consulta los resultados de tus ejecuciones, compáralas y adminístralas."
             headerAction={
                 selected.length > 0 ? (
@@ -290,7 +290,7 @@ export function ExecutionHistoryTableCard({
                     <TableContainer sx={{ overflowX: "auto" }}>
                         <Table
                             size="medium"
-                            aria-label="Historial de ejecuciones"
+                            aria-label="Ejecuciones"
                             sx={{ minWidth: 960 }}
                         >
                             <TableHead>

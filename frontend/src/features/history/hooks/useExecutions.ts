@@ -15,7 +15,7 @@ export function useExecutions() {
         [],
         {
             errorMessage:
-                "No se pudo cargar el historial. Inténtalo nuevamente.",
+                "No se pudieron cargar los resultados. Inténtalo nuevamente.",
             initialData: NO_RECORDS,
             keepPreviousData: true,
             cacheKey: "executions",

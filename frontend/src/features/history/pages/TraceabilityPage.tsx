@@ -43,7 +43,7 @@ export function TraceabilityPage({
                 onClick={onBack}
                 sx={{ mb: 2 }}
             >
-                Volver al historial
+                Volver a resultados
             </Button>
 
             {isLoading && (

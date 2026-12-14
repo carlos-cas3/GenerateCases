@@ -28,7 +28,7 @@ import { stageProgress } from "../utils/stageProgress";
 export interface ExecutionPageProps {
     /** Identificador de la generación (viene de la ruta `/generation/:executionId`). */
     executionId: string;
-    /** Vuelve a la lista de «Generación». */
+    /** Vuelve al «Historial de generaciones». */
     onBack: () => void;
 }
 
@@ -115,8 +115,8 @@ function ConnectionIndicator({
 
 function BackButton({ onBack }: { onBack: () => void }) {
     return (
-        <Tooltip title="Volver a generación">
-            <IconButton onClick={onBack} aria-label="Volver a generación" edge="start">
+        <Tooltip title="Volver al historial de generaciones">
+            <IconButton onClick={onBack} aria-label="Volver al historial de generaciones" edge="start">
                 <ArrowBackRoundedIcon />
             </IconButton>
         </Tooltip>
@@ -237,7 +237,7 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
                     message={goneMessage}
                     action={
                         <Button variant="contained" startIcon={<ArrowBackRoundedIcon />} onClick={onBack}>
-                            Volver a generación
+                            Volver al historial de generaciones
                         </Button>
                     }
                 />

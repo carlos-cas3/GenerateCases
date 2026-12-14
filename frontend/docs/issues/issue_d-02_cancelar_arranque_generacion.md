@@ -14,7 +14,7 @@ formulario hasta que el backend responde el 202; en esa ventana no hay ninguna s
 control «Cancelar» visible durante toda la ventana que aborte la petición en curso y, cuando el
 documento ya se haya subido y no exista ninguna generación para él, lo borre para que no quede
 nada guardado. Sin cuenta atrás y sin diálogo: el botón existe mientras la operación está en
-vuelo y actúa de inmediato. Detener una ejecución del pipeline queda fuera de este issue (d-03,
+vuelo y actúa de inmediato. Cancelar una ejecución del pipeline queda fuera de este issue (d-05,
 depende del backend).
 
 ## 2. Contexto del problema (qué hace hoy el código)
@@ -52,9 +52,9 @@ flujos son los mismos.
 - `GET /api/v1/generations` admite el filtro `document_id` (`routes/generations.py:39-48`); el
   servicio del frontend no lo usa (`generationService.ts:51-65`). El DTO de la lista ya trae
   `document_id` (`generationDto.ts:63`).
-- Detener la ejecución del pipeline no existe: no hay estado `cancelled`, `DELETE` responde 409
+- Cancelar la ejecución del pipeline no existe: no hay estado `cancelled`, `DELETE` responde 409
   mientras está activa (`routes/generations.py:62-76`) y `/events` sigue en 501
-  (`routes/generations.py:79-88`). Ese es el issue F9-05 del backend y la continuación d-03;
+  (`routes/generations.py:79-88`). Ese es el issue F9-05 del backend y la continuación d-05;
   aquí NO se toca.
 
 ## 3. Objetivos medibles
@@ -87,7 +87,7 @@ flujos son los mismos.
 
 **Fuera**
 
-- Detener una ejecución del pipeline (d-03, backend F9-05).
+- Cancelar una ejecución del pipeline (d-05, backend F9-05).
 - Barra de progreso real de subida (requiere XHR; `fetch` no expone progreso de request).
 - Cuenta atrás, retención de N segundos o cualquier «undo» artificial.
 - Timeout de subida y aborto al desmontar la vista (se declaran en §9).
@@ -183,7 +183,7 @@ subir el mismo archivo. No hay deduplicación por checksum en el backend (cada s
 - **D-4 — La limpieza no bloquea la UI.** El desbloqueo ocurre al abortar; la consulta y el
   borrado corren después y solo afectan al aviso.
 - **D-5 — Sin diálogo de confirmación** en esta fase: es barata y reversible (el archivo sigue
-  seleccionado). La confirmación es para la fase de pipeline (d-03).
+  seleccionado). La confirmación es para la fase de pipeline (d-05).
 
 ## 6. Archivos que cambian
 
@@ -288,9 +288,9 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 | Filtro `document_id` | `backend/ai_service/api/routes/generations.py:39-48` |
 | Cancelación del pipeline (fuera de alcance) | `backend/docs/prompts_fases/Fase 9/issue_f9-05_cancelacion_generaciones.md` |
 
-## 12. Pendientes para la serie (d-03+; NO en este issue)
+## 12. Pendientes para la serie (d-05+; NO en este issue)
 
-- **d-03 — «Detener» en la vista de ejecución.** Bloqueado por F9-05 (estado `cancelled` y
+- **d-05 — «Cancelar» en la vista de ejecución.** Bloqueado por F9-05 (estado `cancelled` y
   endpoint). Incluye el mapeo de `cancelled` en `generationMappers.ts:16-24` y un chip nuevo en
   `shared/components/statusConfig.ts:12-15`, más las etapas no ejecutadas como «No ejecutada».
   Sin ese mapeo, el endpoint de F9-05 no debe activarse en la UI desplegada: un estado

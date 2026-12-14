@@ -26,7 +26,7 @@ export interface GenerationsPageProps {
     onOpenExecution: (executionId: string) => void;
 }
 
-/** «Generación»: todas las generaciones, con buscador y filtro, como acceso a su pipeline. */
+/** «Historial de generaciones»: todas las generaciones, con buscador y filtro, como acceso a su pipeline. */
 export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const { generations, isLoading, isFetching, error, reload } = useGenerationList();
     const [filters, setFilters] = useState<GenerationListFilters>(DEFAULT_LIST_FILTERS);
@@ -47,7 +47,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
         <Container maxWidth="xl" sx={{ py: { xs: 3, md: 5 } }}>
             <Box component="header" sx={{ mb: 3 }}>
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-                    Generación
+                    Historial de generaciones
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                     Busca una generación por su documento y abre su pipeline.

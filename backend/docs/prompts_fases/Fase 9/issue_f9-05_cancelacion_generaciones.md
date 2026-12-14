@@ -1,7 +1,7 @@
 # Issue F9-05 — Cancelación de generaciones en curso (estado `cancelled`, endpoint y corte cooperativo)
 
 > **Estado:** 🔲 redactado (2026-12-13; programación por decidir)
-> **Prioridad:** alta — hoy una generación en `queued`/`running` no puede detenerse: ni el
+> **Prioridad:** alta — hoy una generación en `queued`/`running` no puede cancelarse: ni el
 > usuario ni la operación tienen salida, y `DELETE` responde 409 mientras está activa.
 > **Depende de:** nada de la fase 9. Toca decisiones cerradas sin revertirlas: D-F7-1/D-F7-2
 > (umbral de P6), D-F7-7 (persistencia de P6) y D-33 (P7 no bloqueante) se mantienen tal cual;
@@ -58,7 +58,7 @@ Refs verificadas sobre el árbol de `issue-innecestext` el 2026-12-13.
 - **Frontend acoplado al enum:** los estados se mapean con `Record<ApiStatus, ExecutionStatus>`
   (`frontend/src/features/generation/services/generationMappers.ts:13-28`) y
   `isActiveStatus` (`:107-109`). Un valor nuevo sin mapeo rompe los `Record`; ver §8 y la
-  coordinación con d-03.
+  coordinación con d-05.
 - **Contrato validado por tests:** `tests/test_contract.py:1-31` carga `docs/openapi.yaml` y
   valida las respuestas contra sus esquemas; cualquier cambio de contrato sin actualizar el YAML
   deja la suite en rojo.
@@ -112,7 +112,7 @@ Refs verificadas sobre el árbol de `issue-innecestext` el 2026-12-13.
 - Reanudar desde una etapa (issue #57) y numeración continua de casos.
 - Borrar la generación o el documento automáticamente al cancelar.
 - Cambios en el umbral de P6, en su política de persistencia normal o en P7.
-- UI: el botón «Detener» y el mapeo de `cancelled` viven en el issue d-03 del frontend. Este
+- UI: el botón «Cancelar» y el mapeo de `cancelled` viven en el issue d-05 del frontend. Este
   issue no debe activarse en la UI desplegada antes de ese mapeo (§8).
 
 ## 4. Diseño
@@ -136,7 +136,7 @@ generation_stages.status: pending ─▶ running ─▶ completed
   recuperación de arranque). Así no compiten dos escritores y las guardas `expected` siguen
   valiendo.
 - La API expone `cancelled_at` en `Generation` (`schemas/generations.py:128-141` y
-  `services/generations.py:35-70`). El frontend deriva «Deteniendo…» de
+  `services/generations.py:35-70`). El frontend deriva «Cancelando…» de
   `status ∈ activos` + `cancelled_at != null`; no se añade un booleano derivado.
 
 ### 4.2 Endpoint
@@ -240,7 +240,7 @@ esquema `Generation`, path y respuestas de `cancelGeneration`, y el código 409.
 
 El mapeo `Record<ApiStatus, ExecutionStatus>` del SPA
 (`generationMappers.ts:13-28`) y `StatusChip` (`shared/components/statusConfig.ts:12-15`) no
-conocen `cancelled`. Mientras d-03 no los actualice, **no activar el endpoint en el entorno
+conocen `cancelled`. Mientras d-05 no los actualice, **no activar el endpoint en el entorno
 desplegado**: una generación cancelada rompería la vista de generación e historial. El backend
 puede mergearse antes; el endpoint queda sin uso hasta el despliegue coordinado.
 
@@ -280,7 +280,7 @@ puede mergearse antes; el endpoint queda sin uso hasta el despliegue coordinado.
 - P7 y su condición de no bloqueante (D-33).
 - El borrado de documentos y sus reglas (409 `DOCUMENT_IN_USE`).
 - Los adaptadores LLM (`clients/*_llm.py`): no se añade streaming.
-- La UI y el contrato del frontend (van en d-03).
+- La UI y el contrato del frontend (van en d-05).
 
 ## 6. Pruebas
 
@@ -334,11 +334,11 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 ## 8. Riesgos
 
 - **UI desplegada sin mapeo de `cancelled`.** Rompería generación e historial. Mitigación:
-  desplegar el backend sin usar el endpoint hasta d-03, o adelantar solo el mapeo y el chip.
+  desplegar el backend sin usar el endpoint hasta d-05, o adelantar solo el mapeo y el chip.
 - **Cancelación durante P4/P5.** No hay chequeo interno: la etapa termina antes del corte. No
   gasta tokens y P4 persiste; el usuario espera unos segundos. Aceptado.
 - **Timeout del LLM.** La detección efectiva puede tardar hasta 60 s (`config.py:59`). La UI
-  debe mostrar «Deteniendo…», no «Cancelada». Se documenta en d-03.
+  debe mostrar «Cancelando…», no «Cancelada». Se documenta en d-05.
 - **Persistencia parcial con fallos previos.** Si una unidad falló y luego se cancela, se
   persisten las buenas aunque el umbral 0.0 habría tumbado la etapa. Es intencional (D-5) y la
   advertencia lo declara; no se evalúa el umbral en cancelación.
@@ -381,7 +381,7 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 | Summary por conteo | `repositories/supabase_generations.py:234-246` |
 | Contrato validado | `backend/docs/openapi.yaml`; `tests/test_contract.py:1-31` |
 | Frontend acoplado | `frontend/src/features/generation/services/generationMappers.ts:13-28,107-109`; `shared/components/statusConfig.ts:12-15` |
-| Serie del frontend | `frontend/docs/issues/issue_d-02_cancelar_arranque_generacion.md` (d-03) |
+| Serie del frontend | `frontend/docs/issues/issue_d-02_cancelar_arranque_generacion.md` (d-05) |
 | Issues GitHub relacionados | #58 (atomicidad de RF), #57 (saltarse P1/P2), #60 (estado de etapas cuando falla P2) |
 
 ## 11. Estado de implementación
