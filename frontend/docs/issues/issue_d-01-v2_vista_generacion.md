@@ -1,6 +1,6 @@
 # Issue d-01-v2 — Mejoras de la vista de generación: pipeline depurado, detalle por bloques y acceso con buscador
 
-> **Estado:** 🔲 pendiente (diseño cerrado por el responsable el 2026-12-13; listo para implementar)
+> **Estado:** 🟡 implementado el 2026-12-13, pendiente de revisión del responsable (evidencia en §13)
 > **Rama:** `issue_d-01` — d-01 vive en `frontend/docs/issues/` sobre `origin/main` y
 > `origin/issue_d-01`; su implementación está solo en `origin/issue_d-01` (`d423124`), aún no
 > fusionada a `main`. Este issue se escribe en la rama activa `issue_d-01`; si se abre una rama
@@ -564,19 +564,19 @@ modal, los bloques y el filtro de P7 son criterios de este issue.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-7) verificados; evidencia en §13.
-- [ ] Grep de `Alert` en `ExecutionPage.tsx` = 0; grep de `p7` en la UI renderizada = 0;
+- [x] Objetivos §3 (1-7) verificados; evidencia en §13.
+- [x] Grep de `Alert` en `ExecutionPage.tsx` = 0; grep de `p7` en la UI renderizada = 0;
       carril y banda en 6.
-- [ ] Medición del modal (P1/P2/P6) con números en §13; capturas si el responsable las pide.
-- [ ] Buscador y filtro de `/generation` probados con los fixtures; nav activo en las 4
+- [x] Medición del modal (P1/P2/P6) con números en §13; capturas si el responsable las pide.
+- [x] Buscador y filtro de `/generation` probados con los fixtures; nav activo en las 4
       rutas; F5 en lista y detalle.
-- [ ] Buscador del Historial re-verificado tras mover `textSearch.ts`.
-- [ ] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
-- [ ] Diff acotado a la tabla §6 + cero cambios en el «No tocar» (revisar con `git status` y
+- [x] Buscador del Historial re-verificado tras mover `textSearch.ts`.
+- [x] `npm run lint` y `npm run build` verdes; tabla de chunks en §13.
+- [x] Diff acotado a la tabla §6 + cero cambios en el «No tocar» (revisar con `git status` y
       `git diff --stat`).
 - [ ] Cabecera a 🟡 y §13 lleno (quien implementa). El responsable revisa visualmente y pasa a
       ✅; nadie cierra su propio issue.
-- [ ] Verificación de la guía (§7.13): §2 y §5.3 contrastados con el árbol vivo; las
+- [x] Verificación de la guía (§7.13): §2 y §5.3 contrastados con el árbol vivo; las
       desviaciones quedan anotadas en §13.
 
 ## 11. Referencias
@@ -612,12 +612,77 @@ modal, los bloques y el filtro de P7 son criterios de este issue.
 
 ## 13. Estado de implementación
 
-Pendiente. Quien implementa:
+🟡 Implementado el 2026-12-13 en `issue_d-01`; pendiente de la revisión visual del responsable.
+Los 19 archivos de §6 cambiaron y ninguno más del código; «No tocar» intacto.
 
-- verifica §2 y el mapa de §5.3 contra el árbol vivo y una corrida (§7.13) antes de tocar
-  código; si algo no coincide, lo anota aquí y lo consulta con el responsable;
-- actualiza la cabecera a 🟡 (implementado, pendiente de revisión) y llena esta sección;
-- pega el resumen de lo hecho, la tabla de archivos tocados, el output real de `npm run lint`
-  y `npm run build`, la tabla de chunks antes/después y el checklist §7 con su resultado;
-- anota cualquier desviación respecto a §5 (números de línea movidos, decisiones de
-  implementación) sin crear un `resuelto_*.md` aparte.
+### 13.1 Verificación de la guía (§7.13)
+
+§2 y las claves de §5.3 se contrastaron con el código del backend (sin commits en `ai_service`
+desde `2a4f163`) y con los fixtures. Coinciden, salvo:
+
+- **P3 sí emite una advertencia.** §5.3.3 dice «—», pero `p3_embeddings.py` publica
+  `BATCH_RETRIED` (`details.retries`) cuando hubo reintentos. No cambia el diseño: el bloque
+  Advertencias pinta cualquier código. **A confirmar por el responsable.**
+- **P3/P4 pueden omitirse por otra causa.** Si P2 no extrae RF, `skip_remaining` omite las
+  etapas siguientes aunque la agrupación esté activa. «Se ejecutó sin agrupación semántica.» se
+  muestra solo si la generación corrió sin ella (P3 y P4); en otro caso, «La etapa se omitió en
+  esta ejecución.».
+- **Fixture distinto del backend:** `CASES_TRUNCATED.details.units` es `{"U-003": 9}` en el
+  fixture y `{"U-003": {received, max_cases}}` en `p6_generation.py`. El modal pinta ambas
+  formas; el fixture no se tocó.
+
+### 13.2 Decisiones de implementación
+
+- Las claves de `runtime_info` sin catalogar aparecen en Configuración, bajo «Otros datos».
+- Los valores anidados (objetos y tablas) van debajo de su etiqueta, a todo el ancho: en dos
+  columnas, los `details` de P6 quedaban ilegibles.
+- Una etapa `failed` sin datos dice «La etapa falló antes de publicar resultados.» (§5.3.3 no
+  definía ese caso).
+- «Reconectando…» también aparece durante la primera carga, entonces sin el tooltip de «último
+  estado conocido».
+- Al pulsar «Reintentar» tras «Sin conexión» se ve el skeleton hasta que responde el servidor:
+  es el comportamiento previo de `useAsyncData` (No tocar).
+- La flecha «volver» de `/generation/:id` sigue llevando a `/`: el issue no pide cambiarla.
+
+### 13.3 Lint y build
+
+`npm run lint`: sin errores ni avisos. `npm run build` (`tsc -b && vite build`): verde, 843
+módulos.
+
+| Chunk | Antes (kB / gzip) | Después (kB / gzip) |
+|---|---|---|
+| `index` (inicial) | 25,53 / 9,57 | 26,04 / 9,72 |
+| `vendor-react` (inicial) | 312,54 / 98,70 | 312,54 / 98,70 |
+| `vendor-mui` (inicial) | 372,73 / 115,61 | 397,08 / 122,95 |
+| `generation` (async) | 20,34 / 6,17 | 33,60 / 10,01 |
+| `GenerationsRoute` (async) | — | 7,00 / 2,85 |
+| `history` (async) | 24,05 / 7,98 | 23,92 / 7,92 |
+| `comparison` (async) | 19,77 / 6,46 | 19,77 / 6,46 |
+
+La carga de `/` crece ~7,5 kB gzip (~3 %), casi todo en `vendor-mui`: `Tabs` y `Accordion` entran
+en ese chunk compartido por la configuración de `vite.config.ts` (fuera de §6).
+
+### 13.4 Checklist §7
+
+Ejecutado con Chrome automatizado a 1366×768 sobre la build de producción y un mock de solo
+lectura con los fixtures (28 generaciones; variantes añadidas en memoria). No se probó contra el
+backend local ni se lanzó una generación real.
+
+| # | Resultado |
+|---|---|
+| 1 P7 fuera | ✅ 6 tiles, «de 6 etapas», 100 %; sin P7 en el DOM; `/history/:id` también en 6 |
+| 2 Sin alertas | ✅ grep `Alert` = 0; banda + «Ver detalle» abre en Error |
+| 3 Sin etapa fallida | ✅ el motivo aparece en la banda |
+| 4 Conexión | ✅ «Reconectando…» → «Sin conexión» con datos conservados; estado vacío en la primera carga; ambos reintentos recuperan |
+| 5 Tamaño del modal | ✅ 900×560 en P1–P6 y en todos sus bloques; a 390×800, 704 px (88dvh) |
+| 6 Bloques | ✅ P1–P6 revisados; sin `[object Object]` ni JSON fuera del `Accordion` |
+| 7 Error | ✅ mensaje y «Código: CLUSTERING_FAILED»; la etapa fallida sin código no se probó |
+| 8 Pestaña nueva | ✅ «reserv» → «Reservás…» y luego «Mis reservas»; filtro, paginación, navegación y recarga (filtro probado con «Fallidas») |
+| 9 Nav | ✅ 4 ítems; activo correcto en `/`, `/generation`, `/generation/:id`, `/history`, `/history/:id` y `/comparison` |
+| 10 Historial | ✅ buscador con tildes y prefijo |
+| 11 Red | ✅ `/` no descarga el chunk de la lista; 0 GET en reposo, 1 por «Actualizar»; polling de 2 s en ejecución |
+| 12 Build | ✅ §13.3 |
+| 13 Guía | ✅ §13.1 |
+
+Teclado: flechas entre bloques y Escape para cerrar, verificados. Sin errores de consola (salvo
+los de red provocados).

@@ -9,6 +9,7 @@ import {
     ComparisonPage,
     ExecutionDetailRoute,
     ExecutionRoute,
+    GenerationsRoute,
     HistoryRoute,
 } from "./lazyRoutes";
 import { ROUTES } from "./paths";
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
         children: [
             // Ruta índice eager: siempre se necesita al abrir «/».
             { index: true, element: <GenerationRoute /> },
+            { path: ROUTES.generationList, element: withSuspense(<GenerationsRoute />) },
             { path: ROUTES.executionDetail, element: withSuspense(<ExecutionRoute />) },
             { path: ROUTES.history, element: withSuspense(<HistoryRoute />) },
             {

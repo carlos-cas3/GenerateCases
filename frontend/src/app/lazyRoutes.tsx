@@ -6,6 +6,10 @@ import { lazy } from "react";
  * con la configuración del router (regla `react-refresh/only-export-components`).
  */
 
+export const GenerationsRoute = lazy(() =>
+    import("./GenerationsRoute").then((m) => ({ default: m.GenerationsRoute })),
+);
+
 export const ExecutionRoute = lazy(() =>
     import("./ExecutionRoute").then((m) => ({ default: m.ExecutionRoute })),
 );

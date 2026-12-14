@@ -6,6 +6,7 @@ export const ROUTES = {
     history: "/history",
     historyDetail: "/history/:executionId",
     comparison: "/comparison",
+    generationList: "/generation",
     executionDetail: "/generation/:executionId",
 } as const;
 

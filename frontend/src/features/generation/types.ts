@@ -42,6 +42,8 @@ export interface ExecutionStage {
   durationLabel?: string;
   /** Mensaje de error de la etapa, si la API lo informa. */
   errorMessage?: string;
+  /** Código estable del fallo (p. ej. `CLUSTERING_FAILED`), si la API lo informa. */
+  errorCode?: string;
   /** ISO 8601 (UTC). */
   startedAt?: string;
   completedAt?: string;

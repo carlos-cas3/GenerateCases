@@ -20,8 +20,11 @@ export interface StageRailProps {
     sx?: SxProps<Theme>;
 }
 
-/** Columnas del carril: el conteo sale de lo que publica el backend (`order`), no se asume 7. */
-const SKELETON_COLUMNS = 7;
+/**
+ * Columnas de la primera carga: coincide con las etapas visibles; P7 se oculta en `stageVisibility.ts`.
+ * Con datos, el conteo sale de las etapas recibidas.
+ */
+const SKELETON_COLUMNS = 6;
 
 const railColumns = (count: number) => ({
     xs: "minmax(0, 1fr)",

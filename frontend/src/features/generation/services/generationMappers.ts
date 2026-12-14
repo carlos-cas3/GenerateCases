@@ -1,6 +1,7 @@
 /** Adaptadores puros DTO del backend → tipos de la UI. Sin efectos ni dependencias de React. */
 import type { ExecutionStatus, StageStatus } from '@/shared/types';
 import { getStageUi } from '../utils/stageUi';
+import { visibleStages } from '../utils/stageVisibility';
 import type { ExecutionStage, Generation, GenerationSummary, LlmRun, RecentExecution } from '../types';
 import type {
   ApiGenerationStatus,
@@ -84,15 +85,16 @@ export function mapStage(dto: GenerationStageDto): ExecutionStage {
     llmRuns: dto.llm_runs.length > 0 ? dto.llm_runs.map(mapLlmRun) : undefined,
     // La decisión de expandir (error, advertencias o conteos) la toma quien muestra la etapa.
     errorMessage,
+    errorCode: dto.error_code ?? undefined,
     durationLabel: formatDuration(dto.started_at, dto.completed_at),
     startedAt: dto.started_at ?? undefined,
     completedAt: dto.completed_at ?? undefined,
   };
 }
 
-/** Etapas en el orden que indica el backend (`order`), sin asumir cuántas son. */
+/** Etapas visibles en el orden que indica el backend (`order`), sin asumir cuántas son. */
 export const mapStages = (stages: GenerationStageDto[]): ExecutionStage[] =>
-  [...stages].sort((a, b) => a.order - b.order).map(mapStage);
+  visibleStages([...stages].sort((a, b) => a.order - b.order).map(mapStage));
 
 export function mapGeneration(dto: GenerationDto): Generation {
   return {
