@@ -1,17 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
+import Snackbar from "@mui/material/Snackbar";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import FilterAltOffOutlinedIcon from "@mui/icons-material/FilterAltOffOutlined";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { STATUS_FILTER_OPTIONS } from "@/shared/components/statusConfig";
+import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
+import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
+import { GenerationDownloadDialog } from "../components/GenerationDownloadDialog";
 import { GenerationListCard } from "../components/GenerationListCard";
 import { useGenerationList } from "../hooks/useGenerationList";
+import type { Generation } from "../types";
 import {
     DEFAULT_LIST_FILTERS,
     hasActiveListFilters,
@@ -21,14 +27,40 @@ import {
 } from "../utils/generationListQuery";
 import type { GenerationListFilters, GenerationStatusFilter } from "../utils/generationListQuery";
 
+/** Duración mínima de la animación de «Actualizar»: en local la respuesta llega en pocos milisegundos. */
+const MIN_REFRESH_MS = 400;
+
+/** Recarga manual: dura lo que la petición y, como mínimo, `MIN_REFRESH_MS` desde el clic. */
+function useManualRefresh(isFetching: boolean, reload: () => void) {
+    const [isRequested, setIsRequested] = useState(false);
+    const [isHeld, setIsHeld] = useState(false);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    // Terminó: se apaga aquí para que una recarga posterior no manual (p. ej. tras cancelar) no anime.
+    if (isRequested && !isFetching && !isHeld) setIsRequested(false);
+
+    const refresh = () => {
+        setIsRequested(true);
+        setIsHeld(true);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setIsHeld(false), MIN_REFRESH_MS);
+        reload();
+    };
+
+    return { refresh, isRefreshing: isRequested };
+}
+
 export interface GenerationsPageProps {
     /** Abre el pipeline de una generación (la app decide la ruta). */
     onOpenExecution: (executionId: string) => void;
 }
 
-/** «Historial de generaciones»: todas las generaciones, con buscador y filtro, como acceso a su pipeline. */
+/** «Historial de generaciones»: buscar, abrir el pipeline, descargar (una o varias) y cancelar. */
 export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const { generations, isLoading, isFetching, error, reload } = useGenerationList();
+    const { refresh, isRefreshing } = useManualRefresh(isFetching, reload);
     const [filters, setFilters] = useState<GenerationListFilters>(DEFAULT_LIST_FILTERS);
     const [requestedPage, setRequestedPage] = useState(0);
     const [pageSize, setPageSize] = useState<number>(LIST_PAGE_SIZES[0]);
@@ -36,6 +68,23 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const results = useMemo(() => queryGenerations(generations, filters), [generations, filters]);
     const { page, rows } = paginateGenerations(results, requestedPage, pageSize);
     const hasActiveFilters = hasActiveListFilters(filters);
+
+    // Se guardan ids y se derivan las generaciones: al recargar, la selección no queda obsoleta.
+    // Se conserva al cambiar de página o de filtros.
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const selected = useMemo(
+        () => generations.filter(({ id }) => selectedIds.includes(id)),
+        [generations, selectedIds],
+    );
+    const toggleSelect = (id: string) =>
+        setSelectedIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
+
+    // Los destinos se conservan al cerrar cada diálogo para no vaciar su animación de salida.
+    const [downloadTargets, setDownloadTargets] = useState<Generation[]>([]);
+    const [downloadOpen, setDownloadOpen] = useState(false);
+    const [cancelTarget, setCancelTarget] = useState<Generation | null>(null);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [notice, setNotice] = useState<CancelOutcome | null>(null);
 
     const changeFilters = (next: GenerationListFilters) => {
         setFilters(next);
@@ -50,7 +99,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     Historial de generaciones
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Busca una generación por su documento y abre su pipeline.
+                    Busca una generación por su documento, abre su pipeline, descárgala o cancélala.
                 </Typography>
             </Box>
 
@@ -113,13 +162,61 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     }}
                     hasActiveFilters={hasActiveFilters}
                     onClearFilters={clearFilters}
+                    selected={selected}
+                    onToggleSelect={toggleSelect}
+                    onClearSelection={() => setSelectedIds([])}
                     onOpen={onOpenExecution}
+                    onDownload={(targets) => {
+                        setDownloadTargets(targets);
+                        setDownloadOpen(true);
+                    }}
+                    onCancel={(generation) => {
+                        setCancelTarget(generation);
+                        setCancelOpen(true);
+                    }}
                     isLoading={isLoading}
                     isFetching={isFetching}
+                    isRefreshing={isRefreshing}
                     errorMessage={error}
-                    onReload={reload}
+                    onRefresh={refresh}
+                    onRetry={reload}
                 />
             </Box>
+
+            <GenerationDownloadDialog
+                open={downloadOpen}
+                generations={downloadTargets}
+                onClose={() => setDownloadOpen(false)}
+                onDownloaded={(fileName) => {
+                    setDownloadOpen(false);
+                    setNotice({ severity: "success", message: `Descarga iniciada: ${fileName}` });
+                }}
+            />
+
+            <ConfirmCancelGenerationDialog
+                open={cancelOpen}
+                generation={cancelTarget}
+                onClose={() => setCancelOpen(false)}
+                onSettled={(outcome) => {
+                    setCancelOpen(false);
+                    setNotice(outcome);
+                    // La lista no sondea: «Cancelando…» pasa a «Cancelada» al actualizar o volver a entrar.
+                    reload();
+                }}
+            />
+
+            {notice && (
+                <Snackbar
+                    open
+                    autoHideDuration={5000}
+                    onClose={(_, reason) => reason !== "clickaway" && setNotice(null)}
+                    anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+                >
+                    <Alert severity={notice.severity} variant="filled" onClose={() => setNotice(null)}>
+                        {notice.message}
+                    </Alert>
+                </Snackbar>
+            )}
         </Container>
     );
 }
