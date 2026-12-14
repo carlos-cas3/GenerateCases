@@ -624,6 +624,31 @@ Checklist manual (con red del navegador visible y, para cancelar, backend con F9
 14. **Build:** `npm run lint` y `npm run build` verdes; tabla de chunks en §13 (chunk inicial
     sin la librería ZIP; no hay chunks nuevos de peso salvo el de exportación si lo hay).
 
+### 7.1 Orden de trabajo y de commits (importante para la revisión)
+
+El diff de la revisión se compara contra §6 y contra el «No se toca»; mezclar el renombre de
+vistas y los documentos con la implementación hace ilegible esa comparación. Orden:
+
+1. **Commit base (antes de implementar d-05):** renombre visible a «Historial de
+   generaciones» / «Resultados» (navigation, GenerationsPage, ExecutionPage, HistoryPage,
+   TraceabilityPage, ExecutionFiltersCard, ExecutionHistoryTableCard, useExecutions) + este
+   issue d-05 + los ajustes de puntero/vocabulario en F9-05 y d-02. Si el árbol ya está
+   limpio con todo esto commiteado, este paso no se repite. Mensaje sugerido:
+   `docs+ui: renombre vistas y issue d-05`.
+2. **Si el mismo implementador hace backend:** F9-05 en su propio commit (schema, openapi,
+   schemas, endpoint, orquestador, tests) con su suite verde; no mezclarlo con el frontend.
+3. **Frontend d-05 en commit propio (o sub-commits que todos compilen):** orden interno
+   sugerido — (a) tipos/mapeo `cancelled` + `statusConfig`/`StatusIcon`/`emptyStageText`;
+   (b) rutas y redirecciones; (c) exportación/ZIP + modal; (d) lista (selección, acciones,
+   cabecera, refresco); (e) `ExecutionPage` (acciones y «Ver resultados») y
+   `TraceabilityPage` (`cancelled`); (f) actualización de este issue (§13 y checklist).
+4. **Si F9-05 no está en el árbol:** la parte de cancelación no se simula; se entrega el
+   resto y en §13 se declara la brecha con los puntos del checklist sin marcar.
+
+Despliegue: nunca exponer el endpoint de F9-05 con un SPA viejo (un `cancelled` sin mapear
+rompe los `Record`); el mapeo de d-05 debe llegar primero o en la misma ventana que el
+backend. En desarrollo local, F9-05 antes que la parte de cancelación de d-05.
+
 ## 8. Decisiones abiertas (preferencias no bloqueantes, con recomendación)
 
 - **O-1 — Librería ZIP.** Recomendado: `fflate` con `import()` dinámico (pequeña, sin
@@ -688,8 +713,8 @@ Checklist manual (con red del navegador visible y, para cancelar, backend con F9
 - [ ] Diff acotado a §6; «No se toca» intacto (`git status` y `git diff --stat`).
 - [ ] Checklist §7 corrido (con backend local; para cancelar, F9-05 o la brecha declarada en
       §13 sin marcar ese punto como verificado).
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa; sin commit, el árbol queda para el
-      responsable).
+- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
