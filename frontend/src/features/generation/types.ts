@@ -57,7 +57,7 @@ export interface RecentExecution {
   status: ExecutionStatus;
 }
 
-/** Conteos finales de la generación (solo presentes al completar). */
+/** Conteos de la generación (presentes al completar; parciales si se canceló). */
 export interface GenerationSummary {
   userStoriesCount: number;
   requirementsCount: number;
@@ -70,10 +70,14 @@ export interface GenerationSummary {
 export interface Generation extends RecentExecution {
   documentId: string;
   semanticGrouping: boolean;
+  /** Método de generación aplicado por el servidor (`configuration.method_type`). */
+  methodType?: string;
   stages: ExecutionStage[];
   summary?: GenerationSummary;
   /** Motivo del fallo de la generación (p. ej. ejecución interrumpida por reinicio). */
   errorMessage?: string;
   startedAt?: string;
   completedAt?: string;
+  /** Cuándo se pidió cancelar. Con estado activo, la cancelación sigue en curso. */
+  cancelledAt?: string;
 }

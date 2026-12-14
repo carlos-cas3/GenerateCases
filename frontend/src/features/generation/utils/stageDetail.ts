@@ -421,6 +421,8 @@ export function emptyStageText(stage: ExecutionStage, semanticGrouping: boolean)
                 : "La etapa se omitió en esta ejecución.";
         case "failed":
             return "La etapa falló antes de publicar resultados.";
+        case "cancelled":
+            return "La etapa se canceló antes de publicar resultados.";
         case "completed":
             return "Esta etapa no publica métricas.";
     }

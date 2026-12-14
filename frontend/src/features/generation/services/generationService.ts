@@ -1,6 +1,6 @@
 /**
  * Acceso a datos de la generación de casos de prueba contra la API real:
- * subida + creación, consulta, listado y eliminación.
+ * subida + creación, consulta, listado, cancelación y eliminación.
  */
 import { request } from "@/shared/api";
 import type { Generation, RecentExecution } from "../types";
@@ -78,6 +78,18 @@ export const generationService = {
             { signal },
         );
         return list.items.map(mapGeneration);
+    },
+
+    /**
+     * `POST /generations/{id}/cancel` (202): registra la intención. La generación sigue activa, con
+     * `cancelledAt`, hasta que el pipeline se detiene. 409 `GENERATION_NOT_ACTIVE` si ya terminó.
+     */
+    async cancelGeneration(id: string, signal?: AbortSignal): Promise<Generation> {
+        const dto = await request<GenerationDto>(
+            `/generations/${encodeURIComponent(id)}/cancel`,
+            { method: "POST", signal },
+        );
+        return mapGeneration(dto);
     },
 
     /** `DELETE /generations/{id}` (204). El backend solo elimina generaciones en estado final. */

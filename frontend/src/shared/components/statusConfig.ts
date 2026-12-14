@@ -14,6 +14,7 @@ export const STATUS_CONFIG: Record<ExecutionStatus, StatusConfig> = {
   in_progress: { label: 'En ejecución', tone: 'primary' },
   completed: { label: 'Completada', tone: 'success' },
   failed: { label: 'Fallida', tone: 'error' },
+  cancelled: { label: 'Cancelada', tone: 'neutral' },
 };
 
 /** Estados de etapa: los de ejecución más `skipped` (no se ejecutó; no es éxito ni error). */
@@ -28,6 +29,7 @@ export const STATUS_LABEL: Record<ExecutionStatus, string> = {
   in_progress: STATUS_CONFIG.in_progress.label,
   completed: STATUS_CONFIG.completed.label,
   failed: STATUS_CONFIG.failed.label,
+  cancelled: STATUS_CONFIG.cancelled.label,
 };
 
 /** Opciones del filtro «Estado» de cualquier lista de ejecuciones (en plural). */
@@ -37,6 +39,7 @@ export const STATUS_FILTER_OPTIONS: { value: ExecutionStatus | 'all'; label: str
   { value: 'in_progress', label: 'En ejecución' },
   { value: 'completed', label: 'Completadas' },
   { value: 'failed', label: 'Fallidas' },
+  { value: 'cancelled', label: 'Canceladas' },
 ];
 
 /** Color de texto/icono del tema para un tono. */
