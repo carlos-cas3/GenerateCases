@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -18,6 +19,7 @@ import Typography from "@mui/material/Typography";
 import { keyframes } from "@mui/material/styles";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
@@ -46,8 +48,13 @@ export interface GenerationListCardProps {
     onToggleSelect: (generationId: string) => void;
     onClearSelection: () => void;
     onOpen: (generationId: string) => void;
+    /** Descargar desde una fila: la fila sola o toda la selección si la fila está marcada. */
     onDownload: (generations: Generation[]) => void;
     onCancel: (generation: Generation) => void;
+    /** Eliminar desde una fila: mismo criterio de destinos que Descargar. */
+    onDelete: (generations: Generation[]) => void;
+    /** Hay un borrado en curso: la papelera queda deshabilitada. */
+    isDeleting: boolean;
     isLoading: boolean;
     /** Hay una consulta en curso (primera carga, «Actualizar» o recarga tras cancelar). */
     isFetching: boolean;
@@ -73,6 +80,9 @@ const VISUALLY_HIDDEN_SX = {
     whiteSpace: "nowrap",
 } as const;
 
+/** Con 2 o más marcadas, las acciones de a una (ver pipeline, cancelar) se bloquean, como en Resultados. */
+const SINGLE_ONLY_REASON = "Disponible solo con una generación a la vez";
+
 const spin = keyframes({ to: { transform: "rotate(360deg)" } });
 
 const progressColor = (status: Generation["status"]) => {
@@ -81,65 +91,110 @@ const progressColor = (status: Generation["status"]) => {
     return status === "cancelled" ? "inherit" : "primary";
 };
 
-/** X de «Cancelar»: activa solo mientras la generación está en curso y no se ha pedido cancelar. */
-function CancelAction({
-    generation,
-    rowLabel,
-    onCancel,
-}: {
-    generation: Generation;
-    rowLabel: string;
-    onCancel: () => void;
-}) {
-    const cancelling = isCancelling(generation);
-    const isActive = isActiveStatus(generation.status);
-    const title = cancelling
-        ? "Cancelando…"
-        : isActive
-          ? "Cancelar generación"
-          : "Solo disponible mientras la generación está en curso";
+interface RowActionProps {
+    /** Tooltip (describe la acción o, si está deshabilitada, por qué). */
+    title: string;
+    ariaLabel: string;
+    color: "primary" | "success" | "error";
+    disabled?: boolean;
+    onClick: () => void;
+    children: ReactNode;
+}
+
+/** Icono de acción de fila. Deshabilitado, MUI lo pinta gris y el tooltip explica el motivo. */
+function RowAction({ title, ariaLabel, color, disabled = false, onClick, children }: RowActionProps) {
     return (
         <Tooltip title={title} describeChild>
             {/* Un botón deshabilitado no emite eventos: el span sostiene el tooltip. */}
             <span>
-                <IconButton
-                    size="small"
-                    color="error"
-                    aria-label={`${cancelling ? "Cancelando" : "Cancelar"} la generación de ${rowLabel}`}
-                    disabled={!isActive || cancelling}
-                    onClick={onCancel}
-                >
-                    {cancelling ? (
-                        <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
-                    ) : (
-                        <CloseRoundedIcon fontSize="small" />
-                    )}
+                <IconButton size="small" color={color} aria-label={ariaLabel} disabled={disabled} onClick={onClick}>
+                    {children}
                 </IconButton>
             </span>
         </Tooltip>
     );
 }
 
+/**
+ * X de «Cancelar»: siempre por fila; activa solo mientras la generación está en curso, no se ha
+ * pedido cancelar y no hay varias filas marcadas.
+ */
+function CancelAction({
+    generation,
+    rowLabel,
+    multiSelection,
+    onCancel,
+}: {
+    generation: Generation;
+    rowLabel: string;
+    multiSelection: boolean;
+    onCancel: () => void;
+}) {
+    const cancelling = isCancelling(generation);
+    const isActive = isActiveStatus(generation.status);
+    const title = cancelling
+        ? "Cancelando…"
+        : multiSelection
+          ? SINGLE_ONLY_REASON
+          : isActive
+            ? "Cancelar generación"
+            : "Solo disponible mientras la generación está en curso";
+    return (
+        <RowAction
+            title={title}
+            color="error"
+            ariaLabel={`${cancelling ? "Cancelando" : "Cancelar"} la generación de ${rowLabel}`}
+            disabled={!isActive || cancelling || multiSelection}
+            onClick={onCancel}
+        >
+            {cancelling ? (
+                <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
+            ) : (
+                <CloseRoundedIcon fontSize="small" />
+            )}
+        </RowAction>
+    );
+}
+
+/** Por qué no se puede eliminar el conjunto (generaciones aún activas, incluida «Cancelando…»). */
+function deleteBlockedReason(targets: Generation[]): string | undefined {
+    if (!targets.some(({ status }) => isActiveStatus(status))) return undefined;
+    return targets.length > 1
+        ? "Incluye generaciones en curso"
+        : "Solo disponible cuando la generación ha terminado";
+}
+
 interface GenerationRowProps {
     generation: Generation;
-    isSelected: boolean;
+    /** Selección completa: decide los destinos de Descargar/Eliminar y el bloqueo con 2 o más. */
+    selected: Generation[];
+    isDeleting: boolean;
     onToggleSelect: () => void;
     onOpen: () => void;
-    onDownload: () => void;
+    onDownload: (targets: Generation[]) => void;
     onCancel: () => void;
+    onDelete: (targets: Generation[]) => void;
 }
 
 function GenerationRow({
     generation,
-    isSelected,
+    selected,
+    isDeleting,
     onToggleSelect,
     onOpen,
     onDownload,
     onCancel,
+    onDelete,
 }: GenerationRowProps) {
     const progress = stageProgress(generation.stages);
     const createdAt = formatDateTime(generation.createdAt);
     const rowLabel = `${generation.documentName}, ${createdAt}`;
+    const isSelected = selected.some(({ id }) => id === generation.id);
+    const multiSelection = selected.length >= 2;
+    // Mismo criterio que `getActionTargets` de Resultados: fila marcada → toda la selección.
+    const actionTargets = isSelected ? selected : [generation];
+    const isBatch = actionTargets.length > 1;
+    const deleteBlocked = deleteBlockedReason(actionTargets);
 
     return (
         <TableRow hover selected={isSelected}>
@@ -190,38 +245,71 @@ function GenerationRow({
                 </Tooltip>
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                <Tooltip title="Ver pipeline" describeChild>
-                    <IconButton
-                        size="small"
-                        color="success"
-                        aria-label={`Ver pipeline de ${rowLabel}`}
-                        onClick={onOpen}
-                    >
-                        <VisibilityOutlinedIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-                <Tooltip title="Descargar configuración y resultados" describeChild>
-                    <IconButton
-                        size="small"
-                        color="primary"
-                        aria-label={`Descargar configuración y resultados de ${rowLabel}`}
-                        onClick={onDownload}
-                    >
-                        <FileDownloadOutlinedIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-                <CancelAction generation={generation} rowLabel={rowLabel} onCancel={onCancel} />
+                <RowAction
+                    title={multiSelection ? SINGLE_ONLY_REASON : "Ver pipeline"}
+                    color="success"
+                    ariaLabel={`Ver pipeline de ${rowLabel}`}
+                    disabled={multiSelection}
+                    onClick={onOpen}
+                >
+                    <VisibilityOutlinedIcon fontSize="small" />
+                </RowAction>
+                <RowAction
+                    title={
+                        isBatch
+                            ? `Descargar ${actionTargets.length} seleccionadas`
+                            : "Descargar configuración y resultados"
+                    }
+                    color="primary"
+                    ariaLabel={
+                        isBatch
+                            ? `Descargar las ${actionTargets.length} generaciones seleccionadas`
+                            : `Descargar configuración y resultados de ${rowLabel}`
+                    }
+                    onClick={() => onDownload(actionTargets)}
+                >
+                    <FileDownloadOutlinedIcon fontSize="small" />
+                </RowAction>
+                <CancelAction
+                    generation={generation}
+                    rowLabel={rowLabel}
+                    multiSelection={multiSelection}
+                    onCancel={onCancel}
+                />
+                <RowAction
+                    title={
+                        deleteBlocked ??
+                        (isDeleting ? "Eliminando…" : isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar")
+                    }
+                    color="error"
+                    ariaLabel={
+                        isBatch
+                            ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
+                            : `Eliminar la generación de ${rowLabel}`
+                    }
+                    disabled={deleteBlocked !== undefined || isDeleting}
+                    onClick={() => onDelete(actionTargets)}
+                >
+                    <DeleteOutlineRoundedIcon fontSize="small" />
+                </RowAction>
             </TableCell>
         </TableRow>
     );
 }
 
-/** Cabecera en dos bloques: texto a la izquierda y «Actualizar» siempre pegado a la derecha. */
+/**
+ * Cabecera en dos bloques: texto a la izquierda y, a la derecha, el conteo de la selección,
+ * «Limpiar selección» y «Actualizar» (siempre el último).
+ */
 function ListHeader({
     isFetching,
     isRefreshing,
     onRefresh,
-}: Pick<GenerationListCardProps, "isFetching" | "isRefreshing" | "onRefresh">) {
+    selectedCount,
+    onClearSelection,
+}: Pick<GenerationListCardProps, "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection"> & {
+    selectedCount: number;
+}) {
     return (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
             <Box sx={{ flex: "1 1 14rem", minWidth: 0 }}>
@@ -232,7 +320,30 @@ function ListHeader({
                     Se muestran hasta 100 generaciones, de la más reciente a la más antigua.
                 </Typography>
             </Box>
-            <Box sx={{ flexShrink: 0, ml: "auto" }}>
+            <Box
+                sx={{
+                    // Puede encogerse hasta el ancho de la tarjeta: así sus controles bajan de línea
+                    // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
+                    flex: "0 1 auto",
+                    minWidth: 0,
+                    ml: "auto",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    gap: 1.5,
+                }}
+            >
+                {selectedCount > 0 && (
+                    <>
+                        <Typography variant="body2" color="text.secondary" aria-live="polite">
+                            {selectedCount} {selectedCount === 1 ? "seleccionada" : "seleccionadas"}
+                        </Typography>
+                        <Button size="small" onClick={onClearSelection}>
+                            Limpiar selección
+                        </Button>
+                    </>
+                )}
                 <Button
                     size="medium"
                     variant="outlined"
@@ -271,6 +382,8 @@ export function GenerationListCard({
     onOpen,
     onDownload,
     onCancel,
+    onDelete,
+    isDeleting,
     isLoading,
     isFetching,
     isRefreshing,
@@ -283,7 +396,15 @@ export function GenerationListCard({
     return (
         <BaseCard
             ariaLabel="Generaciones"
-            header={<ListHeader isFetching={isFetching} isRefreshing={isRefreshing} onRefresh={onRefresh} />}
+            header={
+                <ListHeader
+                    isFetching={isFetching}
+                    isRefreshing={isRefreshing}
+                    onRefresh={onRefresh}
+                    selectedCount={selected.length}
+                    onClearSelection={onClearSelection}
+                />
+            }
             sx={{ height: "auto" }}
         >
             {/* Alto reservado: la barra aparece y desaparece sin mover la tabla. */}
@@ -292,38 +413,6 @@ export function GenerationListCard({
                     <LinearProgress aria-label="Actualizando generaciones" sx={{ height: 3, borderRadius: 2 }} />
                 )}
             </Box>
-
-            {selected.length > 0 && (
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        gap: 1.5,
-                        mb: 1.5,
-                        px: 2,
-                        py: 1,
-                        borderRadius: "10px",
-                        bgcolor: "action.hover",
-                    }}
-                >
-                    <Typography variant="body2" aria-live="polite" sx={{ fontWeight: 600 }}>
-                        {selected.length} {selected.length === 1 ? "seleccionada" : "seleccionadas"}
-                    </Typography>
-                    <Button size="small" onClick={onClearSelection}>
-                        Limpiar selección
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="contained"
-                        startIcon={<FileDownloadOutlinedIcon />}
-                        onClick={() => onDownload(selected)}
-                        sx={{ ml: "auto" }}
-                    >
-                        Descargar ({selected.length})
-                    </Button>
-                </Box>
-            )}
 
             {errorMessage || isEmpty ? (
                 <Box
@@ -375,7 +464,7 @@ export function GenerationListCard({
                                 <TableRow>
                                     <TableCell padding="checkbox">
                                         <Box component="span" sx={VISUALLY_HIDDEN_SX}>
-                                            Seleccionar para descargar
+                                            Seleccionar para descargar o eliminar
                                         </Box>
                                     </TableCell>
                                     {COLUMNS.map((label) => (
@@ -403,11 +492,13 @@ export function GenerationListCard({
                                           <GenerationRow
                                               key={generation.id}
                                               generation={generation}
-                                              isSelected={selected.some(({ id }) => id === generation.id)}
+                                              selected={selected}
+                                              isDeleting={isDeleting}
                                               onToggleSelect={() => onToggleSelect(generation.id)}
                                               onOpen={() => onOpen(generation.id)}
-                                              onDownload={() => onDownload([generation])}
+                                              onDownload={onDownload}
                                               onCancel={() => onCancel(generation)}
+                                              onDelete={onDelete}
                                           />
                                       ))}
                             </TableBody>

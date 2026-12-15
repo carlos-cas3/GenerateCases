@@ -13,13 +13,36 @@ export interface ExportSection {
     label: string;
 }
 
-/** Secciones que ofrece el modal: la configuración y las etapas visibles (el catálogo es común a todas). */
+/**
+ * Etapa a la que llegó la generación: cualquier estado salvo `pending` (en ejecución, completada,
+ * omitida, fallida o cancelada). Las etapas corren en orden, así que equivale a «hasta donde llegó».
+ */
+export const isReachedStage = ({ status }: ExecutionStage) => status !== "pending";
+
+/** Etapas visibles que se pueden exportar de una generación (en cola: ninguna). */
+export const reachedStages = (generation: Generation) => generation.stages.filter(isReachedStage);
+
+const stageNumber = (id: string) => Number(id.replace(/\D/g, ""));
+
+/**
+ * Secciones que ofrece el modal: la configuración y la unión ordenada de las etapas alcanzadas
+ * por al menos un destino. Al armar el ZIP, cada carpeta se corta en su propia etapa alcanzada.
+ */
 export function exportSections(generations: Generation[]): ExportSection[] {
-    const stages = generations[0]?.stages ?? [];
+    const stages = new Map<string, string>();
+    for (const generation of generations)
+        for (const { id, title } of reachedStages(generation)) if (!stages.has(id)) stages.set(id, title);
+    const ordered = [...stages].sort(([a], [b]) => stageNumber(a) - stageNumber(b));
     return [
         { id: CONFIG_SECTION, label: "Configuración de la generación" },
-        ...stages.map(({ id, title }) => ({ id, label: `${id.toUpperCase()} — ${title}` })),
+        ...ordered.map(([id, title]) => ({ id, label: `${id.toUpperCase()} — ${title}` })),
     ];
+}
+
+/** Los destinos no llegaron todos a las mismas etapas (lote con estados distintos). */
+export function hasMixedReach(generations: Generation[]): boolean {
+    const keys = generations.map((generation) => reachedStages(generation).map(({ id }) => id).join(","));
+    return new Set(keys).size > 1;
 }
 
 /** Nombre del documento sin extensión, acentos, espacios ni caracteres de ruta. */
@@ -64,11 +87,14 @@ const stageContent = (stage: ExecutionStage) => ({
     runtimeInfo: stage.runtimeInfo,
 });
 
-/** Archivos de una generación (ruta dentro del ZIP → contenido), solo con las secciones elegidas. */
+/**
+ * Archivos de una generación (ruta dentro del ZIP → contenido), solo con las secciones elegidas y,
+ * de las etapas, solo las que alcanzó: nunca un `pN.json` de una etapa en espera.
+ */
 export function generationFiles(generation: Generation, sectionIds: string[]): Record<string, string> {
     const folder = folderName(generation);
     const includesConfig = sectionIds.includes(CONFIG_SECTION);
-    const stages = generation.stages.filter((stage) => sectionIds.includes(stage.id));
+    const stages = reachedStages(generation).filter((stage) => sectionIds.includes(stage.id));
 
     const files: Record<string, string> = {
         [`${folder}/manifest.json`]: toJson({
@@ -81,6 +107,7 @@ export function generationFiles(generation: Generation, sectionIds: string[]): R
             cancelledAt: generation.cancelledAt,
             errorMessage: generation.errorMessage,
             summary: generation.summary,
+            // Lo que realmente se escribió en esta carpeta.
             includedSections: [...(includesConfig ? [CONFIG_SECTION] : []), ...stages.map(({ id }) => id)],
         }),
     };

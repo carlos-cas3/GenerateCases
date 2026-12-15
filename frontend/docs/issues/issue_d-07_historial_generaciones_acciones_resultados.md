@@ -1,6 +1,6 @@
 # Issue d-07 — Historial de generaciones: acciones, selección, descarga hasta la etapa alcanzada y eliminar como Resultados
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-06 y d-08/d-09; implementar
 > en esta misma rama (un solo `git pull` para la serie). La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.
@@ -416,13 +416,14 @@ Checklist manual:
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-7) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; salida real en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
-- [ ] Checklist §7 corrido (descarga por estado y lote, eliminar con éxito y error,
-      multiselección, cabecera); ZIP abierto y comparado con la API.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
-      revisión (si trabaja en otra máquina, commit y push antes de devolver).
+- [x] Objetivos §3 (1-7) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; salida real en §13.
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
+- [x] Checklist §7 corrido (descarga por estado y lote, eliminar con éxito y error,
+      multiselección, cabecera); ZIP abierto y comparado con la API. API simulada, ver §13.3.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver). Commit en
+      `issue_d-01`, **sin push**.
 - [ ] Revisión visual del responsable; solo él pasa a ✅.
 
 ## 11. Referencias
@@ -446,6 +447,115 @@ Checklist manual:
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run
-build` y `npm run lint`, checklist de §7 marcado y cualquier desviación o brecha respecto al
-diseño.)_
+**2026-12-14: implementado en `issue_d-01` (sin push). Pendiente de revisión del responsable.**
+
+### 13.1 Commits
+
+| Paso §7.1 | Commit | Contenido |
+|---|---|---|
+| 1. Base | no se repite | Los .md de la serie ya estaban en `00829a3`. |
+| 2. d-06 | `ceccd51` | Retiro de la Comparación (no toca `features/generation`). |
+| 3. d-07 | este commit | Historial de generaciones: cabecera con selección, multiselección, descarga por etapa alcanzada, Eliminar y este §13. |
+
+Se contrastó §2 con el árbol vivo (`ceccd51`) y las refs de `features/generation` coinciden con `feb0d3f`.
+
+### 13.2 Build y lint (salida real)
+
+`npm run lint` → `eslint .` sin avisos ni errores.
+
+`npm run build` → `✓ 800 modules transformed`, `✓ built in 781ms` (tras d-06: 799).
+
+| Chunk | Tras d-06 kB / gzip | Después kB / gzip |
+|---|---|---|
+| index (inicial) | 26.80 / 9.84 | 26.80 / 9.84 |
+| GenerationsRoute | 10.66 / 4.03 | 14.40 / 5.32 |
+| stageProgress (compartido lista/pipeline: diálogos y exportación) | 7.89 / 3.34 | 8.45 / 3.57 |
+| resto (vendor-*, history, generation, browser, rutas) | sin cambio | sin cambio |
+
+El módulo nuevo es `ConfirmDeleteGenerationDialog`. El inicial no crece.
+
+### 13.3 Cómo se verificó
+
+- **Montaje:** el mismo de d-06 §13.3: Vite 5173, Chrome headless con `playwright-core` desde un script fuera del repo y la API simulada en el navegador con `__fixtures__`. No se tocó Supabase ni el backend.
+- **Generaciones sembradas (8):**
+  - completada con clustering;
+  - completada sin clustering (P3/P4 `skipped`);
+  - fallida en P4 (P5/P6 `pending`);
+  - fallida en P2 (P3…P6 `pending`);
+  - en ejecución (P1 completada, P2 `running`);
+  - en cola (todo `pending`);
+  - cancelada en P4;
+  - en ejecución con `cancelled_at` («Cancelando…»).
+- **`DELETE` simulado:** responde 204 / 409 / 404 como el backend, y por id se puede forzar error de red, 409 o 500.
+- **ZIP:** se abrieron con `unzipSync` de fflate y su `runtimeInfo` se comparó con el JSON servido como `GET /generations/{id}`.
+- **Resultado:** 97/97 comprobaciones automáticas en verde, más 2 del pipeline (abajo).
+- **Errores de consola:** solo los `Failed to load resource` de los 409/500/red provocados.
+
+### 13.4 Checklist §7
+
+- [x] 1. **Cabecera:**
+  - Con 0 seleccionadas solo está «Actualizar».
+  - Con 1 o 2 aparece «N seleccionada(s)» + «Limpiar selección», antes de «Actualizar» en la misma banda que el título (orden x: 977 < 1085 < 1209).
+  - «Actualizar» mide 42 px.
+  - «Limpiar selección» vacía la selección.
+  - No existe la barra de selección ni «Descargar (N)».
+  - A 1440 px, marcar la primera fila no mueve la tabla (Δ = 0 px).
+  - A 380 px el bloque baja de línea dentro de la tarjeta, alineado a la derecha (capturas tomadas).
+- [x] 2. **Multiselección:**
+  - Con 2 marcadas, el ojo y Cancelar quedan deshabilitados en las 8 filas, con el tooltip «Disponible solo con una generación a la vez». En la fila «Cancelando…» el tooltip sigue siendo «Cancelando…» (prioridad §5.1).
+  - Descargar sigue activo y anuncia «Descargar las 2 generaciones seleccionadas» (tooltip «Descargar 2 seleccionadas»).
+  - Al volver a 1, el ojo se habilita y Cancelar solo en la activa.
+  - Una fila no marcada ofrece la descarga individual.
+- [x] 3. **Descarga por fila/selección:**
+  - Una fila marcada dentro de un lote abre el modal con los 2 destinos; una fila no marcada, solo esa.
+  - El ZIP de 1 se llama `generacion_<slug>_<id8>.zip`; el de lote, `generaciones_2_<YYYYMMDD-HHmm>.zip`, con una carpeta por generación.
+- [x] 4. **Modal por estado (y ZIP abierto):**
+  - completada → Configuración + P1…P6;
+  - sin clustering → P1…P6 (P3 sale `skipped` en el ZIP);
+  - fallida en P4 → P1…P4;
+  - cancelada en P4 → P1…P4;
+  - en ejecución → P1, P2;
+  - en cola → solo Configuración;
+  - fallida en P2 → P1, P2.
+
+  En cada ZIP no hay `pN.json` de etapas en espera, `manifest.includedSections` coincide con los archivos y el `runtimeInfo` es idéntico a la API. «Todo» marca solo lo ofrecido (6 casillas en la fallida en P4). Sin secciones, el botón de confirmar se deshabilita; con una selección parcial, «Todo» queda indeterminado. La línea de ayuda aparece siempre.
+- [x] 5. **Lote mixto** (completada + fallida en P2):
+  - El modal ofrece la unión (Configuración + P1…P6) y la línea «…llegaron a etapas distintas: cada carpeta incluye solo las suyas.».
+  - En el ZIP, la carpeta de la completada tiene P1…P6 y la de la fallida solo P1 y P2, con manifiesto `["config","p1","p2"]`.
+- [x] 6. **Eliminar:**
+  - La papelera está activa en una terminada y deshabilitada en una activa y en «Cancelando…» (tooltip «Solo disponible cuando la generación ha terminado»). En un lote con alguna activa, también deshabilitada («Incluye generaciones en curso»).
+  - El diálogo de 1 muestra el nombre y «Esta acción no se puede deshacer.»; «Cancelar» no envía nada.
+  - Error de red → `Alert` «No se pudo conectar con el servidor.» y el diálogo sigue abierto. 409 → «La generación sigue en curso y no se puede eliminar.».
+  - Al reintentar → 204, se recarga la lista, desaparece la fila y sale el Snackbar «Generación eliminada.». Borrar una cancelada funciona.
+  - Lote de 2 con una forzada a 500 → «Se eliminaron 1 de 2. No se pudo eliminar 1 generación: • «fallida-p2.txt»: …». El diálogo queda con la fallida, la eliminada sale de la lista y de la selección, y la fallida sigue en la lista.
+- [x] 7. **Regresión:**
+  - Refresco con la respuesta retrasada 0.9 s: `aria-busy=true`, barra, botón «Actualizando…» deshabilitado y filas visibles.
+  - La selección persiste con filtro y al cambiar de página; paginación 5/10.
+  - Cancelar abre la confirmación → 202 → «Cancelando…».
+  - «Ver pipeline» navega.
+  - Pipeline (`/generations/:id`), que comparte el diálogo de descarga: la fallida en P4 ofrece P1…P4 y la en cola solo Configuración.
+  - Lint y build verdes.
+
+### 13.5 Desviaciones y decisiones (consultables)
+
+- **Archivos:** cambian los #1-#5 de §6. `generationService.ts` (#6) se reutiliza sin cambios. `useGenerationDownload.ts` (#7) no hizo falta tocarlo: vuelve a pedir el detalle y `generationFiles` aplica el corte de cada carpeta.
+- **Textos fuera de la letra de §5** (mismo archivo de §6, coherentes con la nueva acción):
+  - el subtítulo de la página pasa a «Busca una generación por su documento, abre su pipeline, descárgala, cancélala o elimínala.»;
+  - el encabezado oculto del checkbox pasa de «Seleccionar para descargar» a «Seleccionar para descargar o eliminar» (igual que Resultados tras d-06).
+- **Cabecera (O-1):**
+  - adoptada la recomendación;
+  - el bloque derecho usa `flex: 0 1 auto; minWidth: 0` en vez de `flexShrink: 0`, porque con `flexShrink: 0` y una fila marcada «Actualizar» desbordaba la tarjeta a 380 px (medido);
+  - «Limpiar selección» es un botón de texto `size="small"`.
+- **O-2:** diálogo nuevo `ConfirmDeleteGenerationDialog` (no se generalizó el de Resultados). El `Alert` admite varias líneas (`pre-line`) para listar las fallidas de un lote.
+- **O-3:** textos recomendados. Mientras borra, el tooltip de la papelera dice «Eliminando…».
+- **O-4:** unión, con corte por carpeta.
+- **Borrado:**
+  - `Promise.allSettled` y un `DELETE` por objetivo; un 404 cuenta como ya eliminada; se recarga si se borró alguna;
+  - 409 → mensaje legible; red → «No se pudo conectar con el servidor.»; otro error → «No se pudo eliminar. Inténtalo nuevamente.»;
+  - el helper vive en `GenerationsPage.tsx`.
+- **Diferencia respecto a d-05 §13.4 (puntos 5 y 6), no es regresión:**
+  - el ZIP de una generación parcial ya no incluye `pN.json` de etapas en espera y `includedSections` es real;
+  - el modal del pipeline (mismo componente) también ofrece solo las etapas alcanzadas, como pide D-3.
+- **Brecha previa, no causada aquí:** a 380 px la página entera tiene `scrollWidth` 417 px también en `ceccd51` (antes de d-07). Se midió igual antes y después. Queda para revisión aparte.
+- **No verificado:** el backend real (el borrado se probó contra la API simulada, que reproduce 204/409/404). La carrera real `pending` → `in_progress` se simuló forzando un 409.
+- **«No se toca»:** intacto (`git show --stat`: solo `features/generation/{components,pages,utils}` de §6).

@@ -10,13 +10,16 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import FilterAltOffOutlinedIcon from "@mui/icons-material/FilterAltOffOutlined";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import { isApiError } from "@/shared/api";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { STATUS_FILTER_OPTIONS } from "@/shared/components/statusConfig";
 import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
 import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
+import { ConfirmDeleteGenerationDialog } from "../components/ConfirmDeleteGenerationDialog";
 import { GenerationDownloadDialog } from "../components/GenerationDownloadDialog";
 import { GenerationListCard } from "../components/GenerationListCard";
 import { useGenerationList } from "../hooks/useGenerationList";
+import { generationService } from "../services/generationService";
 import type { Generation } from "../types";
 import {
     DEFAULT_LIST_FILTERS,
@@ -52,12 +55,36 @@ function useManualRefresh(isFetching: boolean, reload: () => void) {
     return { refresh, isRefreshing: isRequested };
 }
 
+/** Motivo legible de un `DELETE` fallido (el 404 no llega aquí: cuenta como ya eliminada). */
+function deleteFailureReason(error: unknown): string {
+    if (isApiError(error) && error.status === 409) return "La generación sigue en curso y no se puede eliminar.";
+    if (isApiError(error) && error.status === 0) return "No se pudo conectar con el servidor.";
+    return "No se pudo eliminar. Inténtalo nuevamente.";
+}
+
+/**
+ * Elimina cada generación con su propio `DELETE` (no hay borrado en lote) sin abortar el resto si
+ * una falla. Un 404 se cuenta como eliminada: ya no existe.
+ */
+async function deleteGenerations(targets: Generation[]) {
+    const results = await Promise.allSettled(targets.map(({ id }) => generationService.deleteGeneration(id)));
+    const deletedIds: string[] = [];
+    const failures: { generation: Generation; reason: string }[] = [];
+    results.forEach((result, index) => {
+        const generation = targets[index];
+        if (result.status === "fulfilled" || (isApiError(result.reason) && result.reason.status === 404))
+            deletedIds.push(generation.id);
+        else failures.push({ generation, reason: deleteFailureReason(result.reason) });
+    });
+    return { deletedIds, failures };
+}
+
 export interface GenerationsPageProps {
     /** Abre el pipeline de una generación (la app decide la ruta). */
     onOpenExecution: (executionId: string) => void;
 }
 
-/** «Historial de generaciones»: buscar, abrir el pipeline, descargar (una o varias) y cancelar. */
+/** «Historial de generaciones»: buscar, abrir el pipeline, descargar y eliminar (una o varias) y cancelar. */
 export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const { generations, isLoading, isFetching, error, reload } = useGenerationList();
     const { refresh, isRefreshing } = useManualRefresh(isFetching, reload);
@@ -86,6 +113,49 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const [cancelOpen, setCancelOpen] = useState(false);
     const [notice, setNotice] = useState<CancelOutcome | null>(null);
 
+    const [deleteTargets, setDeleteTargets] = useState<Generation[]>([]);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string>();
+
+    const requestDelete = (targets: Generation[]) => {
+        setDeleteTargets(targets);
+        setDeleteError(undefined);
+        setDeleteOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        setIsDeleting(true);
+        setDeleteError(undefined);
+        const total = deleteTargets.length;
+        const { deletedIds, failures } = await deleteGenerations(deleteTargets);
+        setIsDeleting(false);
+        if (deletedIds.length > 0) {
+            // Se quitan de la selección para no resucitarla si la lista los vuelve a traer.
+            setSelectedIds((ids) => ids.filter((id) => !deletedIds.includes(id)));
+            reload();
+        }
+        if (failures.length === 0) {
+            setDeleteOpen(false);
+            setNotice({
+                severity: "success",
+                message: total === 1 ? "Generación eliminada." : `${total} generaciones eliminadas.`,
+            });
+            return;
+        }
+        // Quedan solo las fallidas: el diálogo sigue abierto para reintentar.
+        setDeleteTargets(failures.map(({ generation }) => generation));
+        setDeleteError(
+            total === 1
+                ? failures[0].reason
+                : [
+                      `${deletedIds.length > 0 ? `Se eliminaron ${deletedIds.length} de ${total}. ` : ""}` +
+                          `No se pudo eliminar ${failures.length === 1 ? "1 generación" : `${failures.length} generaciones`}:`,
+                      ...failures.map(({ generation, reason }) => `• «${generation.documentName}»: ${reason}`),
+                  ].join("\n"),
+        );
+    };
+
     const changeFilters = (next: GenerationListFilters) => {
         setFilters(next);
         setRequestedPage(0);
@@ -99,7 +169,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     Historial de generaciones
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Busca una generación por su documento, abre su pipeline, descárgala o cancélala.
+                    Busca una generación por su documento, abre su pipeline, descárgala, cancélala o elimínala.
                 </Typography>
             </Box>
 
@@ -174,6 +244,8 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                         setCancelTarget(generation);
                         setCancelOpen(true);
                     }}
+                    onDelete={requestDelete}
+                    isDeleting={isDeleting}
                     isLoading={isLoading}
                     isFetching={isFetching}
                     isRefreshing={isRefreshing}
@@ -203,6 +275,15 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     // La lista no sondea: «Cancelando…» pasa a «Cancelada» al actualizar o volver a entrar.
                     reload();
                 }}
+            />
+
+            <ConfirmDeleteGenerationDialog
+                open={deleteOpen}
+                generations={deleteTargets}
+                isDeleting={isDeleting}
+                errorMessage={deleteError}
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={() => void confirmDelete()}
             />
 
             {notice && (

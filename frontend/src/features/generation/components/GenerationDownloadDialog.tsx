@@ -16,7 +16,7 @@ import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogS
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { useGenerationDownload } from "../hooks/useGenerationDownload";
 import type { Generation } from "../types";
-import { exportSections } from "../utils/generationExport";
+import { exportSections, hasMixedReach } from "../utils/generationExport";
 
 const MAX_LISTED = 5;
 
@@ -35,7 +35,10 @@ type DownloadFormProps = Omit<GenerationDownloadDialogProps, "open"> & {
     isDownloading: boolean;
 };
 
-/** Contenido del modal. Se desmonta al cerrarlo: cada apertura empieza con «Todo» marcado. */
+/**
+ * Contenido del modal. Se desmonta al cerrarlo: cada apertura empieza con «Todo» marcado sobre las
+ * secciones disponibles (configuración + etapas alcanzadas).
+ */
 function DownloadForm({
     generations,
     onClose,
@@ -140,6 +143,12 @@ function DownloadForm({
                 </Box>
 
                 <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 1.5 }}>
+                    Solo se ofrecen las etapas hasta donde llegó cada generación; las etapas en espera quedan fuera
+                    del ZIP.
+                    {hasMixedReach(generations) &&
+                        " Las generaciones elegidas llegaron a etapas distintas: cada carpeta incluye solo las suyas."}
+                </Typography>
+                <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 0.5 }}>
                     Incluye el resumen y los datos agregados de cada etapa; no las listas de historias, requisitos,
                     clústeres ni casos de prueba.
                 </Typography>
