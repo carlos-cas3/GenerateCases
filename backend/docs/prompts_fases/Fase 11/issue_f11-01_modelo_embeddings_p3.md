@@ -1,7 +1,9 @@
 # Issue F11-01 — P3: modelo local de embeddings para un corpus en español (banco actual vs multilingüe)
 
-> **Estado:** 🔲 pendiente (redactado 2026-12-10 por el agente; propuesto por el responsable
-> al abrir la Fase 11 — fila F11-01 de `fase11.md` §3. Programación por decidir).
+> **Estado:** ✅ cerrado (2026-12-13, revisión de cierre en la rama `revision_fase11`): parada 1
+> verificada contra el informe regenerado con `--report-only`; **D-1 = A (`all-mpnet-base-v2`)
+> se queda y D-2 = sin flip** (no hay parada 2). Ningún default se movió. (Redactado
+> 2026-12-10; fila F11-01 de `fase11.md` §3.)
 > **Prioridad:** alta. **Depende de:** nada (es el primero de la fase; F11-02 depende de este).
 > **Tipo:** calidad de etapa (calibración; método F10: evaluar antes de sustituir, D-F10-2).
 
@@ -178,17 +180,17 @@ F9-01 de `core/startup_checks.py`) — se declara aquí, se decide allá.
 
 ## 9. Criterios de cierre
 
-- [ ] Banco corrido: 3 brazos × {muestra, held-out}; tabla completa pegada en §11.
-- [ ] Vectores cacheados por brazo (insumo de F11-02).
-- [ ] Entregables devueltos al responsable fuera de git: 3 cachés de vectores + reporte +
+- [x] Banco corrido: 3 brazos × {muestra, held-out}; tabla completa pegada en §11.
+- [x] Vectores cacheados por brazo (insumo de F11-02).
+- [x] Entregables devueltos al responsable fuera de git: 3 cachés de vectores + reporte +
       sha256 verificado de la entrada (la revisión regenera con `--report-only`).
-- [ ] Sha256 de la entrada (`eval_f10-05_A.json`) verificado al cargar y citado en §11.
-- [ ] Parada 1 entregada al responsable: solo la tabla y la composición; sin defaults movidos.
-- [ ] D-1/D-2 decididas por el responsable (registradas como decisiones cerradas aquí).
-- [ ] Si hay flip (parada 2): default + `.env.example` + fila de bitácora + suite verde +
-      pins del `.env` informados al responsable.
-- [ ] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a 🟡, checklist de cierre,
-      §11 con el output real de pytest (solo el responsable pasa a ✅ en la revisión).
+- [x] Sha256 de la entrada (`eval_f10-05_A.json`) verificado al cargar y citado en §11.
+- [x] Parada 1 entregada al responsable: solo la tabla y la composición; sin defaults movidos.
+- [x] D-1 = A (`all-mpnet-base-v2`) se queda; D-2 = sin flip (cerradas 2026-12-13; §11).
+- [x] Sin flip: la parada 2 no aplica (`config.py`, `.env.example` y `.env` intactos).
+- [x] Issue actualizado en sitio: cabecera y fila de `fase11.md` §3 a ✅, checklist con
+      evidencia y §11 con la verificación de la revisión (el ✅ lo autorizó el responsable;
+      sin tests nuevos: el banco es el producto, §6).
 
 ## 10. Referencias
 
@@ -204,5 +206,99 @@ F9-01 de `core/startup_checks.py`) — se declara aquí, se decide allá.
 
 ## 11. Estado de implementación
 
-(vacío — lo llena quien implementa: fecha, archivos tocados, output real de pytest,
-desviaciones respecto al diseño; el revisor la valida antes de cerrar)
+### Parada 1 — 2026-12-13 (implementador, rama `revision_fase11`)
+
+**Archivos tocados (git):** `scripts/eval_p3_models.py` (nuevo), este issue (en sitio),
+`fase11.md` §3 (fila F11-01 a 🟡), `docs/calibracion_resultados/bitacora/p3.md` (filas 1-3).
+**Locales (`.gitignore`, entregados fuera de git):** `datasets/pyunml/eval_f11-01_{A,B,C}_vectors.json`
++ `datasets/pyunml/eval_f11-01_report.md`. Ningún default movido (`config.py`, `.env.example`
+y `.env` intactos).
+
+**Comandos:**
+
+```
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p3_models.py              # 3 brazos
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe scripts/eval_p3_models.py --report-only # desde cachés
+```
+
+**Entrada verificada:** `eval_f10-05_A.json` sha256
+`75565673144ad846ac580f8af255e19abe9b5fb5f463a0200b1af4932f108f9e` = §1 ✔ (el banco
+frena si no cuadra). Firma de la caché verificada con `eval_p2_rubric.load_cache`; RF
+parseados y numerados con `RequirementsStage._parse`/`_consolidate` (como
+`eval_p2_flags.summarize_arm`), sin instanciar `Settings` (solo defaults de clase), sin `.env`
+ni claves, sin leer los `.txt`. 44 lotes, 4 fallidos (`U27#3`, `US24#2`, `US24#4`, `US28#3`):
+el mismo hueco en los tres brazos (§8).
+
+**Sanity (§6):** A = 768 dims, B = 768, C = 512; 289 vectores por brazo (= 289 RF), todos
+finitos (asserts del banco). `--report-only` regeneró el informe **byte a byte idéntico** al de
+la corrida completa (`cmp` sin diferencias). Pytest no corre en la parada 1 (§6: sin tests
+nuevos; no se tocó código de `ai_service/`).
+
+**Tabla (output real):**
+
+| Brazo | Modelo | Conjunto | Dim | RF | clusters_count | UNASSIGNED (%) | Cluster mayor | Aviso P4 | Carga (s) | Descarga |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | `all-mpnet-base-v2` | muestra | 768 | 252 | 52 | 97 (38.5 %) | 9 | UNASSIGNED_REQUIREMENTS | 4.87 | 439 MB (ya en caché) |
+| A | `all-mpnet-base-v2` | heldout | 768 | 37 | 11 | 7 (18.9 %) | 4 | UNASSIGNED_REQUIREMENTS | 4.87 | 439 MB (ya en caché) |
+| B | `paraphrase-multilingual-mpnet-base-v2` | muestra | 768 | 252 | 50 | 95 (37.7 %) | 9 | UNASSIGNED_REQUIREMENTS | 18.3 (1.ª con descarga 83.45) | 1126 MB |
+| B | `paraphrase-multilingual-mpnet-base-v2` | heldout | 768 | 37 | 10 | 9 (24.3 %) | 4 | UNASSIGNED_REQUIREMENTS | 18.3 (1.ª con descarga 83.45) | 1126 MB |
+| C | `distiluse-base-multilingual-cased-v2` | muestra | 512 | 252 | 49 | 101 (40.1 %) | 12 | UNASSIGNED_REQUIREMENTS | 8.03 (1.ª con descarga 24.87) | 543 MB |
+| C | `distiluse-base-multilingual-cased-v2` | heldout | 512 | 37 | 10 | 11 (29.7 %) | 4 | UNASSIGNED_REQUIREMENTS | 8.03 (1.ª con descarga 24.87) | 543 MB |
+
+Ningún brazo emite `INSUFFICIENT_REQUIREMENTS`. «Carga» = carga en caliente desde el caché de
+HuggingFace; «Descarga» = tamaño en disco de la carpeta del modelo en ese caché (en esta
+máquina Windows sin symlinks; B incluye pesos en más de un formato).
+
+**Composición de los 2 clusters mayores (solo códigos; las descripciones son texto derivado
+de terceros y viven en el informe local):**
+
+| Brazo | Conjunto | #1 | #2 |
+|---|---|---|---|
+| A | muestra | 9 RF: US21 RF-039, 046, 053, 081, 082, 110, 127, 131, 157 | 7 RF: U27 RF-008, 009; US21 RF-029; US24 RF-009, 010, 020, 021 |
+| A | heldout | 4 RF: US28 RF-001, 002, 003, 005 | 4 RF: US28 RF-016, 026, 032, 033 |
+| B | muestra | 9 RF: US21 RF-031, 048, 081, 082, 100, 110, 157, 158, 176 | 9 RF: US21 RF-083…090, 094 |
+| B | heldout | 4 RF: US28 RF-001, 002, 003, 005 | 4 RF: US28 RF-006, 016, 026, 032 |
+| C | muestra | 12 RF: U27 RF-039; US21 RF-124, 150…156, 179; US24 RF-016, 030 | 11 RF: US21 RF-083…092, 094 |
+| C | heldout | 4 RF: US28 RF-001, 002, 003, 005 | 3 RF: US28 RF-010, 015, 021 |
+
+**Hashes de los entregables (fuera de git):** `A_vectors` `e89d942c…cbe395`, `B_vectors`
+`742e5529…c634e6`, `C_vectors` `1ee96ace…7d3be9`, `report.md` `14e78501…a9668`.
+
+**Desviaciones / notas para el revisor:**
+
+- **289 RF, no «~164» (§1):** 289 es el `rf=` total del brazo A en el registro de F10-05;
+  164 eran las filas de la hoja de verificación. Por conjunto: muestra 252 (U27 40, US21
+  181, US24 31), held-out 37.
+- **La muestra se clusteriza como un solo P4 sobre los tres documentos** (lectura literal de
+  §2.1/§4: «muestra» y «held-out» por separado). En el pipeline real cada generación es un
+  documento, así que P4 nunca mezcla docs: el cluster #2 de A en la muestra junta RF de U27,
+  US21 y US24. Si el responsable prefiere P4 por documento, es un cambio de agrupación en el
+  banco y se re-reporta con `--report-only` sobre las mismas cachés.
+- Empates de tamaño en el ranking se rompen por el menor `doc:código` (determinista).
+### Revisión y cierre — 2026-12-13 (revisor)
+
+**Diff auditado:** `git show --stat bad9fa4` toca exactamente los 4 archivos de §5 (script
+nuevo, este issue, `fase11.md` §3, `bitacora/p3.md`); `config.py` y `.env.example` intactos
+(último commit que los toca: `82d5a68`); `HEAD` = `origin/revision_fase11`.
+
+**Verificado en vivo (sondas offline, sin re-embeddear):**
+
+- `eval_f10-05_A.json` sha256 completo
+  `75565673144ad846ac580f8af255e19abe9b5fb5f463a0200b1af4932f108f9e` = §1 ✔.
+- Cachés de vectores: 289 ítems por brazo, dims 768/768/512, todos finitos; por documento
+  40/181/31/37 (= 252 muestra + 37 held-out) ✔.
+- Caché de P2: 44 lotes y fallidos exactamente `U27#3, US24#2, US24#4, US28#3` ✔.
+- `--report-only` sobre las tres cachés: exit 0 e informe **byte a byte idéntico** al
+  entregado; la tabla de §11 y la composición de códigos coinciden con el informe regenerado ✔.
+- Hashes de los entregables como los cita §11: A `e89d942c…cbe395`, B `742e5529…c634e6`,
+  C `1ee96ace…7d3be9`, reporte `14e78501…a9668` ✔.
+- No re-verificado: tiempos de carga y tamaños de descarga (exigen recargar/descargar modelos;
+  no intervienen en la decisión).
+
+**D-1 = A se queda.** Los tres brazos dejan prácticamente el mismo ruido (A 97, B 95, C 101
+RF sin asignar de 252) y el held-out no repite el orden de la muestra (A 7 de 37); B no
+justifica 1.1 GB de descarga ni 18 s de carga. **D-2 = sin flip:** no se tocan `config.py`,
+`.env.example` ni `.env`; el pin local `EMBEDDINGS_MODEL=all-mpnet-base-v2` sigue vigente.
+
+**Cierre:** issue ✅ (autorizado por el responsable, 2026-12-13). F11-02 desbloqueado: corre
+sobre las cachés de vectores del brazo A.
