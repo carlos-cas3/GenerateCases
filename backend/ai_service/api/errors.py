@@ -19,6 +19,7 @@ from ai_service.core.errors import (
     GenerationNotFound,
     InvalidDocumentUpload,
     PayloadTooLarge,
+    TestCaseNotFound,
     UnsupportedMediaType,
 )
 
@@ -31,6 +32,7 @@ _STATUS_BY_ERROR: dict[type[AppError], int] = {
     GenerationNotFound: 404,
     GenerationInProgress: 409,
     GenerationNotActive: 409,
+    TestCaseNotFound: 404,
     PayloadTooLarge: 413,
     UnsupportedMediaType: 415,
     FeatureNotImplemented: 501,

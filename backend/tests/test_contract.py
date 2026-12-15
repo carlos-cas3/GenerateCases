@@ -121,3 +121,53 @@ def test_stage_metadata_contract(store, validate) -> None:
     record.stages[6].error_message = "La etapa falló."
 
     validate(to_generation(record).model_dump(mode="json"), "Generation")
+
+
+def test_results_contracts(client: TestClient, store, validate) -> None:
+    """F12-01: las respuestas 200 de los 6 GET de resultados cumplen sus esquemas del YAML."""
+    from tests.test_results_api import seed_results
+
+    seeded = seed_results(store)
+    base = f"{URL}/{seeded.generation_id}"
+    requirement_id = str(seeded.requirements["RF-001"])
+    checks = [
+        (f"{base}/user-stories", {}, "UserStoryList"),
+        (f"{base}/requirements", {}, "RequirementList"),
+        (f"{base}/clusters", {}, "ClusterList"),
+        (f"{base}/test-cases", {}, "TestCaseList"),
+        (f"{base}/test-cases", {"requirement_id": requirement_id}, "TestCaseList"),
+        (f"{base}/test-cases/{seeded.cases['CP-001']}", {}, "TestCase"),
+        (f"{base}/test-cases/{seeded.cases['CP-002']}", {}, "TestCase"),
+        (f"{base}/traceability", {}, "TraceabilityList"),
+        (f"{base}/traceability", {"covered": "false", "relation_status": "pending"}, "TraceabilityList"),
+    ]
+    for path, params, schema_name in checks:
+        response = client.get(path, params=params)
+        assert response.status_code == 200, path
+        validate(response.json(), schema_name)
+
+
+def test_empty_results_contracts(client: TestClient, store, validate) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.QUEUED)
+    base = f"{URL}/{generation_id}"
+    for suffix, schema_name in (
+        ("user-stories", "UserStoryList"),
+        ("requirements", "RequirementList"),
+        ("clusters", "ClusterList"),
+        ("test-cases", "TestCaseList"),
+        ("traceability", "TraceabilityList"),
+    ):
+        validate(client.get(f"{base}/{suffix}").json(), schema_name)
+
+
+def test_results_error_contracts(client: TestClient, store, validate) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.QUEUED)
+    responses = [
+        client.get(f"{URL}/{uuid4()}/user-stories"),
+        client.get(f"{URL}/{generation_id}/test-cases/{uuid4()}"),
+        client.get(f"{URL}/{generation_id}/traceability", params={"limit": 101}),
+        client.get(f"{URL}/no-es-uuid/clusters"),
+    ]
+    assert [r.status_code for r in responses] == [404, 404, 400, 400]
+    for response in responses:
+        validate(response.json(), "Error")

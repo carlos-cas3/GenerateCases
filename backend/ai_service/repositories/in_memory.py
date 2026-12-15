@@ -6,7 +6,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from ai_service.core.errors import (
     DocumentInUse,
@@ -19,6 +19,20 @@ from ai_service.core.errors import (
     MissingIdentifierError,
 )
 from ai_service.core.time import utc_now
+from ai_service.repositories.results import (
+    ClusterMemberRow,
+    ClusterRow,
+    RequirementRow,
+    TestCaseLinkRow,
+    TestCaseRow,
+    TestCaseSummaryRow,
+    TestStepRow,
+    TraceabilityRow,
+    TraceCaseRow,
+    TraceStoryRow,
+    UserStoryRow,
+    select_traceability_page,
+)
 from ai_service.schemas.generations import (
     ACTIVE_GENERATION_STATUSES,
     GenerationStatus,
@@ -51,6 +65,9 @@ class InMemoryStore:
     unassigned_requirements: dict[UUID, set[str]] = field(default_factory=dict)  # gid → {RF}
     # gid → code → fila de `test_cases` (con `steps` y `requirement_codes`, como el payload de P6)
     test_cases: dict[UUID, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    # gid → (RF, CP) → {relation_status, validation_method, validation_notes} de
+    # `requirement_test_cases`. Ausente = como lo deja la RPC de P6: `pending` y sin método (F12-01).
+    relation_statuses: dict[UUID, dict[tuple[str, str], dict[str, Any]]] = field(default_factory=dict)
     _sequence: itertools.count = field(default_factory=itertools.count)
 
     def add_generation(self, record: GenerationRecord) -> None:
@@ -408,3 +425,219 @@ class InMemoryPipelineResultsRepository:
             existing["requirement_codes"].extend(
                 code for code in case.get("requirement_codes", []) if code not in existing["requirement_codes"]
             )
+
+
+_STEP_NAMESPACE = UUID("5b0f3c1e-7a2d-4e8f-9c61-0d2a4b6e8f10")
+
+
+class InMemoryResultsRepository:
+    """Fake de `ResultsRepository` (F12-01) sobre las filas que guarda `InMemoryPipelineResultsRepository`.
+
+    Mismo orden, filtros, `covered` y paginación que `SupabaseResultsRepository`. Los pasos no
+    traen id en el payload de P6: se deriva uno estable (uuid5 del caso y `step_number`). Sin
+    `created_at` en el caso se usa el de la generación.
+    """
+
+    def __init__(self, store: InMemoryStore) -> None:
+        self._store = store
+
+    # ---------- helpers ----------
+    def _requirements_by_code(self, generation_id: UUID) -> dict[str, dict[str, Any]]:
+        return self._store.requirements.get(generation_id, {})
+
+    def _stories_by_code(self, generation_id: UUID) -> dict[str, dict[str, Any]]:
+        return self._store.user_stories.get(generation_id, {})
+
+    def _links(self, generation_id: UUID) -> set[tuple[str, str]]:
+        return self._store.story_requirements.get(generation_id, set())
+
+    def _relation(self, generation_id: UUID, requirement_code: str, case_code: str) -> dict[str, Any]:
+        stored = self._store.relation_statuses.get(generation_id, {}).get((requirement_code, case_code), {})
+        return {
+            "relation_status": stored.get("relation_status", "pending"),
+            "validation_method": stored.get("validation_method"),
+            "validation_notes": stored.get("validation_notes"),
+        }
+
+    def _created_at(self, generation_id: UUID, case: dict[str, Any]) -> datetime:
+        if case.get("created_at") is not None:
+            return case["created_at"]
+        return self._store.generations[generation_id].created_at
+
+    def _sorted_cases(self, generation_id: UUID) -> list[dict[str, Any]]:
+        cases = self._store.test_cases.get(generation_id, {})
+        return [cases[code] for code in sorted(cases)]
+
+    def _case_requirement_ids(self, generation_id: UUID, case: dict[str, Any]) -> list[UUID]:
+        requirements = self._requirements_by_code(generation_id)
+        return [UUID(str(requirements[code]["id"])) for code in sorted(case.get("requirement_codes", []))
+                if code in requirements]
+
+    # ---------- puerto ----------
+    async def list_user_stories(
+        self, generation_id: UUID, *, limit: int, offset: int
+    ) -> tuple[list[UserStoryRow], int]:
+        stories = list(self._stories_by_code(generation_id).values())
+        # `position` asc con nulos al final, luego `code`.
+        stories.sort(key=lambda s: (s.get("position") is None, s.get("position") or 0, s.get("code") or "", str(s["id"])))
+        requirements = self._requirements_by_code(generation_id)
+        links = self._links(generation_id)
+        page = stories[offset : offset + limit]
+        return [
+            UserStoryRow.model_validate(
+                {
+                    **story,
+                    "clarification_items": list(story.get("clarification_items") or []),
+                    "requirement_ids": [
+                        requirements[rf]["id"] for hu, rf in sorted(links) if hu == story.get("code") and rf in requirements
+                    ],
+                }
+            )
+            for story in page
+        ], len(stories)
+
+    async def list_requirements(
+        self, generation_id: UUID, *, limit: int, offset: int
+    ) -> tuple[list[RequirementRow], int]:
+        requirements = self._requirements_by_code(generation_id)
+        stories = self._stories_by_code(generation_id)
+        links = self._links(generation_id)
+        codes = sorted(requirements)
+        return [
+            RequirementRow.model_validate(
+                {
+                    **requirements[code],
+                    "user_story_ids": [stories[hu]["id"] for hu, rf in sorted(links) if rf == code and hu in stories],
+                }
+            )
+            for code in codes[offset : offset + limit]
+        ], len(codes)
+
+    async def list_clusters(self, generation_id: UUID) -> tuple[list[ClusterRow], list[UUID]]:
+        requirements = self._requirements_by_code(generation_id)
+        members = self._store.cluster_requirements.get(generation_id, {})
+        clusters = sorted(
+            self._store.clusters.get(generation_id, {}).values(),
+            key=lambda c: (c.get("cluster_label") is None, c.get("cluster_label") or 0, c["name"], str(c["id"])),
+        )
+        items = [
+            ClusterRow(
+                id=cluster["id"],
+                name=cluster["name"],
+                description=cluster.get("description"),
+                cluster_label=cluster.get("cluster_label"),
+                requirements=[
+                    ClusterMemberRow(
+                        requirement_id=requirements[code]["id"],
+                        code=code,
+                        description=requirements[code]["description"],
+                        similarity_to_centroid=member.get("similarity_to_centroid"),
+                    )
+                    for (cluster_id, code), member in sorted(members.items(), key=lambda item: item[0][1])
+                    if cluster_id == cluster["id"] and code in requirements
+                ],
+            )
+            for cluster in clusters
+        ]
+        unassigned = [
+            UUID(str(requirements[code]["id"]))
+            for code in sorted(self._store.unassigned_requirements.get(generation_id, set()))
+            if code in requirements
+        ]
+        return items, unassigned
+
+    async def list_test_cases(
+        self,
+        generation_id: UUID,
+        *,
+        limit: int,
+        offset: int,
+        requirement_id: UUID | None = None,
+    ) -> tuple[list[TestCaseSummaryRow], int]:
+        cases = self._sorted_cases(generation_id)
+        if requirement_id is not None:
+            cases = [case for case in cases if requirement_id in self._case_requirement_ids(generation_id, case)]
+        return [self._summary(generation_id, case) for case in cases[offset : offset + limit]], len(cases)
+
+    def _summary(self, generation_id: UUID, case: dict[str, Any]) -> TestCaseSummaryRow:
+        return TestCaseSummaryRow(
+            id=case["id"],
+            code=case["code"],
+            title=case["title"],
+            objective=case.get("objective"),
+            expected_result=case.get("expected_result"),
+            steps_count=len(case.get("steps", [])),
+            requirement_ids=self._case_requirement_ids(generation_id, case),
+            created_at=self._created_at(generation_id, case),
+        )
+
+    async def get_test_case(self, generation_id: UUID, test_case_id: UUID) -> TestCaseRow | None:
+        case = next(
+            (c for c in self._store.test_cases.get(generation_id, {}).values() if UUID(str(c["id"])) == test_case_id),
+            None,
+        )
+        if case is None:
+            return None
+        requirements = self._requirements_by_code(generation_id)
+        summary = self._summary(generation_id, case)
+        return TestCaseRow(
+            **summary.model_dump(),
+            preconditions=list(case.get("preconditions") or []),
+            test_data=case.get("test_data"),
+            steps=[
+                TestStepRow(
+                    id=uuid5(_STEP_NAMESPACE, f"{case['id']}:{step['step_number']}"),
+                    step_number=step["step_number"],
+                    action=step["action"],
+                    expected_result=step.get("expected_result"),
+                )
+                for step in sorted(case.get("steps", []), key=lambda s: s["step_number"])
+            ],
+            requirements=[
+                TestCaseLinkRow(
+                    requirement_id=requirements[code]["id"],
+                    requirement_code=code,
+                    **self._relation(generation_id, code, case["code"]),
+                )
+                for code in sorted(case.get("requirement_codes", []))
+                if code in requirements
+            ],
+        )
+
+    async def list_traceability(
+        self,
+        generation_id: UUID,
+        *,
+        limit: int,
+        offset: int,
+        covered: bool | None = None,
+        relation_status: str | None = None,
+    ) -> tuple[list[TraceabilityRow], int]:
+        requirements = self._requirements_by_code(generation_id)
+        stories = self._stories_by_code(generation_id)
+        links = self._links(generation_id)
+        cases = self._sorted_cases(generation_id)
+        rows = [
+            TraceabilityRow(
+                requirement_id=requirement["id"],
+                code=code,
+                description=requirement["description"],
+                user_stories=[
+                    TraceStoryRow(id=stories[hu]["id"], code=stories[hu].get("code"))
+                    for hu, rf in sorted(links)
+                    if rf == code and hu in stories
+                ],
+                test_cases=[
+                    TraceCaseRow(
+                        id=case["id"], code=case["code"], title=case["title"],
+                        **self._relation(generation_id, code, case["code"]),
+                    )
+                    for case in cases
+                    if code in case.get("requirement_codes", [])
+                ],
+            )
+            for code, requirement in requirements.items()
+        ]
+        return select_traceability_page(
+            rows, limit=limit, offset=offset, covered=covered, relation_status=relation_status
+        )
