@@ -12,31 +12,65 @@ import type {
 import { documentService } from "./documentService";
 import { mapGeneration, mapRecentExecutions } from "./generationMappers";
 
-export interface StartGenerationInput {
+/** Configuración con la que se crea la generación. */
+export interface GenerationStartConfig {
+    semanticGrouping: boolean;
+}
+
+export interface StartGenerationInput extends GenerationStartConfig {
     /** Se sube con `POST /documents` antes de crear la generación. */
     file: File;
-    semanticGrouping: boolean;
 }
 
 export const generationService = {
     /**
-     * Sube el archivo (`POST /documents`) y crea la generación sobre él (`POST /generations`).
-     * Si la creación falla tras la subida, el documento queda registrado y es reutilizable
-     * (no hay rollback). `method_type` no se envía: aplica el valor por defecto del servidor.
+     * Arranque, paso 1: `POST /documents`. El arranque se parte en dos llamadas para que el hook
+     * conozca el `documentId` entre ambas y pueda limpiarlo si el usuario cancela (d-02).
      */
-    async startGeneration(input: StartGenerationInput): Promise<Generation> {
-        const documentId = await documentService.uploadDocument(input.file);
+    uploadDocument(file: File, signal?: AbortSignal): Promise<string> {
+        return documentService.uploadDocument(file, signal);
+    },
+
+    /**
+     * Arranque, paso 2: `POST /generations` (202) sobre un documento ya subido. Si falla sin
+     * cancelación, el documento queda registrado (no hay rollback). `method_type` no se envía:
+     * aplica el valor por defecto del servidor.
+     *
+     * Al cancelar el arranque, la limpieza es «consultar y luego borrar»: `listByDocument` y,
+     * solo si está vacía, `documentService.deleteDocument` (el 409 `DOCUMENT_IN_USE` cubre la
+     * carrera con el insert en vuelo).
+     */
+    async createGeneration(
+        documentId: string,
+        configuration: GenerationStartConfig,
+        signal?: AbortSignal,
+    ): Promise<Generation> {
         const body: CreateGenerationRequestDto = {
             document_id: documentId,
             configuration: {
-                semantic_clustering_enabled: input.semanticGrouping,
+                semantic_clustering_enabled: configuration.semanticGrouping,
             },
         };
         const dto = await request<GenerationDto>("/generations", {
             method: "POST",
             body,
+            signal,
         });
         return mapGeneration(dto);
+    },
+
+    /** `GET /generations?document_id=&limit=1`: ¿existe alguna generación sobre el documento? */
+    async listByDocument(documentId: string, signal?: AbortSignal): Promise<Generation[]> {
+        const params = new URLSearchParams({
+            document_id: documentId,
+            limit: "1",
+            offset: "0",
+        });
+        const list = await request<GenerationListDto>(
+            `/generations?${params}`,
+            { signal },
+        );
+        return list.items.map(mapGeneration);
     },
 
     /** `GET /generations/{id}`: alimenta el polling del progreso. */

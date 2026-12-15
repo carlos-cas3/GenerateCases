@@ -35,12 +35,14 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
   // Al crearse la generación no se navega: se recargan las recientes y la fila nueva es la señal.
   // Se recuerda la lista previa para no permitir otro envío hasta que llegue la actualizada.
   const [outdatedRecent, setOutdatedRecent] = useState<typeof recentExecutions>();
-  const handleStarted = useCallback(() => {
+  // También tras cancelar cuando la generación ya existía (d-02, rama 3): no se sigue, solo se
+  // recargan las recientes para que la fila aparezca.
+  const refreshRecent = useCallback(() => {
     setOutdatedRecent(recentExecutions);
     reloadRecent();
   }, [recentExecutions, reloadRecent]);
   const isRefreshingRecent = outdatedRecent === recentExecutions && !recentError;
-  const generation = useStartGeneration(handleStarted);
+  const generation = useStartGeneration(refreshRecent, refreshRecent);
 
   // Una sola generación a la vez (regla de interfaz, no garantía del backend): se deduce de las
   // recientes, que se refrescan solas mientras alguna siga activa.
@@ -79,6 +81,17 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
         </Alert>
       )}
 
+      {generation.notice && (
+        <Alert
+          severity={generation.notice.severity}
+          variant="outlined"
+          sx={{ mb: 3 }}
+          onClose={generation.dismissNotice}
+        >
+          {generation.notice.message}
+        </Alert>
+      )}
+
       <Box
         sx={{
           display: 'grid',
@@ -93,7 +106,8 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           semanticGrouping={semanticGrouping}
           onSemanticGroupingChange={setSemanticGrouping}
           onSubmit={handleSubmit}
-          isSubmitting={generation.isCreating}
+          phase={generation.phase}
+          onCancel={generation.cancel}
           submitDisabled={!!runningExecution || isRefreshingRecent}
           errorMessage={generation.error}
         />

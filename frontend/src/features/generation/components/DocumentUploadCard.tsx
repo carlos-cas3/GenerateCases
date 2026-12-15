@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -14,9 +14,15 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import { BaseCard } from '@/shared/components/BaseCard';
+import type { StartPhase } from '../hooks/useStartGeneration';
 
 const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'txt'] as const;
 const DEFAULT_MAX_SIZE_MB = 20;
+
+const PHASE_LABELS: Partial<Record<StartPhase, string>> = {
+  uploading: 'Subiendo documento…',
+  creating: 'Creando ejecución…',
+};
 
 export interface DocumentUploadCardProps {
   /** Archivo seleccionado (estado controlado por el padre). */
@@ -26,7 +32,14 @@ export interface DocumentUploadCardProps {
   onSemanticGroupingChange: (enabled: boolean) => void;
   /** Se invoca al pulsar «Generar casos de prueba». La lógica real vive en el padre. */
   onSubmit: () => void;
-  /** Una ejecución se está iniciando: bloquea el formulario y muestra un spinner. */
+  /**
+   * Fase del arranque. Si se pasa, decide etiquetas, bloqueo y el botón «Cancelar»;
+   * `isSubmitting` queda derivado (`phase !== 'idle'`).
+   */
+  phase?: StartPhase;
+  /** Cancela el arranque en curso. Sin él no se muestra el botón «Cancelar». */
+  onCancel?: () => void;
+  /** Una ejecución se está iniciando: bloquea el formulario y muestra un spinner (sin `phase`). */
   isSubmitting?: boolean;
   /** Deshabilita todo el formulario (p. ej. hay otra ejecución activa). */
   disabled?: boolean;
@@ -64,7 +77,9 @@ export function DocumentUploadCard({
   semanticGrouping,
   onSemanticGroupingChange,
   onSubmit,
-  isSubmitting = false,
+  phase,
+  onCancel,
+  isSubmitting: isSubmittingProp = false,
   disabled = false,
   submitDisabled = false,
   errorMessage,
@@ -77,6 +92,33 @@ export function DocumentUploadCard({
   const switchHelpId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  const isSubmitting = phase ? phase !== 'idle' : isSubmittingProp;
+  const isCancelling = phase === 'cancelling';
+  const showCancel = !!onCancel && isSubmitting;
+  const submitLabel = phase
+    ? (PHASE_LABELS[phase] ?? 'Generar casos de prueba')
+    : isSubmitting
+      ? 'Iniciando generación…'
+      : 'Generar casos de prueba';
+  const showSpinner = phase ? phase === 'uploading' || phase === 'creating' : isSubmitting;
+
+  // Al desaparecer «Cancelar» el foco no se pierde: va al botón principal o, si está
+  // deshabilitado, al contenedor de la tarjeta.
+  useEffect(() => {
+    if (isSubmitting || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    if (submitRef.current && !submitRef.current.disabled) submitRef.current.focus();
+    else contentRef.current?.focus();
+  }, [isSubmitting]);
+
+  const handleCancel = () => {
+    restoreFocus.current = true;
+    onCancel?.();
+  };
 
   const locked = disabled || isSubmitting;
   const canSubmit = !!file && !validationError && !locked && !submitDisabled;
@@ -120,7 +162,12 @@ export function DocumentUploadCard({
       description="Sube un documento con historias de usuario y genera casos de prueba funcionales con un modelo de lenguaje."
       sx={sx}
     >
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, flex: 1 }}>
+      <Box
+        ref={contentRef}
+        tabIndex={-1}
+        aria-busy={isSubmitting}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, flex: 1, outline: 'none' }}
+      >
         {notice && (
           <Alert severity="info" variant="outlined">
             {notice}
@@ -260,17 +307,32 @@ export function DocumentUploadCard({
           />
         </Box>
 
-        <Box sx={{ mt: 'auto' }}>
+        <Box sx={{ mt: 'auto', display: 'flex', gap: 1.5 }}>
           <Button
+            ref={submitRef}
             fullWidth
             variant="contained"
             size="large"
             disabled={!canSubmit}
             onClick={onSubmit}
-            startIcon={isSubmitting ? <CircularProgress size={18} color="inherit" /> : undefined}
+            startIcon={showSpinner ? <CircularProgress size={18} color="inherit" /> : undefined}
+            sx={{ flex: 1 }}
           >
-            {isSubmitting ? 'Iniciando generación…' : 'Generar casos de prueba'}
+            {submitLabel}
           </Button>
+          {showCancel && (
+            <Button
+              variant="outlined"
+              color="error"
+              size="large"
+              onClick={handleCancel}
+              disabled={isCancelling}
+              aria-label="Cancelar la generación en curso"
+              sx={{ flexShrink: 0 }}
+            >
+              {isCancelling ? 'Cancelando…' : 'Cancelar'}
+            </Button>
+          )}
         </Box>
       </Box>
     </BaseCard>
