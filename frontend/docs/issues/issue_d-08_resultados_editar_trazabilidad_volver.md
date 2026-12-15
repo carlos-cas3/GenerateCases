@@ -1,6 +1,6 @@
 # Issue d-08 — Resultados: quitar «Editar», ficha «Trazabilidad de los resultados» en blanco y volver unificado
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-06, d-07 y d-09; implementar
 > en esta misma rama (un solo `git pull` para la serie). La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.
@@ -314,13 +314,14 @@ Checklist manual:
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-7) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; salida real en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
-- [ ] Checklist §7 corrido (acciones de Resultados, ficha en blanco en sus estados, volver
-      comparado con el pipeline).
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
-      revisión (si trabaja en otra máquina, commit y push antes de devolver).
+- [x] Objetivos §3 (1-7) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; salida real en §13.
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
+- [x] Checklist §7 corrido (acciones de Resultados, ficha en blanco en sus estados, volver
+      comparado con el pipeline). API simulada, ver §13.3.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver). Commit en
+      `issue_d-01`, **sin push**.
 - [ ] Revisión visual del responsable; solo él pasa a ✅.
 
 ## 11. Referencias
@@ -344,6 +345,65 @@ Checklist manual:
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run
-build` y `npm run lint`, checklist de §7 marcado y cualquier desviación o brecha respecto al
-diseño.)_
+**2026-12-14: implementado en `issue_d-01` (sin push). Pendiente de revisión del responsable.**
+
+### 13.1 Commits
+
+| Paso §7.1 | Commit | Contenido |
+|---|---|---|
+| 1. Base | no se repite | Los .md de la serie ya estaban en `00829a3`. |
+| 2. d-06 | `ceccd51` | Retiro de la Comparación (toca `HistoryPage` y `ExecutionHistoryTableCard`). |
+| d-07 | `64451a4` | Historial de generaciones (solo `features/generation`). |
+| 3. d-08 | este commit | Quitar «Editar», ficha en blanco, `BackButton` compartido y este §13. |
+
+Tras d-06, las líneas de `HistoryPage` y `ExecutionHistoryTableCard` se habían desplazado y se localizaron por texto. Todo lo descrito en §2 seguía presente; ninguna diferencia de contenido.
+
+### 13.2 Build y lint (salida real)
+
+`npm run lint` → `eslint .` sin avisos ni errores.
+
+`npm run build` → `✓ 797 modules transformed`, `✓ built in 749ms` (tras d-07: 800). Salen del grafo los módulos de `ExecutionDetailHeader`, `ExecutionFailureCard` y `TraceabilityResults`, que ya no se renderizan, y entra `BackButton`.
+
+| Chunk | Tras d-07 kB / gzip | Después kB / gzip |
+|---|---|---|
+| history | 26.69 / 8.59 | 20.23 / 6.85 |
+| vendor-mui | 368.63 / 113.52 | 368.39 / 113.40 |
+| generation | 29.98 / 9.30 | 29.93 / 9.29 |
+| index (inicial) | 26.80 / 9.84 | 26.80 / 9.84 |
+| resto | sin cambio | sin cambio |
+
+### 13.3 Cómo se verificó
+
+Montaje de d-06 §13.3: Vite 5173, Chrome headless con `playwright-core` y la API simulada con `__fixtures__`. Resultado: 28/28 comprobaciones en verde. Los únicos errores de consola fueron los 404 y fallos de red provocados.
+
+### 13.4 Checklist §7
+
+- [x] 1. **Acciones de Resultados:** cada fila tiene exactamente tres botones (Ver resultados, Descargar, Eliminar), sin «Editar» ni `EditOutlinedIcon`. Con 2 marcadas, «Ver resultados» queda gris con el tooltip «Disponible solo con una ejecución a la vez» y Descargar/Eliminar anuncian el lote. `grep -rn "Editar\|onEdit" src/features/history` no da resultados.
+- [x] 2. **Ver resultados → ficha:** desde filas completada, fallida, cancelada y en curso navega a `/results/:id`. El texto de `<main>` es exactamente «Trazabilidad de los resultados»: un solo H1, sin tablas, alertas, chips ni tarjetas.
+- [x] 3. **Volver unificado:**
+  - En la ficha, `IconButton` sin texto con `aria-label` y tooltip «Volver a resultados», en la fila del H1 y a su izquierda. Clic → `/results`.
+  - El pipeline conserva el aria y el tooltip «Volver al historial de generaciones».
+  - Las clases MUI y el estilo calculado (40×40 px, `edgeStart`, margen −12 px, color y padding) son idénticos en ambas vistas.
+  - El CTA de texto del `EmptyState` del pipeline sigue igual.
+- [x] 4. **Estados de la ficha:**
+  - Un id inexistente muestra el H1 + el bloque «Ejecución no encontrada» / «La ejecución ya no existe.».
+  - Con la red cortada, `Alert` con «Reintentar»; al reintentar con red vuelve la ficha en blanco.
+  - F5 en `/results/:id` funciona, y `/history/:id` redirige a `/results/:id`.
+- [x] 5. **Pipeline:** «Ver resultados» lleva a la misma ficha en blanco. Descargar y Cancelar del pipeline no se tocaron. El modal de descarga del pipeline se probó en d-07 §13.4.
+- [x] 6. **Build y greps:** lint y build verdes; los greps de `Editar`/`onEdit` en `history` y de `'Resultado de la ejecución'` en `src` no dan resultados.
+
+### 13.5 Desviaciones y decisiones (consultables)
+
+- **O-1:** se conservan los estados mínimos: skeleton bajo el H1, `Alert` con Reintentar y bloque «no encontrada».
+  - El título del bloque «no encontrada» pasa de `h1` a `h2` (variante `h6`), para que la página no tenga dos H1 ahora que el H1 fijo es `TRACEABILITY_LABEL`.
+  - Sus textos («Ejecución no encontrada»…) quedan para d-09.
+- **O-2:** `shared/components/BackButton.tsx` con props `{ onBack, label }`.
+- **O-3:** el botón va en la misma fila flex que el H1 (`gap: 1.5`, `mb: 3`), sin el `mb: 2` anterior.
+- **`ExecutionPage`:**
+  - el texto del pipeline se guarda en la constante `BACK_LABEL`;
+  - `ArrowBackRoundedIcon`, `IconButton` y `Tooltip` siguen importados porque los usan el CTA del `EmptyState` y otros controles.
+- **`ExecutionHistoryTableCard`:** además de lo de §5.1, se quitó `"warning"` del tipo `color` de `ActionButton` y «amarillo = editar» de su comentario, porque solo servían a «Editar».
+- **Componentes conservados sin renderizar (D-4):** `ExecutionDetailHeader`, `ExecutionFailureCard` y `TraceabilityResults` siguen en el repo. `toExecutionDetail` (`history/utils/executionDetail.ts`) también queda sin consumidor, porque solo lo usaba la ficha; se conserva para el d-X de trazabilidad.
+- **Comportamiento heredado:** la ficha sigue usando `useExecutionProgress`, que para una generación en curso continúa sondeando aunque no se pinte nada. Es lo mismo que antes; se revisará con el contenido de trazabilidad.
+- **d-05:** su checklist §7 punto 13 (buscador de la ficha) y su §13.4 punto 10 (ficha cancelada con resumen parcial) quedan sin objeto con D-2. Anotarlo al cerrar la revisión de d-05.
+- **«No se toca»:** intacto. 7 archivos, todos de §6.

@@ -21,6 +21,7 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import LinkOffRoundedIcon from "@mui/icons-material/LinkOffRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SyncProblemRoundedIcon from "@mui/icons-material/SyncProblemRounded";
+import { BackButton } from "@/shared/components/BackButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
@@ -44,6 +45,7 @@ export interface ExecutionPageProps {
 }
 
 const PAGE_SX = { py: { xs: 3, md: 5 } } as const;
+const BACK_LABEL = "Volver al historial de generaciones";
 const BAND_SX = { p: { xs: 2, sm: 2.5 }, borderRadius: "14px", borderColor: "divider" } as const;
 
 /** Estado de página sin ejecución que mostrar (no disponible o primera carga fallida). */
@@ -121,16 +123,6 @@ function ConnectionIndicator({
                 </IconButton>
             </Tooltip>
         </Box>
-    );
-}
-
-function BackButton({ onBack }: { onBack: () => void }) {
-    return (
-        <Tooltip title="Volver al historial de generaciones">
-            <IconButton onClick={onBack} aria-label="Volver al historial de generaciones" edge="start">
-                <ArrowBackRoundedIcon />
-            </IconButton>
-        </Tooltip>
     );
 }
 
@@ -328,7 +320,7 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
         return (
             <Container maxWidth="xl" sx={PAGE_SX}>
                 <Box sx={{ mb: 3 }}>
-                    <BackButton onBack={onBack} />
+                    <BackButton onBack={onBack} label={BACK_LABEL} />
                 </Box>
                 <EmptyState
                     icon={<CloudOffRoundedIcon aria-hidden />}
@@ -353,7 +345,7 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
                 component="header"
                 sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, mb: 3, minWidth: 0 }}
             >
-                <BackButton onBack={onBack} />
+                <BackButton onBack={onBack} label={BACK_LABEL} />
                 <Box sx={{ minWidth: 0, flex: "1 1 14rem" }}>
                     {generation ? (
                         <>

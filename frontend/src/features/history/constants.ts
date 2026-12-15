@@ -5,7 +5,7 @@ import type { HistoryFilters, SortDirection, SortKey, SortState } from './types'
 export const HISTORY_STATUS_LABEL = STATUS_LABEL;
 
 /** Título de la ficha de resultados (`/results/:id`): se renombra solo aquí. */
-export const TRACEABILITY_LABEL = 'Resultado de la ejecución';
+export const TRACEABILITY_LABEL = 'Trazabilidad de los resultados';
 
 export const PAGE_SIZE_OPTIONS = [5, 10] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];

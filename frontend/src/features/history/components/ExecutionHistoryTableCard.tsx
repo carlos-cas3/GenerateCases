@@ -18,7 +18,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
@@ -52,7 +51,6 @@ export interface ExecutionHistoryTableCardProps {
     onClearSelection: () => void;
 
     onView: (record: ExecutionRecord) => void;
-    onEdit: (record: ExecutionRecord) => void;
     /** Pide confirmar la eliminación de las ejecuciones indicadas (la fila o toda la selección). */
     onDeleteRequest: (targets: ExecutionRecord[]) => void;
     /** Pide descargar las ejecuciones indicadas (la fila o toda la selección). */
@@ -146,8 +144,8 @@ interface ActionButtonProps {
     onClick: () => void;
     disabled?: boolean;
     disabledReason?: string;
-    /** Verde = ver, amarillo = editar, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
-    color?: "default" | "primary" | "success" | "warning" | "error";
+    /** Verde = ver, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
+    color?: "default" | "primary" | "success" | "error";
 }
 
 function ActionButton({
@@ -208,7 +206,6 @@ export function ExecutionHistoryTableCard({
     onToggleSelect,
     onClearSelection,
     onView,
-    onEdit,
     onDeleteRequest,
     onDownloadRequest,
     isDownloadBusy = false,
@@ -217,7 +214,7 @@ export function ExecutionHistoryTableCard({
     onRetry,
     sx,
 }: ExecutionHistoryTableCardProps) {
-    // Ver y Editar son de a una ejecución: se bloquean (y quedan grises) con 2 o más seleccionadas.
+    // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
     const singleOnlyReason = "Disponible solo con una ejecución a la vez";
 
@@ -508,23 +505,6 @@ export function ExecutionHistoryTableCard({
                                                             }
                                                             onClick={() =>
                                                                 onView(record)
-                                                            }
-                                                        />
-                                                        <ActionButton
-                                                            label="Editar"
-                                                            ariaLabel={`Editar ${rowLabel}`}
-                                                            icon={
-                                                                <EditOutlinedIcon fontSize="small" />
-                                                            }
-                                                            color="warning"
-                                                            disabled={
-                                                                multiSelection
-                                                            }
-                                                            disabledReason={
-                                                                singleOnlyReason
-                                                            }
-                                                            onClick={() =>
-                                                                onEdit(record)
                                                             }
                                                         />
                                                         <ActionButton

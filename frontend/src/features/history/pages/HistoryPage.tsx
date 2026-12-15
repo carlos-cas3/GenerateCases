@@ -17,11 +17,10 @@ import { toggleId } from "../utils/selection";
 export interface HistoryPageProps {
     /** La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes). */
     onView?: (record: ExecutionRecord) => void;
-    onEdit?: (record: ExecutionRecord) => void;
 }
 
 /** Orquesta header, filtros, tabla y modal de eliminación. */
-export function HistoryPage({ onView, onEdit }: HistoryPageProps) {
+export function HistoryPage({ onView }: HistoryPageProps) {
     const { records, isLoading, error, reload, remove } = useExecutions();
     const query = useHistoryQuery(records);
 
@@ -159,9 +158,8 @@ export function HistoryPage({ onView, onEdit }: HistoryPageProps) {
                         setSelectedIds((ids) => toggleId(ids, record.id))
                     }
                     onClearSelection={() => setSelectedIds([])}
-                    // «Ver resultados» y «Editar» los conecta quien compone la página (ver app/HistoryRoute.tsx).
+                    // «Ver resultados» lo conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
-                    onEdit={(record) => onEdit?.(record)}
                     onDeleteRequest={requestDelete}
                     onDownloadRequest={requestDownload}
                     isDownloadBusy={downloads.isBusy}

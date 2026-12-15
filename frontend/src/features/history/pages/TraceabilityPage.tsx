@@ -5,12 +5,9 @@ import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import { useExecutionProgress } from "@/features/generation";
-import { ExecutionDetailHeader } from "../components/ExecutionDetailHeader";
-import { ExecutionFailureCard } from "../components/ExecutionFailureCard";
-import { TraceabilityResults } from "../components/TraceabilityResults";
-import { toExecutionDetail } from "../utils/executionDetail";
+import { BackButton } from "@/shared/components/BackButton";
+import { TRACEABILITY_LABEL } from "../constants";
 
 export interface TraceabilityPageProps {
     /** Identificador de la ejecución (viene de la ruta). */
@@ -19,8 +16,9 @@ export interface TraceabilityPageProps {
 }
 
 /**
- * Ficha de resultados de una ejecución, de solo lectura. No es el pipeline: el seguimiento por
- * etapa vive en la vista de Generación.
+ * Ficha «Trazabilidad de los resultados» (`/results/:id`). Por ahora queda en blanco: solo volver y
+ * el título; su contenido se definirá en otro issue. Se consulta la generación únicamente para
+ * distinguir carga, error de red y enlace roto (404/400).
  */
 export function TraceabilityPage({
     executionId,
@@ -32,21 +30,18 @@ export function TraceabilityPage({
         executionId,
         setGoneMessage,
     );
-    const detail = generation ? toExecutionDetail(generation) : null;
-    const isFinished =
-        generation?.status === "completed" ||
-        generation?.status === "failed" ||
-        generation?.status === "cancelled";
 
     return (
         <Container maxWidth="xl" sx={{ py: { xs: 3, md: 5 } }}>
-            <Button
-                startIcon={<ArrowBackRoundedIcon />}
-                onClick={onBack}
-                sx={{ mb: 2 }}
+            <Box
+                component="header"
+                sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3 }}
             >
-                Volver a resultados
-            </Button>
+                <BackButton onBack={onBack} label="Volver a resultados" />
+                <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+                    {TRACEABILITY_LABEL}
+                </Typography>
+            </Box>
 
             {isLoading && (
                 <Box aria-busy="true">
@@ -73,8 +68,8 @@ export function TraceabilityPage({
             {!isLoading && !error && !generation && (
                 <Box>
                     <Typography
-                        variant="h5"
-                        component="h1"
+                        variant="h6"
+                        component="h2"
                         sx={{ fontWeight: 700 }}
                     >
                         Ejecución no encontrada
@@ -84,26 +79,6 @@ export function TraceabilityPage({
                             `No existe una ejecución con el identificador «${executionId}».`}
                     </Typography>
                 </Box>
-            )}
-
-            {generation && detail && (
-                <>
-                    <ExecutionDetailHeader execution={detail} />
-                    {generation.status === "failed" && (
-                        <ExecutionFailureCard
-                            failure={detail.failure}
-                            sx={{ height: "auto", mb: 3 }}
-                        />
-                    )}
-                    {isFinished ? (
-                        <TraceabilityResults generation={generation} />
-                    ) : (
-                        <Alert severity="info" variant="outlined">
-                            Aún no hay resultados. El seguimiento en vivo está en
-                            la vista de Generación.
-                        </Alert>
-                    )}
-                </>
             )}
         </Container>
     );
