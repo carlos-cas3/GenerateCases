@@ -1,6 +1,6 @@
 # Issue d-05 — Acciones en el Historial de generaciones y en el pipeline: descarga por etapas, cancelar, refresco y rutas coherentes
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `1038309`; incluye el renombre visible de las
 > vistas a «Historial de generaciones» y «Resultados» del 2026-12-14, aún sin commit en el
 > árbol al redactar). La rama no se asume: confirmar con `git branch -r --contains <commit>`
@@ -708,13 +708,13 @@ backend. En desarrollo local, F9-05 antes que la parte de cancelación de d-05.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-11) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; tabla de chunks en §13 (inicial sin la lib ZIP).
-- [ ] Diff acotado a §6; «No se toca» intacto (`git status` y `git diff --stat`).
-- [ ] Checklist §7 corrido (con backend local; para cancelar, F9-05 o la brecha declarada en
-      §13 sin marcar ese punto como verificado).
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
-      revisión (si trabaja en otra máquina, commit y push antes de devolver).
+- [x] Objetivos §3 (1-11) verificados; evidencia en §13.
+- [x] `npm run lint` y `npm run build` verdes; tabla de chunks en §13 (inicial sin la lib ZIP).
+- [x] Diff acotado a §6 salvo las desviaciones declaradas en §13.5; «No se toca» intacto (`git status` y `git diff --stat`).
+- [x] Checklist §7 corrido (con backend local; para cancelar, F9-05 o la brecha declarada en
+      §13 sin marcar ese punto como verificado). F9-05 estaba disponible (backend en memoria); los puntos 7 y 13 solo en parte, ver §13.4.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver). Commits en `issue_d-01`, **sin push**.
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
@@ -749,6 +749,101 @@ backend. En desarrollo local, F9-05 antes que la parte de cancelación de d-05.
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run
-build` y `npm run lint`, tabla de chunks antes/después, checklist de §7 marcado y cualquier
-desviación o brecha respecto al diseño; si F9-05 no estaba disponible, decirlo explícito.)_
+**2026-12-14 — implementado en `issue_d-01` (sin push), pendiente de revisión del responsable.**
+
+### 13.1 Commits (sobre `18e9952`)
+
+| Paso §7.1 | Commit | Contenido |
+|---|---|---|
+| 1. Base | — (no se repite) | El árbol estaba limpio: renombre de vistas, este issue y los ajustes de F9-05/d-02 ya estaban en `c6766fe` + `18e9952`. |
+| 2. Backend | `b858ee2` feat(backend): F9-05 | Cancelación cooperativa, `POST /generations/{id}/cancel`, DDL, OpenAPI y tests. Detalle en el §11 de F9-05. |
+| 3a | `d19a72b` | Estado `cancelled`: tipos, DTO, mapeo (`methodType`, `cancelledAt`, helper `isCancelling`), `statusConfig`, `StatusIcon`, `emptyStageText`, `cancelGeneration`. |
+| 3b | `fda454a` | Rutas `/generations*` y `/results*`, `LegacyRedirects` con `replace`, navegación y O-3. |
+| 3c | `d676f2c` | `fflate` con import dinámico, `generationExport.ts`, `useGenerationDownload`, diálogos de descarga y de cancelación. |
+| 3d | `d30eacd` | Lista: checkbox, barra de selección, acciones de fila, cabecera en dos bloques, refresco visible. |
+| 3e | `12d82f7` | `ExecutionPage` (Ver resultados, Descargar y Cancelar), `ExecutionRoute`, ficha `cancelled` y ajuste de radio en la barra de selección. |
+| 3f | este commit | §10 y §13 de este issue. |
+
+Cada sub-commit compila (`tsc -b` y lint verdes antes de cada uno).
+
+### 13.2 Build y lint (salida real)
+
+`npm run lint` → `eslint .` sin avisos ni errores. `npm run build` → `✓ 852 modules transformed`,
+`✓ built in 1.69s` (antes: 842 módulos).
+
+| Chunk | Antes kB / gzip | Después kB / gzip |
+|---|---|---|
+| **index (inicial)** | 26.46 / 9.85 | 27.51 / 10.06 |
+| vendor-mui | 397.07 / 122.95 | 399.93 / 123.69 |
+| vendor-react | 312.54 / 98.70 | 312.54 / 98.70 |
+| generation | 28.20 / 8.78 | 29.98 / 9.31 |
+| history | 28.11 / 9.06 | 28.09 / 9.02 |
+| comparison | 19.77 / 6.46 | 19.77 / 6.47 |
+| GenerationsRoute | 6.37 / 2.61 | 10.66 / 4.04 |
+| stageProgress | 0.20 / 0.15 | 7.89 / 3.34 |
+| **browser (fflate, nuevo)** | — | 9.29 / 4.66 |
+| ExecutionRoute | 0.29 / 0.22 | 0.32 / 0.24 |
+| resto (runtime, textSearch, ExecutionDetailRoute, HistoryRoute, useComparisonSelection) | sin cambio | sin cambio |
+
+- La librería ZIP está solo en `browser-*.js`. Se carga con `import("./browser-….js")` desde el
+  chunk compartido. Ni `dist/index.html` ni `index-*.js` la referencian (grep). El +1.05 kB
+  del inicial viene de rutas, redirecciones y vocabulario, no de fflate.
+- Rolldown llama `stageProgress` al chunk compartido entre la lista y el pipeline (diálogos,
+  exportación, mapeo). Por eso pasa de 0.20 a 7.89 kB: es un nombre de chunk, no crecimiento
+  de `stageProgress.ts`.
+
+### 13.3 Cómo se verificó
+
+Backend real (`create_app`) con repositorios **en memoria** y etapas stub de 4 s
+(`pipeline_stages="stub"`). No se tocó Supabase. Se sembraron 9 generaciones desde
+`__fixtures__`: completadas con y sin clustering, fallida en P4, dos canceladas (una con
+resumen parcial y otra sin resumen) y relleno para paginar. Vite en local con el proxy `/api`.
+Chrome se manejó con playwright-core desde un script fuera del repo. Los ZIP se abrieron con
+`unzipSync` de fflate y se compararon con `GET /generations/{id}`. No se abrieron con el
+Explorador ni con 7-Zip. Los únicos errores de consola fueron los 404/409/400/`ERR_FAILED`
+provocados a propósito.
+
+### 13.4 Checklist §7
+
+- [x] 1. Cabecera: dos bloques; «Actualizar» de 42 px, alineado a la derecha también a 380 px de ancho (captura).
+- [x] 2. Refresco: barra, `aria-busy=true`, filas visibles (5), tabla con `pointer-events:none`, botón deshabilitado con «Actualizando…» e icono girando (0.8 s). Duró 693 ms con respuesta inmediata y 2028 ms con la petición retrasada 1.5 s. No aparece en la carga inicial. Con `prefers-reduced-motion` no hay animación.
+- [x] 3. Selección: 1 y varias filas; se conserva al cambiar de página y al filtrar; «Limpiar selección» la vacía.
+- [x] 4. Modal: «Todo» marcado con 8 casillas; desmarcar Todo deshabilita confirmar; marcar P4 deja el maestro indeterminado; con 7 destinos muestra «y 2 más…».
+- [x] 5. ZIP con Todo: `generacion_historias-de-nandu-version-2_<id8>.zip` (nombre con «Ñ», tildes y guion largo saneado) con `manifest`, `configuracion` y `p1`…`p6`. `configuracion.json` = `{semanticClusteringEnabled, methodType}`. `runtimeInfo` de P6 idéntico al de la API. `cancelledAt: null`. Comprobado con fflate, no con el Explorador ni 7-Zip.
+- [x] 6. Subconjunto Configuración + P4 → solo `configuracion.json`, `manifest.json` y `p4.json`.
+- [~] 7. Lote: 3 generaciones de documentos distintos → `generaciones_3_<fecha>.zip` con 3 carpetas × 8 archivos. Red cortada (todas las peticiones de detalle abortadas) → error en el diálogo y ningún archivo. Esto último se probó con 1 destino, no con un lote. No se probó un lote con dos documentos del mismo nombre (la carpeta se distingue por `<id8>`).
+- [x] 8. Cancelar en la lista: X gris en final con su tooltip; X roja en activa; «Volver» no envía nada; error de red → alerta en el diálogo, que sigue abierto; confirmar → `POST …/cancel` (202), aviso, «Cancelando…» y X deshabilitada; tras «Actualizar» → «Cancelada» y X gris.
+- [x] 9. Cancelar en el pipeline: «Cancelando…» sin volver al esqueleto; el polling sigue hasta «Cancelada» y luego no hay más peticiones (3 s sin tráfico); botón gris. 409 y 404 simulados → aviso «La generación ya no está en ejecución.». Estado «no disponible» → sin acciones.
+- [x] 10. «Ver resultados»: no aparece en una activa; navega a `/results/:id` desde una completada, una fallida y una cancelada. Ficha cancelada: «Cancelada el …», resumen parcial, etapas en espera, sin tarjeta de fallo. La cancelada sin resumen muestra «La ejecución no publicó resumen.».
+- [x] 11. Filtro «Canceladas» en `/generations` y `/results`; chips y etapa «Cancelada»; el detalle de una etapa cancelada abre bien.
+- [x] 12. Rutas: `/generation`, `/generation/:id`, `/history`, `/history/:id` y una desconocida redirigen y conservan el id; F5 se mantiene; el ítem activo del topbar es el correcto; los dos «Volver» caen en las listas nuevas. El grep de `'/history` y `'/generation` fuera de `paths.ts`/`LegacyRedirects` no da resultados.
+- [~] 13. Regresión: Resultados (tabla, descarga simulada, eliminar una cancelada, «Ver resultados» de fila); portada («Ver detalles» y «Generar casos de prueba» → «Ver ejecución»); pipeline y modal de etapa; `/comparison` abre. En «Comparar» solo se comprobó que el botón aparece al seleccionar, no la navegación; el buscador de la ficha `/results/:id` no se probó aparte.
+- [x] 14. Lint y build verdes; tabla en §13.2.
+
+### 13.5 Desviaciones respecto a §6 (todas consultables)
+
+- **Archivos fuera de la tabla §6:**
+  - `app/LegacyRedirects.tsx` (nuevo): redirecciones con parámetro, sacadas de `routes.tsx`.
+  - `history/types.ts` y `history/utils/executionDetail.ts`: añaden `cancelledAt` a la ficha para poder mostrar «Cancelada el …» (§5.5).
+  - `history/constants.ts`: O-3.
+- **Los diálogos llaman al servicio:**
+  - `ConfirmCancelGenerationDialog` hace el `POST` y devuelve `{severity, message}`.
+  - `GenerationDownloadDialog` contiene `useGenerationDownload`.
+
+  Las páginas solo abren, cierran y recargan, y no se duplica la lógica entre lista y pipeline.
+- **Helper `isCancelling(generation)`** en `generationMappers.ts`: estado activo + `cancelledAt` presente. `isActiveStatus` no cambia.
+- **Pipeline:** como `useAsyncData` (no se toca) vacía los datos en `reload()`, `ExecutionPage` conserva la última generación para no volver al esqueleto al recargar tras cancelar.
+- **Lista:** «Actualizar» (animado) y «Reintentar» (recarga simple tras error) son handlers separados. La recarga tras cancelar no anima.
+- **O-1…O-5 adoptados con su recomendación.** O-3: H1 «Resultado de la ejecución».
+- **«No se toca»:** intacto según `git diff 18e9952 --stat`.
+
+### 13.6 Pendiente / riesgos para desplegar
+
+- **DDL de F9-05 sin aplicar en Supabase** (manual). Hasta aplicarlo, `/cancel` responde 500 y el resto del servicio funciona. Orden de despliegue (§7.1): primero este frontend o los dos en la misma ventana, después el backend.
+- No se corrieron los tests de integración contra Supabase real (solo la suite: `799 passed, 15 deselected`).
+- El fallback SPA de Vercel para las rutas nuevas y las redirecciones con F5 en producción no se verificó; solo en Vite local.
+- **Límites del ZIP:**
+  - Pide en paralelo el detalle de todas las seleccionadas (hasta 100) y arma el ZIP en memoria del navegador.
+  - Si falla una, no se descarga nada.
+  - Solo contiene resumen y datos agregados por etapa; no incluye HU, RF, clústeres ni casos, que no tienen endpoint (§2.4).
+- La lista no sondea: «Cancelando…» pasa a «Cancelada» al pulsar «Actualizar» o volver a entrar (§12).
