@@ -1,21 +1,25 @@
 # Issue d-07-v2 — Descarga en lote: alcance visible por sección con contador resumido X/Y
 
 > **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
-> **Rama:** `issue_d-01` — aquí viven d-01…d-09 y este issue; la implementación de la serie
-> está solo en `origin/issue_d-01`. Implementar sobre esta rama o una que la incluya. Al
-> redactarlo hay cambios sin commitear en el árbol (cabeceras de d-06…d-09 pasadas a ✅);
-> ver §7.1.
+> **Rama:** la documentación vive en `issue_d-01-docs` (provisional, empujada a
+> `origin/issue_d-01-docs`; el responsable la fusionará en `issue_d-01`). El commit base
+> `6348bff` trae las cabeceras ✅ de d-06…d-09, este issue y d-01-v4; `0d474b4` añade d-12.
+> El código de esta rama es idéntico al de `issue_d-01` (`501fbfe`). Implementar sobre
+> `issue_d-01-docs` (o una rama que la incluya) con el commit de implementación encima; el
+> commit base de documentación ya existe, no se rehace (§7.1).
 > **Numeración:** d-07-v2 es la segunda iteración del ajuste de descarga de d-07 (cerrado
-> ✅ en la revisión de 2026-12-14). NO consume d-11 (siguiente libre) ni d-10 (redactado
-> para la ficha de trazabilidad). Comprobado el 2026-12-14 en todas las ramas remotas: no
+> ✅ en la revisión de 2026-12-14). NO consume d-11 (reservado en `d-10` §12 para la
+> limpieza de componentes huérfanos) ni d-12 (vista Documentos, redactado en esta misma
+> rama). Comprobado el 2026-12-14 en todas las ramas remotas: no
 > existe d-07-v2. Relacionado: issue GitHub **#92** («Agregar que al descargar cada etapa
 > si están en diferentes poder diferenciar las descargas cuando sea múltiple»), mismo
 > pedido; este issue lo cubre y puede enlazarse al cerrar.
 > **Prioridad:** media · **Depende de:** d-07 (✅ cerrado; define la unión y la descarga
 > honesta) y d-05 (modal de descarga). No depende de backend.
 > **Tipo:** presentación (sin backend; sin cambios en el ZIP ni en la lógica de datos)
-> **Nota de uso:** §2 es la recolección hecha al redactar (refs verificadas sobre
-> `issue_d-01` HEAD `501fbfe` el 2026-12-14). Quien implementa contrasta §2 con el árbol
+> **Nota de uso:** §2 es la recolección hecha al redactar (refs verificadas sobre la base
+> `501fbfe`, código idéntico al de esta rama, el 2026-12-14). Quien implementa contrasta §2
+> con el árbol
 > vivo antes de tocar; si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en
 > silencio. Sin sistema de fases (convención del frontend, 2026-12-10): el estado
 > 🔲/🟡/✅ vive solo en esta cabecera.
@@ -47,7 +51,7 @@ etapas llegó cada generación sin llenar el modal de información cuando se des
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Refs verificadas sobre `issue_d-01` (HEAD `501fbfe`) el 2026-12-14.
+Refs verificadas sobre la base `501fbfe` (código idéntico en `issue_d-01` y `issue_d-01-docs`) el 2026-12-14.
 
 - **El modal** (`features/generation/components/GenerationDownloadDialog.tsx`):
   - Lista de generaciones a descargar: nombres + fecha, hasta `MAX_LISTED = 5` y luego «y
@@ -259,11 +263,11 @@ Checklist manual (con los fixtures y un mock de solo lectura, o backend local):
 
 ### 7.1 Orden de trabajo y de commits
 
-1. **Commit base de documentación** (si aún no está): cabeceras de d-06…d-09 en ✅ (ya
-   editadas en el árbol al redactar) + este issue + d-01-v4, sin mezclar con
-   implementación.
-2. **Implementación d-07-v2 en commit propio** (o sub-commits que compilen), después del
-   commit base. `git show --stat` debe poder compararse contra §6/«No se toca».
+1. **Documentación ya commiteada en esta rama:** `6348bff` (cabeceras ✅ de d-06…d-09,
+   este issue y d-01-v4) y `0d474b4` (d-12, de otra pasada). No crear otro commit base ni
+   tocar esos .md, salvo este issue al pasar a 🟡 y llenar §13.
+2. **Implementación d-07-v2 en commit propio** (o sub-commits que compilen), encima de
+   `0d474b4`. `git show --stat` debe poder compararse contra §6/«No se toca».
 3. **d-01-v4 va en commit aparte** (`StageDetailDialog.tsx`, `stageDetail.ts`; no se
    solapa con este issue). El orden entre ambos es indiferente, pero no se mezclan.
 
@@ -326,7 +330,7 @@ Checklist manual (con los fixtures y un mock de solo lectura, o backend local):
 | Issue relacionado | GitHub #92 «Agregar que al descargar cada etapa si están en diferentes poder diferenciar las descargas cuando sea múltiple» |
 | Sin runner | `frontend/package.json:6-11` |
 
-## 12. Pendientes para la serie (d-11+; NO en este issue)
+## 12. Pendientes para la serie (d-13+; NO en este issue)
 
 - Si más adelante se pide un resumen de alcance del lote (p. ej. «7 hasta P6 · 3 hasta P4 ·
   2 hasta P2»), va como issue nuevo; este issue solo añade el contador por sección.

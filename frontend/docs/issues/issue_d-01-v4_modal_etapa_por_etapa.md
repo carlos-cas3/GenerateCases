@@ -1,23 +1,25 @@
 # Issue d-01-v4 — Detalle de etapa: bloques propios por etapa, sección «Parámetros» y JSON aislado
 
 > **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
-> **Rama:** `issue_d-01` — aquí viven d-01, d-01-v2, d-01-v3, d-06…d-09 y este issue; la
-> implementación de la serie está solo en `origin/issue_d-01`. Implementar sobre esta rama o
-> una que la incluya; el .md se escribe aquí junto a los demás issues de la serie. Al
-> redactarlo hay cambios sin commitear en el árbol (cabeceras de d-06…d-09 pasadas a ✅);
-> ver §7.1.
+> **Rama:** la documentación vive en `issue_d-01-docs` (provisional, empujada a
+> `origin/issue_d-01-docs`; el responsable la fusionará en `issue_d-01`). El commit base
+> `6348bff` trae las cabeceras ✅ de d-06…d-09, este issue y d-07-v2; `0d474b4` añade d-12.
+> El código de esta rama es idéntico al de `issue_d-01` (`501fbfe`). Implementar sobre
+> `issue_d-01-docs` (o una rama que la incluya) con el commit de implementación encima; el
+> commit base de documentación ya existe, no se rehace (§7.1).
 > **Numeración:** d-01-v4 es la cuarta iteración de la vista de generación (`/generations/:id`
-> y su modal de etapa). NO consume d-11 (siguiente libre) ni d-08/d-10 (d-10 está redactado
-> para la ficha de trazabilidad). Comprobado el 2026-12-14 en todas las ramas remotas: no
-> existe d-01-v4. Los pendientes de esta iteración van al siguiente libre que asigne el
-> responsable.
+> y su modal de etapa). NO consume d-11 (reservado en `d-10` §12 para la limpieza de
+> componentes huérfanos) ni d-12 (vista Documentos, redactado en esta misma rama).
+> Comprobado el 2026-12-14 en todas las ramas remotas: no existe d-01-v4. Los pendientes de
+> esta iteración van a d-13+ o al número que asigne el responsable.
 > **Prioridad:** media · **Depende de:** d-01-v2 (define el modal por bloques y el marco fijo;
 > su D-3 se ajusta aquí en lo relativo a bloques) y d-09 (vocabulario, ya cerrado). No depende
 > de backend: usa solo `runtime_info`, `warnings`, `llm_runs` y `error_code` que ya viajan en
 > `GenerationStage`.
 > **Tipo:** presentación (sin backend, sin contrato, sin lógica de datos nueva)
 > **Nota de uso:** §2 y el mapa de claves de §5.2 son la recolección hecha al redactar (refs
-> verificadas sobre `issue_d-01` HEAD `501fbfe` el 2026-12-14). Quien implementa contrasta §2
+> verificadas sobre la base `501fbfe`, código idéntico al de esta rama, el 2026-12-14).
+> Quien implementa contrasta §2
 > y ese mapa con el árbol vivo y con una corrida (fixtures o backend local) antes de tocar;
 > si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema
 > de fases (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
@@ -57,7 +59,7 @@ valor. La API y el contrato no cambian; todo sale de las claves que ya existen e
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Refs verificadas sobre `issue_d-01` (HEAD `501fbfe`) el 2026-12-14.
+Refs verificadas sobre la base `501fbfe` (código idéntico en `issue_d-01` y `issue_d-01-docs`) el 2026-12-14.
 
 ### 2.1 Estructura actual del modal
 
@@ -369,11 +371,11 @@ Checklist manual (fixtures `generation-completed-clustering.json` y
 
 ### 7.1 Orden de trabajo y de commits
 
-1. **Commit base de documentación** (si aún no está): cabeceras de d-06…d-09 en ✅ (ya
-   editadas en el árbol al redactar) + este issue + d-07-v2, sin mezclar con
-   implementación.
-2. **Implementación d-01-v4 en commit propio** (o sub-commits que compilen), después de
-   ese commit base. `git show --stat` debe poder compararse contra §6/«No se toca».
+1. **Documentación ya commiteada en esta rama:** `6348bff` (cabeceras ✅ de d-06…d-09,
+   este issue y d-07-v2) y `0d474b4` (d-12, de otra pasada). No crear otro commit base ni
+   tocar esos .md, salvo este issue al pasar a 🟡 y llenar §13.
+2. **Implementación d-01-v4 en commit propio** (o sub-commits que compilen), encima de
+   `0d474b4`. `git show --stat` debe poder compararse contra §6/«No se toca».
 3. **d-07-v2 va en commit aparte** (toca `GenerationDownloadDialog.tsx` y
    `generationExport.ts`; no se solapa con este issue). El orden entre ambos es indiferente,
    pero no se mezclan.
@@ -436,7 +438,7 @@ Checklist manual (fixtures `generation-completed-clustering.json` y
 | Fixtures de prueba | `features/generation/__fixtures__/generation-completed-clustering.json`, `generation-failed-p4.json`, `generation-queued.json`, `generation-completed-no-clustering.json` |
 | Sin runner | `frontend/package.json:6-11` |
 
-## 12. Pendientes para la serie (d-11+; NO en este issue)
+## 12. Pendientes para la serie (d-13+; NO en este issue)
 
 - P7 «Evaluación de resultados» sigue siendo stub: cuando publique métricas reales habrá que
   retirar el filtro de `stageVisibility.ts` y añadir su bloque de resultados; fuera de este
