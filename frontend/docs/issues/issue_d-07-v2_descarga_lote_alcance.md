@@ -1,6 +1,6 @@
 # Issue d-07-v2 — Descarga en lote: alcance visible por sección con contador resumido X/Y
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-14; ver §13)
 > **Rama:** la documentación vive en `issue_d-01-docs` (provisional, empujada a
 > `origin/issue_d-01-docs`; el responsable la fusionará en `issue_d-01`). El commit base
 > `6348bff` trae las cabeceras ✅ de d-06…d-09, este issue y d-01-v4; `0d474b4` añade d-12.
@@ -342,3 +342,72 @@ Checklist manual (con los fixtures y un mock de solo lectura, o backend local):
 
 <!-- Lo llena quien implementa: cabecera a 🟡, checklist marcado, evidencia real
 (build/lint, checklist §7) y desviaciones. Sin implementar: 🔲 redactado el 2026-12-14. -->
+
+**Estado:** 🟡 implementado el 2026-12-14 sobre `issue_d-01-docs`, en commit propio
+`feat(frontend): d-07-v2 …` encima del de d-01-v4 (sin mezclar archivos). Falta la
+revisión visual del responsable (§10).
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+Refs de §2 y §11 coinciden (`GenerationDownloadDialog.tsx:21,90-104,114-154`;
+`generationExport.ts:20-46`). Sin discrepancias.
+
+### 13.2 Qué se hizo
+
+- **O-1:** helper puro `exportSectionCounts(generations)` en `generationExport.ts`
+  (aditivo). Recorre `exportSections` y cuenta con `reachedStages`; `config` = `Y`. Las
+  funciones existentes no cambian.
+- **Modal:** `counts` memoizado por `generations`; regla única
+  `id !== CONFIG_SECTION && counts[id] < Y` → `X/Y` dentro del mismo `Typography` de la
+  etiqueta del `FormControlLabel` (forma parte del nombre accesible), `ml: 1`, 12 px,
+  `text.secondary`, números tabulares, `title` «Incluida en X de Y generaciones». Sin
+  chips, fondos ni iconos. La lista de generaciones, «Todo», el checklist y las acciones
+  no cambian.
+- **O-2:** a la derecha de la etiqueta (recomendado). **O-3:** solo cuando `X < Y`.
+- **Texto de apoyo:** la primera nota se mantiene; con alcance mixto se añade la redacción
+  propuesta en §5.3: «Las generaciones elegidas llegaron a etapas distintas: cada carpeta
+  incluye solo las suyas. Junto a una etapa, X/Y indica cuántas generaciones de la
+  selección la incluyen.».
+
+### 13.3 Evidencia de los contadores (función pura sobre los fixtures)
+
+Script ad hoc fuera del repo (Node 22 `--experimental-strip-types` sobre una copia de
+`generationExport.ts`; P7 filtrada como `visibleStages`; «fallida en P2» = clon de la
+completada con P1 `completed`, P2 `failed` y el resto `pending`):
+
+| Selección | Contadores |
+|---|---|
+| 1 completada / 1 fallida P4 | ninguno |
+| completada + fallida P4 (Y=2) | P5 1/2 · P6 1/2 |
+| 12: 7 completas, 3 fallidas P4, 2 fallidas P2 | P3 10/12 · P4 10/12 · P5 7/12 · P6 7/12 |
+| 2 completadas / 2 fallidas P4 | ninguno |
+| en cola | ninguno (solo «Configuración de la generación») |
+| completada + sin clustering | ninguno (P3/P4 `skipped` cuentan como alcanzadas) |
+| completada + en cola | P1…P6 1/2 |
+
+Coincide con §5.5.
+
+### 13.4 Build y lint (salida real, 2026-12-14)
+
+```
+> eslint .                      (sin errores ni avisos)
+> tsc -b && vite build
+✓ 797 modules transformed.
+dist/assets/GenerationsRoute-*.js              14.41 kB │ gzip:   5.32 kB
+dist/assets/generation-*.js                    31.41 kB │ gzip:   9.81 kB
+✓ built
+```
+
+### 13.5 Checklist §7
+
+- [x] 1–5 contadores y casos de selección: verificados sobre la función pura (§13.3).
+- [x] Lint + build verdes.
+- [ ] 6 ZIP real de lote mixto, 7 vista a 1366×768 / 390×800 y 8 regresión en navegador:
+      **no corridos en navegador** en esta sesión. La lógica del ZIP
+      (`generationFiles`, `buildGenerationsZip`) no se tocó. Quedan para la revisión visual
+      del responsable.
+
+### 13.6 Diff
+
+`git show --stat` del commit: `GenerationDownloadDialog.tsx`, `generationExport.ts` y este
+issue. «No se toca» intacto (ZIP, hook, páginas, d-01-v4, history, fixtures, backend).

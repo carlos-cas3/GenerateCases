@@ -45,6 +45,22 @@ export function hasMixedReach(generations: Generation[]): boolean {
     return new Set(keys).size > 1;
 }
 
+/**
+ * Cuántas generaciones de la selección incluyen cada sección de `exportSections`. La configuración
+ * va en todas las carpetas; una etapa cuenta si está entre las `reachedStages` de la generación.
+ */
+export function exportSectionCounts(generations: Generation[]): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const { id } of exportSections(generations)) {
+        counts[id] =
+            id === CONFIG_SECTION
+                ? generations.length
+                : generations.filter((generation) => reachedStages(generation).some((stage) => stage.id === id))
+                      .length;
+    }
+    return counts;
+}
+
 /** Nombre del documento sin extensión, acentos, espacios ni caracteres de ruta. */
 export function documentSlug(documentName: string): string {
     const slug = documentName
