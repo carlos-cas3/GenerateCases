@@ -1,10 +1,10 @@
 # Issue d-12 — Vista «Documentos»: listar, descargar y eliminar los archivos subidos (backend + frontend)
 
 > **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
-> **Rama:** escrito sobre `issue_d-01-docs` (HEAD `6348bff` = `issue_d-01` + commit de docs; el
-> código es idéntico al de `issue_d-01`). Implementar en esta misma rama: el backend pequeño
-> viaja en el mismo issue y la misma rama que la vista (pedido del responsable para aligerar),
-> en commit propio (§7.1). La rama no se asume: confirmar con `git branch -r --contains <commit>`.
+> **Rama:** vive en `main` (integrado por PR #93 desde `issue_d-01`, 2026-12-15). Implementar
+> en una rama nueva desde `main` (p. ej. `issue_d-12`): el backend pequeño viaja en el mismo
+> issue que la vista (pedido del responsable para aligerar), en commit propio (§7.1).
+> La rama no se asume: confirmar con `git branch -r --contains <commit>`.
 > **Numeración:** d-12. **NO consume d-11**, reservado en `d-10` §12
 > (`issue_d-10_trazabilidad_radial.md:545`) para el issue de limpieza de
 > `ExecutionDetailHeader.tsx`, `ExecutionFailureCard.tsx` y `TraceabilityResults.tsx`.
@@ -14,12 +14,13 @@
 > anterior al retiro de Comparación; no cubre esta vista real), **#46** (OPEN, «Reutilizar
 > documento subido con otra configuración»: fuera de alcance), **#27** y **#92** (descargas de
 > generaciones: fuera de alcance).
-> **Prioridad:** alta · **Depende de:** nada funcional; d-10 está 🔲 redactado y no bloquea
+> **Prioridad:** alta · **Depende de:** nada funcional; d-10 está ✅ cerrado y no bloquea
 > (la ruta `/documents` es nueva y no toca `/results`). El endpoint de descarga que falta se
 > añade en este mismo issue (§5.1). · **Tipo:** backend pequeño (endpoint de descarga +
 > contrato + tests) + vista nueva de frontend (presentación, cliente HTTP y ruta)
-> **Nota de uso:** §2, §5 y §11 son la recolección hecha al redactar (refs verificadas sobre
-> `issue_d-01-docs` HEAD `6348bff` el 2026-12-14). Quien implementa contrasta §2 con el árbol
+> **Nota de uso:** §2, §5 y §11 son la recolección hecha al redactar; refs **re-verificadas el
+> 2026-12-15 sobre `main` (`e45d5c4`)** (redactado el 2026-12-14 sobre `issue_d-01-docs` HEAD
+> `6348bff`). Quien implementa contrasta §2 con el árbol
 > vivo antes de tocar; si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en
 > silencio. Sin sistema de fases en el frontend (convención 2026-12-10): el estado 🔲/🟡/✅
 > vive solo en esta cabecera. **Limitación declarada (D-6):** no hay usuarios ni auth;
@@ -46,9 +47,8 @@ original: la de Resultados es un `.txt` simulado (§2.3).
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Refs verificadas sobre `issue_d-01-docs` (HEAD `6348bff`) el 2026-12-14. Si d-10 u otro issue
-de la serie se implementa antes, los números de línea de `frontend/src/features/history/**`
-pueden desplazarse; los archivos son los mismos.
+Refs re-verificadas sobre `main` (`e45d5c4`) el 2026-12-15; d-10, d-01-v4 y d-07-v2 ya están
+integrados y los archivos citados siguen en el mismo árbol (líneas comprobadas de nuevo).
 
 ### 2.1 Backend existente de documentos
 
@@ -93,7 +93,7 @@ pueden desplazarse; los archivos son los mismos.
   `<document_id>/<sanitized_filename>` (`clients/storage.py:34-47`), con el nombre saneado a
   ASCII (`Requisitos_versión_ñ.pdf` → `Requisitos_version_n.pdf`). Cualquier descarga debe
   devolver como nombre el `filename` original del registro.
-- **CORS** (`main.py:358-364`): `allow_methods=[GET, POST, DELETE]`, `allow_headers=
+- **CORS** (`main.py:370-376`): `allow_methods=[GET, POST, DELETE]`, `allow_headers=
   [Content-Type]` y **sin `expose_headers`**: el frontend cross-origin (Vercel → Render) no
   puede leer `Content-Disposition`. Salida elegida (O-1): usar el `filename` del listado como
   nombre de guardado; no hace falta tocar CORS.
@@ -137,7 +137,7 @@ pueden desplazarse; los archivos son los mismos.
     («# Archivo simulado (el backend real devolverá el documento)»); no hay endpoint de
     exportación.
   - Historial de generaciones / detalle: `GenerationDownloadDialog` → `useGenerationDownload`
-    → re-GET `GET /generations/{id}` → `buildGenerationsZip` (`generationExport.ts:125-131`,
+    → re-GET `GET /generations/{id}` → `buildGenerationsZip` (`generationExport.ts:141-146`,
     `fflate` con import dinámico): ZIP cliente con JSON de configuración y por etapa.
   - Ninguna baja los bytes del TXT/PDF/DOCX subido: la vista Documentos sería la primera
     descarga real de la app.
@@ -331,11 +331,11 @@ Pasos:
 - Selección múltiple (botón «Descargar (N)»): diálogo de confirmación (patrón
   `ConfirmDownloadDialog` de history: 1 → descarga directa sin diálogo; N → confirmar) →
   bajar cada archivo con `downloadDocument` (secuencial, con `AbortController`) → `const {
-  zipSync } = await import("fflate")` (import dinámico como `generationExport.ts:126`) →
+  zipSync } = await import("fflate")` (import dinámico como `generationExport.ts:142`) →
   `zipSync` con `{ [nombre]: new Uint8Array(await blob.arrayBuffer()) }` → `saveBlob(zip,
   nombreZip)`.
 - Nombre del ZIP: `documentos_<n>_<YYYYMMDD-HHmm>.zip` (mismo patrón que `zipFileName` en
-  `generationExport.ts:66-70`; helper local de la feature).
+  `generationExport.ts:82-86`; helper local de la feature).
 - Nombres duplicados dentro del ZIP: desambiguar antes de insertar la clave (`nombre.txt`,
   `nombre (2).txt`, `nombre (3).txt`; insertar antes de la extensión).
 - Fallo parcial: según O-3 (recomendación: ZIP con los exitosos + aviso por snackbar con los
@@ -366,7 +366,7 @@ Pasos:
 
 | # | Decisión |
 |---|---|
-| D-1 | Backend incluido en el mismo issue y la misma rama (`issue_d-01-docs`) que el frontend, en commit propio; no se abre issue de backend aparte «por ahora» (aligerar; sin ir dividiendo ramas). |
+| D-1 | Backend incluido en el mismo issue que el frontend (en la misma rama nueva desde `main`), en commit propio; no se abre issue de backend aparte «por ahora» (aligerar; sin ir dividiendo ramas). |
 | D-2 | Descarga individual directa y descarga múltiple en ZIP armado en el cliente con `fflate` (ya es dependencia). |
 | D-3 | 409 al eliminar: se intenta el borrado y se muestra el mensaje del backend dentro del diálogo; NO se amplía el contrato con `generations_count` para bloquear de antemano. |
 | D-4 | Buscador por nombre incluido (filtro en cliente sobre lo cargado, `limit=100`). |
@@ -493,7 +493,7 @@ despliegue; anotar resultados en §13):
 
 - **O-1 — CORS `expose_headers`:** no añadir; la UI usa el `filename` de la fila como nombre
   de guardado (el header `Content-Disposition` igual viaja y lo usan navegador/curl). Añadir
-  `expose_headers=["Content-Disposition"]` en `main.py:358-364` solo si se quisiera leer el
+  `expose_headers=["Content-Disposition"]` en `main.py:370-376` solo si se quisiera leer el
   nombre del header desde JS. Recomendación: no tocar `main.py`.
 - **O-2 — `formatSize` compartido:** hoy es local en `DocumentUploadCard.tsx:56-59`.
   Recomendación: extraerlo a `shared/utils/formatFileSize.ts` y reutilizarlo (diff pequeño, sin
@@ -562,7 +562,7 @@ despliegue; anotar resultados en §13):
 | Metadatos → Storage | `backend/ai_service/clients/storage.py:8-12,25-47`; `backend/ai_service/clients/supabase_storage.py:24-40` |
 | Documento sin objeto en Storage / fake de tests | `backend/tests/test_documents_api.py:151-154`; `backend/tests/factories.py:49-69` |
 | Error de Storage sin estado HTTP | `backend/ai_service/core/errors.py:146-150`; `backend/ai_service/api/errors.py:27-37,76-81` |
-| CORS y prefijo `/api/v1` | `backend/ai_service/main.py:54,358-364` |
+| CORS y prefijo `/api/v1` | `backend/ai_service/main.py:54,370-376` |
 | Bucket privado y límite de tamaño | `backend/supabase/schema.sql:654-659`; `backend/ai_service/config.py:38-40` |
 | OpenAPI: respuestas y ErrorDetail | `backend/docs/openapi.yaml:881-918,952-975` |
 | Tests de contrato | `backend/tests/test_contract.py:1-27`; `backend/tests/test_contracts.py:1-18` |
@@ -570,7 +570,7 @@ despliegue; anotar resultados en §13):
 | Subida de documentos y DTO | `frontend/src/features/generation/services/documentService.ts:1-25`; `generationService.ts:22-40`; `hooks/useStartGeneration.ts`; `components/DocumentUploadCard.tsx:18-19,43-59,130-138` |
 | Rutas y navegación | `frontend/src/app/paths.ts:4-10`; `navigation.tsx:8-27`; `routes.tsx:29-56`; `lazyRoutes.tsx:9-23`; `AppShell.tsx:11-16`; `HistoryRoute.tsx:9-13` |
 | Patrones de tabla, diálogos y avisos | `frontend/src/features/history/pages/HistoryPage.tsx:23-103,189-206`; `components/ExecutionHistoryTableCard.tsx:33-65,140-180`; `components/ConfirmDeleteDialog.tsx:25-113`; `components/ConfirmDownloadDialog.tsx`; `hooks/useDownloadExecutions.ts:15-54` |
-| Descargas existentes (no son el original) | `frontend/src/features/history/services/historyService.ts:33-45`; `mocks/downloadMocks.ts:18-29`; `features/generation/utils/generationExport.ts:66-70,125-131`; `hooks/useGenerationDownload.ts` |
+| Descargas existentes (no son el original) | `frontend/src/features/history/services/historyService.ts:33-45`; `mocks/downloadMocks.ts:18-29`; `features/generation/utils/generationExport.ts:65-80,141-146`; `hooks/useGenerationDownload.ts` |
 | Utilidades reutilizables | `frontend/src/shared/utils/saveBlob.ts:1-13`; `shared/utils/formatDateTime.ts:1-10`; `features/history/constants.ts:10,26` |
 | Sin runner de frontend | `frontend/package.json:6-11` |
 | Issues relacionados | GitHub #23 (CLOSED), #46 (OPEN), #27 (OPEN), #92 (OPEN) |
@@ -585,7 +585,7 @@ despliegue; anotar resultados en §13):
 - Reutilizar un documento subido para una nueva generación (GitHub #46).
 - `q`/`sort` en `GET /documents` y `generations_count` en `Document` si el volumen (> 100) o
   el bloqueo preventivo del borrado lo justifican: cambio de contrato, issue aparte.
-- Descargas de generaciones reales en backend (GitHub #27/#92; `d-07-v2` está 🔲): sin
+- Descargas de generaciones reales en backend (GitHub #27/#92; `d-07-v2` está ✅ cerrado): sin
   relación con este issue.
 - Vista previa/miniaturas de PDF/DOCX si se pide.
 - Limitar o trocear la selección múltiple si el ZIP en memoria se vuelve pesado.
