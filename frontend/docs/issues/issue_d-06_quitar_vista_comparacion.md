@@ -1,6 +1,6 @@
 # Issue d-06 — Retirar la vista de Comparación: presentación, ruta y código muerto
 
-> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
+> **Estado:** ✅ cerrado (2026-12-14; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-01…d-05; implementar en
 > esta misma rama (el responsable quiere un solo `git pull` para toda la serie). Si se abre
 > una rama propia, actualizar este campo. La rama no se asume: confirmar con
