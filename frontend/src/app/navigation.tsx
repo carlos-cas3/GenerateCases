@@ -1,4 +1,5 @@
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import ViewTimelineRoundedIcon from "@mui/icons-material/ViewTimelineRounded";
 import type { NavItem } from "@/components/layout";
@@ -23,5 +24,11 @@ export const NAV_ITEMS: NavItem[] = [
         label: "Resultados",
         href: ROUTES.results,
         icon: <HistoryRoundedIcon fontSize="small" />,
+    },
+    {
+        key: "documents",
+        label: "Documentos",
+        href: ROUTES.documents,
+        icon: <FolderOpenOutlinedIcon fontSize="small" />,
     },
 ];
