@@ -28,7 +28,6 @@ import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
-import type { CompareStatus } from "../utils/comparison";
 import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { TruncatedFileName } from "./TruncatedFileName";
 
@@ -51,7 +50,6 @@ export interface ExecutionHistoryTableCardProps {
     selected: ExecutionRecord[];
     onToggleSelect: (record: ExecutionRecord) => void;
     onClearSelection: () => void;
-    compareStatus: CompareStatus;
 
     onView: (record: ExecutionRecord) => void;
     onEdit: (record: ExecutionRecord) => void;
@@ -209,7 +207,6 @@ export function ExecutionHistoryTableCard({
     selected,
     onToggleSelect,
     onClearSelection,
-    compareStatus,
     onView,
     onEdit,
     onDeleteRequest,
@@ -227,7 +224,7 @@ export function ExecutionHistoryTableCard({
     return (
         <BaseCard
             title="Ejecuciones"
-            description="Consulta los resultados de tus ejecuciones, compáralas y adminístralas."
+            description="Consulta los resultados de tus ejecuciones y adminístralas."
             headerAction={
                 selected.length > 0 ? (
                     <Box
@@ -252,21 +249,6 @@ export function ExecutionHistoryTableCard({
             sx={sx}
             contentSx={{ gap: 1 }}
         >
-            {selected.length > 0 && (
-                <Typography
-                    variant="body2"
-                    role="status"
-                    sx={{
-                        color: compareStatus.canCompare
-                            ? "success.main"
-                            : "text.secondary",
-                        fontWeight: 500,
-                    }}
-                >
-                    {compareStatus.message}
-                </Typography>
-            )}
-
             {errorMessage ? (
                 <Alert
                     severity="error"
@@ -300,7 +282,7 @@ export function ExecutionHistoryTableCard({
                                             component="span"
                                             sx={visuallyHidden}
                                         >
-                                            Seleccionar para comparar
+                                            Seleccionar para descargar o eliminar
                                         </Box>
                                     </TableCell>
                                     <SortableHeader

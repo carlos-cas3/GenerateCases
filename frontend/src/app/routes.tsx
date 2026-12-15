@@ -6,7 +6,6 @@ import type { RouteObject } from "react-router-dom";
 import { AppShell } from "./AppShell";
 import { GenerationRoute } from "./GenerationRoute";
 import {
-    ComparisonPage,
     ExecutionDetailRoute,
     ExecutionRoute,
     GenerationsRoute,
@@ -41,7 +40,6 @@ export const routes: RouteObject[] = [
                 path: ROUTES.resultDetail,
                 element: withSuspense(<ExecutionDetailRoute />),
             },
-            { path: ROUTES.comparison, element: withSuspense(<ComparisonPage />) },
             // URLs anteriores: redirigen a su equivalente, antes del comodín.
             {
                 path: LEGACY_ROUTES.generationList,
@@ -50,6 +48,8 @@ export const routes: RouteObject[] = [
             { path: LEGACY_ROUTES.executionDetail, element: <LegacyExecutionRedirect /> },
             { path: LEGACY_ROUTES.results, element: <Navigate to={ROUTES.results} replace /> },
             { path: LEGACY_ROUTES.resultDetail, element: <LegacyResultRedirect /> },
+            // Vista retirada en d-06: los enlaces guardados caen en Resultados.
+            { path: "/comparison", element: <Navigate to={ROUTES.results} replace /> },
             { path: "*", element: <Navigate to={ROUTES.generation} replace /> },
         ],
     },

@@ -14,7 +14,7 @@ const LIST_LIMIT = 100;
 const DOWNLOAD_LATENCY_MS = 600;
 
 export const historyService = {
-    /** `GET /generations` (la página más reciente): alimenta el historial y la comparación. */
+    /** `GET /generations` (la página más reciente): alimenta la tabla de Resultados. */
     async listExecutions(signal?: AbortSignal): Promise<ExecutionRecord[]> {
         const generations = await generationService.listGenerations(
             LIST_LIMIT,

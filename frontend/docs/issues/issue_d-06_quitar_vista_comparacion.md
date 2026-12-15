@@ -1,6 +1,6 @@
 # Issue d-06 — Retirar la vista de Comparación: presentación, ruta y código muerto
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-01…d-05; implementar en
 > esta misma rama (el responsable quiere un solo `git pull` para toda la serie). Si se abre
 > una rama propia, actualizar este campo. La rama no se asume: confirmar con
@@ -300,14 +300,16 @@ Checklist manual (con backend/frontend locales levantados por el responsable):
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-6) verificados; evidencia en §13.
-- [ ] `npm run lint` y `npm run build` verdes; salida real y chunks en §13 (sin
+- [x] Objetivos §3 (1-6) verificados; evidencia en §13. El objetivo 4 tiene una excepción
+      inevitable: la ruta de redirección `"/comparison"` (§13.5).
+- [x] `npm run lint` y `npm run build` verdes; salida real y chunks en §13 (sin
       `comparison-*.js`).
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
-- [ ] Checklist §7 corrido (con la app levantada); redirección, Resultados (selección,
-      descargar, eliminar, ver) y resto de rutas comprobados.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
-      revisión (si trabaja en otra máquina, commit y push antes de devolver).
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
+- [x] Checklist §7 corrido (con la app levantada); redirección, Resultados (selección,
+      descargar, eliminar, ver) y resto de rutas comprobados. API simulada, ver §13.3.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver). Commit en
+      `issue_d-01`, **sin push**.
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
 ## 11. Referencias
@@ -336,6 +338,77 @@ Checklist manual (con backend/frontend locales levantados por el responsable):
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run
-build` y `npm run lint`, tabla de chunks antes/después, checklist de §7 marcado y cualquier
-desviación o brecha respecto al diseño.)_
+**2026-12-14: implementado en `issue_d-01` (sin push). Pendiente de revisión del responsable.**
+
+### 13.1 Commits (sobre `00829a3`)
+
+| Paso §7.1 | Commit | Contenido |
+|---|---|---|
+| 1. Base de documentación | no se repite | Los cuatro .md de la serie (d-06…d-09) ya estaban commiteados en `00829a3` y el árbol estaba limpio. |
+| 2. Implementación d-06 | este commit | Retiro de la Comparación (presentación, ruta, provider y código muerto) y este §13. |
+
+Se contrastaron §2 y §5 con el árbol vivo antes de tocar nada. Las refs coinciden con `feb0d3f`; `00829a3` solo añadió los .md.
+
+### 13.2 Build y lint (salida real)
+
+`npm run lint` → `eslint .` sin avisos ni errores.
+
+`npm run build` → `✓ 799 modules transformed`, `✓ built in 702ms` (antes: `852 modules`).
+
+| Chunk | Antes kB / gzip | Después kB / gzip |
+|---|---|---|
+| **index (inicial)** | 27.51 / 10.06 | 26.80 / 9.84 |
+| vendor-mui | 399.93 / 123.69 | 368.63 / 113.52 |
+| vendor-react | 312.54 / 98.70 | 312.54 / 98.70 |
+| history | 28.09 / 9.02 | 26.69 / 8.59 |
+| **comparison** | 19.77 / 6.47 | **no existe** |
+| **useComparisonSelection** | 0.31 / 0.23 | **no existe** |
+| HistoryRoute | 0.35 / 0.25 | 0.23 / 0.19 |
+| generation | 29.98 / 9.31 | 29.98 / 9.30 |
+| GenerationsRoute | 10.66 / 4.04 | 10.66 / 4.03 |
+| resto (stageProgress, browser, ExecutionRoute, ExecutionDetailRoute, textSearch, runtime) | sin cambio | sin cambio |
+
+- `ls dist/assets | grep -i compar` no devuelve nada, y `dist/index.html` no menciona `comparison`.
+- El inicial baja 0.71 kB porque el provider global sale de él.
+- `vendor-mui` baja 31 kB: los iconos y componentes que solo usaban comparación y métricas ya no se empaquetan.
+
+### 13.3 Cómo se verificó
+
+- **Frontend:** Vite en local (5173).
+- **Navegador:** Chrome headless manejado con `playwright-core`, desde un script fuera del repo.
+- **API:** simulada en el navegador interceptando `/api/v1/**`. No se levantó el backend ni se tocó Supabase.
+- **Datos:** las respuestas salen de `generation/__fixtures__`, con ids únicos. Hay una generación de cada caso: completada con y sin clustering, fallida en P4, fallida en P2, en ejecución, en cola, cancelada en P4 y «Cancelando…».
+- **Borrado simulado:** `DELETE` responde como el backend (204 si es final, 409 si está activa).
+- **Errores de consola:** ninguno.
+
+### 13.4 Checklist §7
+
+- [x] 1. **Topbar:** en `/`, `/generations`, `/results` y `/results/:id` hay tres ítems (Nueva generación · Historial de generaciones · Resultados), sin «Comparación». En `/results/:id` el ítem activo (`aria-current`) es «Resultados».
+- [x] 2. **Redirección:** `/comparison` aterriza en `/results` y se mantiene tras F5. Atrás vuelve a la página anterior (`/generations`), no a `/comparison`, así que se usó `replace`. Una URL desconocida va a `/`.
+- [x] 3. **Resultados:**
+  - No hay botón «Comparar».
+  - El subtítulo y la descripción de la tarjeta dicen «Consulta los resultados de tus ejecuciones y adminístralas.» (2 apariciones).
+  - Con filas marcadas solo se ve «N seleccionada(s)» + «Limpiar selección», sin línea de regla.
+  - «Ver resultados» está habilitado con 1 y deshabilitado con 2.
+  - Descargar y Eliminar anuncian el lote (`Descargar los 2 documentos seleccionados` / `Eliminar las 2 ejecuciones seleccionadas`).
+  - La descarga de lote abre el modal y baja `ejecuciones_2_documentos.txt`.
+  - Eliminar 1 → `DELETE` y la fila desaparece.
+  - «Ver resultados» navega a `/results/:id`.
+  - El encabezado oculto del checkbox dice «Seleccionar para descargar o eliminar».
+- [x] 4. **Código muerto:**
+  - No hay `comparison-*.js` en `dist` y `index.html` no lo precarga.
+  - El grep de `comparison|Comparar|comparación|canCompare|CompareStatus|COMPARE_SELECTION_SIZE` en `frontend/src` solo encuentra la ruta de redirección (§13.5).
+  - Sin errores de consola.
+- [x] 5. **Resto de vistas:** `/`, `/generations`, `/generations/:id`, `/results`, `/results/:id` y una URL desconocida funcionan. `/comparison` es la única redirección nueva.
+- [x] 6. **Build:** lint y build verdes; chunks en §13.2.
+
+### 13.5 Desviaciones y brechas (consultables)
+
+- **Objetivo 4 (grep vacío) frente a §5.2/D-3.** La redirección exige escribir el literal `"/comparison"` en `app/routes.tsx` (O-2: ruta explícita antes del comodín, la opción recomendada). Por eso el grep devuelve exactamente esa línea; ninguna otra referencia queda.
+- **Comentarios:**
+  - `historyQuery.ts:58` decía «cada comparación del sort». No hablaba de la vista, pero hacía saltar el grep, así que se cambió a «cada paso del sort».
+  - En `history/constants.ts` el comentario de `HISTORY_STATUS_LABEL` («lo consumen la comparación y la descarga») pasa a «lo consume la descarga simulada».
+- **O-1** adoptado: «Seleccionar para descargar o eliminar». **O-2** adoptado: ruta explícita en `routes.tsx` (no en `LEGACY_ROUTES`).
+- **Código huérfano en `shared/` (no tocado, para consultar).** `shared/components/DifferenceValue.tsx` y `shared/utils/metricFormat.ts` solo los consumían `comparison` y `metrics`, y hoy no tienen ningún import. Como `shared/**` está en «No se toca», se dejaron. Si el responsable lo aprueba, se pueden borrar en un ajuste aparte.
+- `HISTORY_STATUS_LABEL` sigue exportado desde `history/index.ts`. Ya no tiene consumidores fuera de la feature, pero el issue no pedía quitarlo.
+- **«No se toca»:** intacto. El commit solo cambia `frontend/src/app/**`, los archivos de `features/history` de §6 y los borrados de §6 (47 archivos: 13 modificados y 34 borrados).

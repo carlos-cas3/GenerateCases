@@ -1,25 +1,13 @@
 import { useNavigate } from "react-router-dom";
-// Import directo del hook (no del barrel) para que historial y comparación queden en chunks separados.
-import { useComparisonSelection } from "@/features/comparison/hooks/useComparisonSelection";
 import { HistoryPage } from "@/features/history";
-import { resultDetailPath, ROUTES } from "./paths";
+import { resultDetailPath } from "./paths";
 
 /**
- * Aquí se conectan dos features entre sí.
- * «history» no conoce a «comparison»: avisa «quiero comparar este par» y la app decide
- * guardar la selección y navegar.
+ * Compone la vista de Resultados: «history» no sabe adónde se navega; aquí «Ver resultados»
+ * abre la ficha de la generación (`/results/:id`).
  */
 export function HistoryRoute() {
     const navigate = useNavigate();
-    const { selectPair } = useComparisonSelection();
 
-    return (
-        <HistoryPage
-            onCompare={(pair) => {
-                selectPair(pair);
-                navigate(ROUTES.comparison);
-            }}
-            onView={(record) => navigate(resultDetailPath(record.id))}
-        />
-    );
+    return <HistoryPage onView={(record) => navigate(resultDetailPath(record.id))} />;
 }

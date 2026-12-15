@@ -6,7 +6,7 @@ import type { ExecutionRecord } from "../types";
 const NO_RECORDS: ExecutionRecord[] = [];
 
 /**
- * Fuente única de las ejecuciones para la UI (historial, comparación…).
+ * Fuente única de las ejecuciones para la UI de Resultados.
  * Recuerda la última lista: al volver a una pantalla se ve al instante y se revalida en segundo plano.
  */
 export function useExecutions() {

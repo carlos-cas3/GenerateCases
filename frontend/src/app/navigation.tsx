@@ -1,5 +1,4 @@
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import CompareArrowsRoundedIcon from "@mui/icons-material/CompareArrowsRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import ViewTimelineRoundedIcon from "@mui/icons-material/ViewTimelineRounded";
 import type { NavItem } from "@/components/layout";
@@ -24,11 +23,5 @@ export const NAV_ITEMS: NavItem[] = [
         label: "Resultados",
         href: ROUTES.results,
         icon: <HistoryRoundedIcon fontSize="small" />,
-    },
-    {
-        key: "comparison",
-        label: "Comparación",
-        href: ROUTES.comparison,
-        icon: <CompareArrowsRoundedIcon fontSize="small" />,
     },
 ];

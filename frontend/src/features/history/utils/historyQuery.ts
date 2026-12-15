@@ -55,7 +55,7 @@ export function sortRecords(
     const factor = sort.direction === "asc" ? 1 : -1;
     const normalizedQuery = normalize(query);
 
-    // Se calcula una vez por registro (no en cada comparación del sort)
+    // Se calcula una vez por registro (no en cada paso del sort)
     const ranks = normalizedQuery
         ? new Map(
             records.map((r) => [

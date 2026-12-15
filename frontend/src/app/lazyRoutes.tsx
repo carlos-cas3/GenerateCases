@@ -21,7 +21,3 @@ export const HistoryRoute = lazy(() =>
 export const ExecutionDetailRoute = lazy(() =>
     import("./ExecutionDetailRoute").then((m) => ({ default: m.ExecutionDetailRoute })),
 );
-
-export const ComparisonPage = lazy(() =>
-    import("@/features/comparison").then((m) => ({ default: m.ComparisonPage })),
-);

@@ -7,7 +7,6 @@ export const ROUTES = {
     executionDetail: "/generations/:executionId",
     results: "/results",
     resultDetail: "/results/:executionId",
-    comparison: "/comparison",
 } as const;
 
 /** URLs anteriores a d-05: solo redirigen a su equivalente (enlaces guardados). */

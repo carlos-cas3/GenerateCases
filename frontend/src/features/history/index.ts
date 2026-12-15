@@ -11,11 +11,4 @@ export { useExecutions } from "./hooks/useExecutions";
 export { HISTORY_STATUS_LABEL } from "./constants";
 export type { ExecutionRecord } from "./types";
 
-// Regla de negocio: qué ejecuciones se pueden comparar entre sí.
-export {
-    getCompareStatus,
-    getDocumentBaseName,
-    isSameDocument,
-} from "./utils/comparison";
-export type { CompareStatus } from "./utils/comparison";
 export { splitFileName } from "./utils/fileName";
