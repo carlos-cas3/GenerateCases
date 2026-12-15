@@ -36,6 +36,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 | Calidad de P1/P2 (prompts, extracción) | Fase 10 (`issue_f10-XX`) |
 | Calidad de P3/P4 (modelo de embeddings, parámetros de HDBSCAN) | Fase 11 (`issue_f11-XX`) |
 | API de lectura de resultados y calidad de P5/P6 (contexto, generación de casos) | Fase 12 (`issue_f12-XX`) — esta fase |
+| Seguridad y control de acceso a la API (autenticación, tokens, exposición) | Fase 13 (`issue_f13-XX`) |
 | Contratos del pipeline, RPC, `schema.sql` | La fase activa que lo necesite lo declara, coordina y cita el origen hacia atrás |
 | Bug de una fase cerrada | Issue de la fase activa según su tipo; cita la fase de origen |
 
