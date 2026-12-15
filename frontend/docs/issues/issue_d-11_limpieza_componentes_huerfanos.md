@@ -332,14 +332,13 @@ Solo los archivos 1-7 de §6 (más este issue, #8, en el commit de docs). Nada d
   `TRACEABILITY_LABEL`, `formatDuration`): siguen con consumidores tras el borrado (8, 8, 7, 2 y
   3 archivos respectivamente), así que no aparece ningún huérfano nuevo.
 
-**Discrepancias con §2 (solo referencias de línea, sin efecto en el alcance; no se corrigió
-nada por ellas):**
+**Coincidencia con §2:** sin discrepancias. Solo dos precisiones que no cambian el alcance:
 
-1. `stageModel` está definido en `generation/utils/stageDetail.ts:441` (§2/§11 citan el rango
-   `:437-445`; la línea cae dentro y el bloque es el mismo). No se tocó (O-3).
-2. `ExecutionDetail` en `history/types.ts` ocupa `:50-58` con su comentario (§2.1 dice `:51-57`)
-   e incluye además los campos `cancelledAt` y `durationLabel`, que §2 no enumera. Se borró la
-   interfaz completa según §5.2; ningún otro archivo usaba esos campos de este tipo.
+1. `stageModel` está definido en `generation/utils/stageDetail.ts:441`, dentro del rango
+   `:437-445` que citan §2/§11. No se tocó (O-3).
+2. `ExecutionDetail` (`history/types.ts:51-57`, comentario en `:50`) incluye además de `failure`
+   los campos `cancelledAt` y `durationLabel`. Se borró la interfaz completa según §5.2; ningún
+   archivo vivo los usaba a través de este tipo.
 
 ### Grep de §7 después de editar
 
