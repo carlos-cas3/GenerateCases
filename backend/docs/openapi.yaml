@@ -257,6 +257,61 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/documents/{document_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      tags: [Documents]
+      operationId: downloadDocument
+      summary: Descargar el archivo original de un documento
+      description: |
+        Devuelve los bytes del archivo guardado en Storage con el `Content-Type` de su tipo y
+        `Content-Disposition: attachment` con el nombre original de subida. La cabecera es
+        siempre ASCII: `filename` lleva el nombre saneado (fallback) y `filename*` el original
+        codificado en UTF-8 (RFC 5987), p. ej.
+        `attachment; filename="Requisitos_version_n.pdf"; filename*=UTF-8''Requisitos_versi%C3%B3n_%C3%B1.pdf`.
+        Sin `expose_headers` en CORS: un cliente web cross-origin usa el `filename` del
+        listado como nombre de guardado.
+      responses:
+        "200":
+          description: Archivo original.
+          headers:
+            Content-Disposition:
+              description: "`attachment` con `filename` (ASCII) y `filename*` (UTF-8 codificado)."
+              schema:
+                type: string
+            Content-Length:
+              description: Tamaño del archivo en bytes.
+              schema:
+                type: integer
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/DocumentNotFound"
+        "502":
+          description: No se pudo leer el archivo desde Storage (objeto ausente o proveedor no disponible).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: { code: DOCUMENT_UNREADABLE, message: No se pudo leer el archivo del documento., details: {} }
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/generations:
     post:
       tags: [Generations]
@@ -970,6 +1025,7 @@ components:
             - GENERATION_NOT_ACTIVE
             - PAYLOAD_TOO_LARGE
             - UNSUPPORTED_MEDIA_TYPE
+            - DOCUMENT_UNREADABLE
             - AI_SERVICE_UNAVAILABLE
             - NOT_IMPLEMENTED
             - INTERNAL_ERROR

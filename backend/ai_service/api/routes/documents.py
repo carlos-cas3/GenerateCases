@@ -1,11 +1,13 @@
 """Controlador HTTP de documentos. Sin reglas de negocio ni acceso a Supabase."""
 
 from typing import Annotated
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, UploadFile
 
 from ai_service.api.dependencies import get_documents_service
+from ai_service.clients.storage import CONTENT_TYPE_BY_EXTENSION, sanitize_filename
 from ai_service.schemas.common import ErrorResponse
 from ai_service.schemas.documents import Document, DocumentList
 from ai_service.services.documents import DocumentsService
@@ -56,6 +58,46 @@ async def list_documents(
 async def get_document(document_id: UUID, service: Service) -> Document:
     """Devuelve los metadatos de un documento."""
     return await service.get(document_id)
+
+
+def _content_disposition(filename: str) -> str:
+    """`attachment` solo ASCII: fallback saneado + `filename*` RFC 5987 con el nombre original.
+
+    Starlette codifica las cabeceras en latin-1; un nombre crudo con emoji o CJK rompería la respuesta.
+    """
+    fallback = sanitize_filename(filename)
+    encoded = quote(filename, safe="")
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}"
+
+
+@router.get(
+    "/{document_id}/download",
+    response_class=Response,
+    operation_id="downloadDocument",
+    responses={
+        200: {
+            "description": "Archivo original (TXT, PDF o DOCX).",
+            "content": {
+                content_type: {"schema": {"type": "string", "format": "binary"}}
+                for content_type in CONTENT_TYPE_BY_EXTENSION.values()
+            },
+        },
+        **_ERRORS,
+        **_NOT_FOUND,
+        502: {"model": ErrorResponse, "description": "No se pudo leer el archivo desde Storage."},
+    },
+)
+async def download_document(document_id: UUID, service: Service) -> Response:
+    """Descarga el archivo original con su nombre de subida (`Content-Disposition: attachment`)."""
+    record, data = await service.download(document_id)
+    return Response(
+        content=data,
+        media_type=CONTENT_TYPE_BY_EXTENSION[record.file_type],
+        headers={
+            "Content-Disposition": _content_disposition(record.filename),
+            "Content-Length": str(len(data)),
+        },
+    )
 
 
 @router.delete(

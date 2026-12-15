@@ -1,11 +1,14 @@
 """Flujo HTTP de documentos con repositorios en memoria y Storage falso (Fase 2)."""
 
 import hashlib
+from urllib.parse import unquote
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from ai_service.clients.storage import sanitize_filename
+from ai_service.core.errors import StoredDocumentUnavailable
 from ai_service.repositories.in_memory import InMemoryStore
 from ai_service.schemas.generations import GenerationStatus
 from tests.conftest import DOCUMENT_ID, ClientFactory
@@ -219,3 +222,89 @@ def test_uploaded_document_can_start_generation(client: TestClient) -> None:
 
     assert response.status_code == 202
     assert response.json()["document_name"] == "nuevo.txt"
+
+
+# 13 — descarga del archivo original (d-12) -------------------------------------
+@pytest.mark.parametrize(
+    ("filename", "content_type", "content"),
+    [
+        ("historias.txt", "text/plain", b"Como usuario quiero iniciar sesion.\n"),
+        ("informe.pdf", "application/pdf", b"%PDF-1.7\n\x00\x01\x02binario\xff"),
+        (
+            "Requisitos.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            b"PK\x03\x04\x14\x00docx\x00\xfe",
+        ),
+    ],
+)
+def test_download_returns_original_bytes(client: TestClient, filename: str, content_type: str, content: bytes) -> None:
+    document_id = upload(client, filename, content).json()["id"]
+
+    response = client.get(f"{URL}/{document_id}/download")
+
+    assert response.status_code == 200, response.text
+    assert response.content == content
+    assert response.headers["content-type"].split(";")[0] == content_type
+    assert response.headers["content-length"] == str(len(content))
+
+
+def test_download_content_disposition_simple_name(client: TestClient) -> None:
+    document_id = upload(client, "historias.txt").json()["id"]
+
+    disposition = client.get(f"{URL}/{document_id}/download").headers["content-disposition"]
+
+    assert disposition == "attachment; filename=\"historias.txt\"; filename*=UTF-8''historias.txt"
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        (
+            "Requisitos_versión_ñ.pdf",
+            "attachment; filename=\"Requisitos_version_n.pdf\"; "
+            "filename*=UTF-8''Requisitos_versi%C3%B3n_%C3%B1.pdf",
+        ),
+        (
+            "historias de usuario 📄.txt",
+            "attachment; filename=\"historias_de_usuario.txt\"; "
+            "filename*=UTF-8''historias%20de%20usuario%20%F0%9F%93%84.txt",
+        ),
+    ],
+)
+def test_download_content_disposition_is_ascii(client: TestClient, filename: str, expected: str) -> None:
+    """Nombres fuera de latin-1 no rompen la cabecera: fallback saneado + `filename*` codificado."""
+    document_id = upload(client, filename).json()["id"]
+
+    response = client.get(f"{URL}/{document_id}/download")
+
+    assert response.status_code == 200, response.text
+    disposition = response.headers["content-disposition"]
+    assert disposition.isascii()
+    assert disposition.startswith("attachment")
+    assert disposition == expected
+    assert unquote(disposition.split("filename*=UTF-8''", 1)[1]) == filename
+
+
+def test_download_missing_or_invalid_id(client: TestClient) -> None:
+    assert_error(client.get(f"{URL}/{uuid4()}/download"), 404, "DOCUMENT_NOT_FOUND")
+    assert_error(client.get(f"{URL}/no-es-uuid/download"), 400, "VALIDATION_ERROR")
+
+
+def test_download_seed_without_storage_object_returns_502(client: TestClient) -> None:
+    """El seed no tiene objeto en Storage: el fake lanza `StoredDocumentUnavailable`."""
+    error = assert_error(client.get(f"{URL}/{DOCUMENT_ID}/download"), 502, "DOCUMENT_UNREADABLE")
+    assert error["message"] == "No se pudo leer el archivo del documento."
+    assert error["details"] == {}
+
+
+def test_download_storage_failure_returns_502(
+    client: TestClient, storage: FakeDocumentStorage, monkeypatch
+) -> None:
+    document_id = upload(client, "notas.txt").json()["id"]
+
+    async def broken_download(storage_path: str) -> bytes:
+        raise StoredDocumentUnavailable()
+
+    monkeypatch.setattr(storage, "download", broken_download)
+
+    assert_error(client.get(f"{URL}/{document_id}/download"), 502, "DOCUMENT_UNREADABLE")
