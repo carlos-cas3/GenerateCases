@@ -1,8 +1,8 @@
 /**
- * Acceso a documentos. Por ahora solo se consume `POST /documents`;
- * listar y borrar documentos no tienen UI todavía (Fase 3).
+ * Acceso a documentos: `POST /documents` al iniciar una generación y `DELETE /documents/{id}`
+ * para limpiar el documento cuando se cancela el arranque (d-02). Listar documentos no tiene UI.
  */
-import { uploadFormData } from "@/shared/api";
+import { request, uploadFormData } from "@/shared/api";
 
 export interface DocumentDto {
     id: string;
@@ -21,5 +21,16 @@ export const documentService = {
         formData.append("file", file);
         const dto = await uploadFormData<DocumentDto>("/documents", formData, { signal });
         return dto.id;
+    },
+
+    /**
+     * `DELETE /documents/{id}` (204): borra la fila y el objeto de Storage. El backend responde
+     * 409 `DOCUMENT_IN_USE` si existe cualquier generación sobre el documento.
+     */
+    async deleteDocument(id: string, signal?: AbortSignal): Promise<void> {
+        await request<void>(`/documents/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            signal,
+        });
     },
 };
