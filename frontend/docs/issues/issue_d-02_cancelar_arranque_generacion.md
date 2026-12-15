@@ -303,7 +303,7 @@ de código y queda la prueba manual de §7 para la revisión (no hay runner en e
 
 ## 13. Estado de implementación
 
-**Fecha:** 2026-12-15 · **Rama:** `issue_d-02` (desde `origin/main`, `e8a3fb1`) ·
+**Fecha:** 2026-12-15 · **Rama:** `issue_d-02` (desde `origin/main`, `aafa4d1`) ·
 **Commit de código:** `2f5bca7` (este documento se actualiza en el commit siguiente).
 
 ### Archivos tocados
