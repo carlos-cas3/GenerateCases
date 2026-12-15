@@ -1,6 +1,7 @@
 # Issue d-12 — Vista «Documentos»: listar, descargar y eliminar los archivos subidos (backend + frontend)
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-12`: backend
+> `03e77df`, frontend `fce876c`; redactado 2026-12-14)
 > **Rama:** vive en `main` (integrado por PR #93 desde `issue_d-01`, 2026-12-15). Implementar
 > en una rama nueva desde `main` (p. ej. `issue_d-12`): el backend pequeño viaja en el mismo
 > issue que la vista (pedido del responsable para aligerar), en commit propio (§7.1).
@@ -539,16 +540,23 @@ despliegue; anotar resultados en §13):
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-8) verificados; evidencia real en §13.
-- [ ] Backend: tests nuevos + suite completa verdes; salida real de pytest en §13.
-- [ ] `openapi.yaml` con el path de descarga y `DOCUMENT_UNREADABLE`; tests de contrato
+Leyenda: [x] verificado con la evidencia de §13. Lo que no se pudo verificar en navegador queda
+sin marcar o con la nota correspondiente.
+
+- [x] Objetivos §3 (1-8) verificados; evidencia real en §13. _1-2 por pytest + humo HTTP; 3-7 por
+      build/lint, revisión de código, humo HTTP y prueba del ZIP con Node; 8: lint/build sí, el
+      checklist manual en navegador queda pendiente (ver abajo)._
+- [x] Backend: tests nuevos + suite completa verdes; salida real de pytest en §13.
+- [x] `openapi.yaml` con el path de descarga y `DOCUMENT_UNREADABLE`; tests de contrato
       verdes.
-- [ ] Frontend: `npm run lint` y `npm run build` verdes; salida en §13.
+- [x] Frontend: `npm run lint` y `npm run build` verdes; salida en §13.
 - [ ] Checklist manual §7 ejecutado (incl. 409, lote mixto, ZIP con duplicados, archivo con
-      acentos, fallo de descarga).
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
-- [ ] Commits separados según §7.1 (docs base si aplica, backend, frontend).
-- [ ] Cabecera a 🟡 y §13 lleno por quien implementa, con el commit/rama entregado para
+      acentos, fallo de descarga). _Parcial: la parte HTTP (5, 8, 9, 404/400/502) y el ZIP con
+      duplicados y acentos se verificaron fuera del navegador (§13); la UI (1-4, 6, 7, 10-13)
+      no se abrió en un navegador en esta sesión._
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
+- [x] Commits separados según §7.1 (docs base si aplica, backend, frontend).
+- [x] Cabecera a 🟡 y §13 lleno por quien implementa, con el commit/rama entregado para
       revisión (si trabaja en otra máquina, commit y push antes de devolver).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
@@ -592,5 +600,193 @@ despliegue; anotar resultados en §13):
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa: cabecera a 🟡, checklist marcado, evidencia real (pytest,
-lint/build, checklist §7) y desviaciones. Sin implementar: 🔲 redactado el 2026-12-14. -->
+**Fecha:** 2026-12-15 · **Rama:** `issue_d-12` (desde `origin/main`, `aafa4d1`) ·
+**Commits:** `03e77df` backend (endpoint + error + `openapi.yaml` + tests) · `fce876c` frontend
+(helper binario + feature `documents` + ruta/nav) · el commit siguiente actualiza este documento.
+El `.md` ya estaba en `main`, así que no hizo falta commit de docs base (§7.1).
+
+**Decisiones §8 (todas con la recomendación):** O-1 no se toca `main.py`/CORS (se guarda con el
+`filename` de la fila) · O-2 `formatSize` extraído a `shared/utils/formatFileSize.ts` y usado
+por `DocumentUploadCard` · O-3 ZIP con los que llegaron + aviso de los fallidos; si fallan
+todos, error y no se guarda nada · O-4 `/documents` · O-5 tamaños `[5, 10]` (por defecto 5,
+como Resultados).
+
+### Contraste de §2 con el árbol vivo (`aafa4d1`)
+
+Sin diferencias de comportamiento. Solo cambian números de línea en `api/errors.py`:
+`_STATUS_BY_ERROR` está en `:28-39` (§2.2/§5.1 dicen `:27-37`) y el handler en `:78-83` (dicen
+`:76-81`). El resto de refs (rutas, servicio, fake de Storage, seed sin objeto, `openapi.yaml`,
+`ErrorDetail.code`, `formatSize`, rutas y nav) coincide.
+
+### Archivos tocados
+
+`git show --stat 03e77df` (backend):
+
+```
+ backend/ai_service/api/errors.py           |  3 +
+ backend/ai_service/api/routes/documents.py | 42 ++++++++++++++
+ backend/ai_service/services/documents.py   | 10 +++-
+ backend/docs/openapi.yaml                  | 56 +++++++++++++++++++
+ backend/tests/test_documents_api.py        | 89 ++++++++++++++++++++++++++++++
+ 5 files changed, 199 insertions(+), 1 deletion(-)
+```
+
+`git show --stat fce876c` (frontend):
+
+```
+ frontend/src/app/DocumentsRoute.tsx                |  13 +
+ frontend/src/app/lazyRoutes.tsx                    |   4 +
+ frontend/src/app/navigation.tsx                    |   7 +
+ frontend/src/app/paths.ts                          |   1 +
+ frontend/src/app/routes.tsx                        |   2 +
+ .../components/ConfirmDeleteDocumentDialog.tsx     | 149 ++++++++
+ .../components/ConfirmDownloadDocumentsDialog.tsx  | 104 +++++
+ .../documents/components/DocumentTypeIcon.tsx      |  17 +
+ .../documents/components/DocumentsTableCard.tsx    | 417 +++++++++++++++++++++
+ frontend/src/features/documents/constants.ts       |  13 +
+ .../documents/hooks/useDocumentDownload.ts         |  81 ++++
+ .../src/features/documents/hooks/useDocuments.ts   |  80 ++++
+ frontend/src/features/documents/index.ts           |   7 +
+ .../src/features/documents/pages/DocumentsPage.tsx | 244 ++++++++++++
+ .../documents/services/documentsService.ts         |  59 +++
+ frontend/src/features/documents/types.ts           |  19 +
+ .../src/features/documents/utils/documentsZip.ts   |  46 +++
+ frontend/src/features/documents/utils/messages.ts  |  28 ++
+ .../generation/components/DocumentUploadCard.tsx   |   8 +-
+ frontend/src/shared/api/http.ts                    |  31 ++
+ frontend/src/shared/api/index.ts                   |   2 +-
+ frontend/src/shared/utils/formatFileSize.ts        |   5 +
+ 22 files changed, 1330 insertions(+), 7 deletions(-)
+```
+
+«No se toca» intacto: sin cambios en `schema.sql`, `repositories/**`, `services/generations.py`,
+`routes/generations.py`, `pipeline/**`, `clients/storage.py`, `clients/supabase_storage.py`,
+`core/errors.py`, `main.py`, `features/history/**`, `features/generation/**` salvo
+`DocumentUploadCard.tsx` (O-2), `saveBlob.ts`, `formatDateTime.ts`, `textSearch.ts`,
+`LegacyRedirects.tsx`; sin dependencias nuevas (`fflate` con import dinámico).
+
+### Desviaciones y detalles respecto al diseño
+
+- **Archivos extra dentro de `features/documents/`** (carpeta nueva de §6): `constants.ts`
+  (`DOCUMENTS_LIMIT`, tamaños de página, etiquetas de tipo) y `utils/messages.ts` (mensajes de
+  descarga/borrado). `utils/documentsZip.ts` se separó como §6 permitía.
+- **DTO duplicado** en `documentsService.ts` (opción de §5.2) para no ampliar la API pública de
+  `features/generation`.
+- **Acciones de fila** actúan solo sobre esa fila; las acciones sobre la selección van en la
+  barra («Descargar (N)» / «Eliminar (N)»). «Descargar (1)» con un solo seleccionado descarga
+  directo, sin diálogo.
+- **ZIP:** la deduplicación de nombres ignora mayúsculas (`Nombre.TXT` → `Nombre (3).TXT` si ya
+  hay `nombre.txt` y `nombre (2).txt`) para que no se pisen al descomprimir en Windows; las
+  barras del nombre se cambian por `_`. El diálogo de descarga múltiple muestra el tamaño total.
+- **Borrado:** si algunos se eliminan y otros no, se quitan de la selección los eliminados, la
+  lista se actualiza al instante (`mutate`) y se revalida (`reload`); el diálogo queda con los
+  fallidos y, si hubo algún 409, con la ayuda de Resultados.
+- **Descarga:** un 404 en cualquier descarga recarga la lista. Al salir de la vista se aborta la
+  descarga en curso.
+- **Backend:** el `200` de la ruta declara en FastAPI los tres `Content-Type`; `/openapi.json`
+  expone `downloadDocument` con `200, 400, 404, 422, 500, 502` (el 422 lo añade FastAPI a todas
+  las rutas con parámetros, como en las existentes; la API real responde 400).
+
+### Backend — pytest
+
+`venv/Scripts/python.exe -m pytest tests/test_documents_api.py tests/test_contract.py tests/test_contracts.py -q`:
+
+```
+.................................................................        [100%]
+209 passed in 5.67s
+```
+
+Suite completa `venv/Scripts/python.exe -m pytest -q`:
+
+```
+........................................................................ [ 57%]
+........................................................................ [ 66%]
+........................................................................ [ 74%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+........................................................................ [ 99%]
+.....                                                                    [100%]
+869 passed, 15 deselected in 76.26s (0:01:16)
+```
+
+(Los 15 deseleccionados son las capas gated de integración que `pytest.ini` excluye por defecto,
+D-F8-2; no se tocaron.) Tests nuevos en `test_documents_api.py` (9 casos en 6 funciones): bytes y
+`Content-Type`/`Content-Length` para txt/pdf/docx; `Content-Disposition` simple; nombres con
+acentos y con emoji (ASCII, fallback saneado, `filename*` decodifica al original); 404/400; 502
+con el seed sin objeto y con `download` del fake parcheado para lanzar
+`StoredDocumentUnavailable` (envelope `{error:{code,message,details}}`).
+
+### Frontend — `npm run lint`
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+```
+
+(exit 0, sin avisos ni errores).
+
+### Frontend — `npm run build`
+
+```
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 830 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.81 kB │ gzip:   0.39 kB
+dist/assets/traceability-2lQ3D9LQ.css          17.41 kB │ gzip:   3.67 kB
+dist/assets/textSearch-DH7MpOtE.js              0.21 kB │ gzip:   0.18 kB
+dist/assets/HistoryRoute-CTA-bgMp.js            0.23 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-JtcijlMK.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-DG9mjj4_.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js        0.59 kB │ gzip:   0.36 kB
+dist/assets/statusConfig-DaxwMeqJ.js            0.71 kB │ gzip:   0.31 kB
+dist/assets/useAsyncData-CljwpTTY.js            3.87 kB │ gzip:   1.75 kB
+dist/assets/stageProgress-EUfuGZV-.js           8.70 kB │ gzip:   3.64 kB
+dist/assets/browser-COvFJyPI.js                 9.29 kB │ gzip:   4.66 kB
+dist/assets/GenerationsRoute-EdB4uKrQ.js       14.53 kB │ gzip:   5.38 kB
+dist/assets/DocumentsRoute-CQiWRcGu.js         17.30 kB │ gzip:   6.07 kB
+dist/assets/history-CePcHSNC.js                21.34 kB │ gzip:   7.22 kB
+dist/assets/index-C7R_RM8b.js                  23.34 kB │ gzip:   8.42 kB
+dist/assets/generation-BZAgxO0t.js             31.49 kB │ gzip:   9.86 kB
+dist/assets/vendor-react-BHoNP8NK.js          312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-Du1tyybC.js            369.65 kB │ gzip: 113.85 kB
+dist/assets/traceability-DFwG4G7D.js          483.69 kB │ gzip: 153.50 kB
+
+✓ built in 1.43s
+```
+
+La vista sale en su propio chunk lazy (`DocumentsRoute-*.js`, ~17 KB); `fflate` sigue fuera del
+chunk de la vista por el import dinámico.
+
+### Verificación fuera del navegador (2026-12-15)
+
+**Humo HTTP** contra el backend real de la rama arrancado en memoria (uvicorn con los mismos
+repositorios en memoria y el Storage falso de la suite, puerto 8765):
+
+- Subida de `Requisitos_versión_ñ.pdf` (≈300 KB binario) → descarga `200`,
+  `content-type: application/pdf`, `content-length: 300009`,
+  `content-disposition: attachment; filename="Requisitos_version_n.pdf"; filename*=UTF-8''Requisitos_versi%C3%B3n_%C3%B1.pdf`;
+  sha256 del original y del descargado idénticos (`ba57058a39429987…`).
+- uuid inexistente → `404`; `no-uuid` → `400 VALIDATION_ERROR`.
+- Documento con una generación (`POST /generations` 202) → `DELETE` `409 DOCUMENT_IN_USE`
+  con «El documento tiene generaciones asociadas y no puede eliminarse.» y `generation_ids`.
+- Documento sin generaciones → `DELETE` `204`; la descarga posterior da `404`.
+
+**ZIP** (`utils/documentsZip.ts` ejecutado con Node 22 y el `fflate` del proyecto):
+`uniqueEntryNames(["nombre.txt","nombre.txt","Nombre.TXT","nombre (2).txt","a/b\\c.pdf","sin_ext","sin_ext",".env"])`
+→ `nombre.txt, nombre (2).txt, Nombre (3).TXT, nombre (2) (2).txt, a_b_c.pdf, sin_ext, sin_ext (2), .env`;
+`documentsZipName(3, 2026-12-15 09:05)` → `documentos_3_20261215-0905.zip`; un ZIP con dos
+`Requisitos_versión_ñ.pdf` se descomprime como `Requisitos_versión_ñ.pdf` y
+`Requisitos_versión_ñ (2).pdf` con su contenido respectivo.
+
+### Pendiente para la revisión
+
+Checklist manual §7 en navegador (`npm run dev` + backend en :8000): ítems 1-4, 6, 7, 10-13
+(topbar y ruta, listado/iconos/contador, buscador y aviso `> 100`, vacío, descarga múltiple
+desde la UI, fallo de descarga visible, lote mixto, doble clic, error/reintentar, teclado y
+lectores). No se ejecutaron en esta sesión: no hubo navegador disponible.
