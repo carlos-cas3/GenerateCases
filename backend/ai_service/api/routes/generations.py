@@ -76,6 +76,22 @@ async def delete_generation(generation_id: UUID, service: Service) -> Response:
     return Response(status_code=204)
 
 
+@router.post(
+    "/{generation_id}/cancel",
+    status_code=202,
+    response_model=Generation,
+    operation_id="cancelGeneration",
+    responses={
+        **_ERRORS,
+        **_NOT_FOUND,
+        409: {"model": ErrorResponse, "description": "La generación ya terminó."},
+    },
+)
+async def cancel_generation(generation_id: UUID, service: Service) -> Generation:
+    """Pide cancelar una generación activa. Idempotente; el pipeline se detiene en el siguiente corte."""
+    return await service.cancel(generation_id)
+
+
 @router.get(
     "/{generation_id}/events",
     operation_id="getGenerationEvents",

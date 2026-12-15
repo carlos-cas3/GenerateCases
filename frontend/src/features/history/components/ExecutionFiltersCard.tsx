@@ -9,7 +9,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { BaseCard } from '@/shared/components/BaseCard';
-import { HISTORY_STATUS_LABEL, STATUS_FILTER_ORDER } from '../constants';
+import { STATUS_FILTER_OPTIONS } from '@/shared/components/statusConfig';
 import type { ClusteringFilter, HistoryFilters, StatusFilter } from '../types';
 
 export interface ExecutionFiltersCardProps {
@@ -32,7 +32,7 @@ export function ExecutionFiltersCard({
     <BaseCard sx={[{ height: 'auto' }, ...(Array.isArray(sx) ? sx : [sx])]}>
       <Box
         role="search"
-        aria-label="Filtros del historial de ejecuciones"
+        aria-label="Filtros de generaciones"
         sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}
       >
         <TextField
@@ -73,10 +73,9 @@ export function ExecutionFiltersCard({
           onChange={(e) => onFiltersChange({ ...filters, status: e.target.value as StatusFilter })}
           sx={{ flex: '1 1 170px', minWidth: 0 }}
         >
-          <MenuItem value="all">Todos</MenuItem>
-          {STATUS_FILTER_ORDER.map((status) => (
-            <MenuItem key={status} value={status}>
-              {HISTORY_STATUS_LABEL[status]}
+          {STATUS_FILTER_OPTIONS.map(({ value, label }) => (
+            <MenuItem key={value} value={value}>
+              {label}
             </MenuItem>
           ))}
         </TextField>

@@ -16,4 +16,19 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { proxy: DEV_API_PROXY },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Librerías aparte de la app: cambian casi nunca, así el navegador las conserva en caché
+        // entre despliegues. (Vite 8 / Rolldown: `codeSplitting.groups` reemplaza al `manualChunks`
+        // de Rollup, que aquí está deprecado.)
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'vendor-mui', test: /[\\/]node_modules[\\/](@mui|@emotion)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 })

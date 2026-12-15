@@ -428,6 +428,7 @@ Requisitos del cliente LLM (se construye al arrancar). Sus credenciales son **ob
 - `LLM_API_KEY`: obligatoria para generar con `openai` y `anthropic`.
 - `LLM_BASE_URL`: obligatoria para generar con `ollama` (p. ej. `http://localhost:11434`); opcional como proxy para los demás.
 - `LLM_TIMEOUT_SECONDS` (por defecto 60). Detalle en `docs/llm_client_design.md`.
+- `LLM_EXTRA_HEADERS` (opcional, objeto JSON): cabeceras HTTP adicionales en cada petición al LLM; p. ej. `{"x-opencode-session":"ses_testgen"}` para el gateway de OpenCode Go, que rechaza con 400 `MissingSessionID` las peticiones sin esa cabecera.
 
 Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igual que el LLM; `EMBEDDINGS_API_KEY` sigue la misma regla que `LLM_API_KEY`: en `soft` su ausencia deja `embeddings` en `error` y la generación falla en P3):
 

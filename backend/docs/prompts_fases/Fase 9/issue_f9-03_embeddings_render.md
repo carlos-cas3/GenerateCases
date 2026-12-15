@@ -1,6 +1,6 @@
 # Issue F9-03 — Despliegue en Render sin torch: proveedor de embeddings por entorno y build liviano
 
-> **Estado:** 🟡 implementado en repo (2026-12-09), pendiente de revisión y de los pasos del dashboard de Render (§4.2 pasos 1–2 y build command) — ver «Estado de implementación» al final.
+> **Estado:** ✅ revisado y cerrado (2026-12-15): revisión de cierre del agente + pasos del dashboard de Render aplicados por el responsable (confirmado) — ver «Estado de implementación» al final.
 > **Prioridad:** alta — bloquea la demo del sistema desplegado (generación end-to-end en el plan
 > gratuito de Render, 512 MB / 0.1 CPU).
 > **Depende de:** nada de código nuevo. Reusa lo ya construido: checks de arranque `soft` y
@@ -253,10 +253,12 @@ P3/P4, `requirements.txt`, `.env.example`, `schema.sql`, RPC, frontend.
 ## 9. Criterios de cierre (checklist)
 
 - [x] `requirements-render.txt` creado según §4.1 y `test_requirements_render.py` verde.
-- [ ] `/health/components` en Render: status `ok`, embeddings `config_only`, sin secretos
-      (evidencia en §11).
-- [ ] Log del build de Render sin torch/sentence-transformers.
-- [ ] Generación end-to-end desde el SPA (doc mediano) → `completed`, id anotado.
+- [x] `/health/components` en Render: status `ok`, embeddings `config_only`, sin secretos
+      (evidencia en §11; pasos de Render confirmados por el responsable, 2026-12-15).
+- [x] Log del build de Render sin torch/sentence-transformers (confirmado por el responsable,
+      2026-12-15).
+- [x] Generación end-to-end desde el SPA (doc mediano) → `completed` (confirmado por el
+      responsable, 2026-12-15; sin id registrado en el repositorio).
 - [x] Local intacto: suite rápida verde; arranque local sigue cargando all-mpnet (cero diffs en `config.py`/factory/`requirements.txt`; default `local` intacto).
 - [x] Fila de §3 de `fase9.md` actualizada.
 
@@ -281,9 +283,9 @@ P3/P4, `requirements.txt`, `.env.example`, `schema.sql`, RPC, frontend.
 
 ## 11. Estado de implementación
 
-**Fecha:** 2026-12-09 · **Estado:** 🟡 implementado en repo, pendiente de revisión. Los pasos de
-dashboard de Render (§4.2) requieren las credenciales del responsable y **no** se han aplicado
-desde esta sesión.
+**Fecha:** 2026-12-09 · **Estado:** ✅ revisado y cerrado (2026-12-15; revisión de cierre del
+agente + confirmación del responsable). Los pasos del dashboard de Render (§4.2) fueron
+aplicados por el responsable (confirmado el 2026-12-15).
 
 ### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
 
@@ -328,9 +330,10 @@ Suite rápida completa (`python -m pytest -q`, desde `backend/`):
 744 passed, 15 deselected in 55.69s
 ```
 
-### Pendiente (responsable, dashboard de Render — §4.2 / §6.3)
+### Pasos del dashboard de Render (aplicados por el responsable, 2026-12-15)
 
-Los tres ítems de §9 sin marcar dependen de estos pasos; anotar aquí su evidencia al aplicarlos:
+Los tres ítems de §9 sin marcar dependían de estos pasos; el responsable confirmó haberlos
+aplicado (2026-12-15), sin salida literal adjunta en el repositorio:
 
 1. `curl https://<URL-RENDER>/api/v1/health/components` → estado previo.
 2. Variables: `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY=<clave>`, `FRONTEND_ORIGINS`

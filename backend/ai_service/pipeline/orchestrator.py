@@ -3,12 +3,16 @@
 import logging
 from collections.abc import Sequence
 
+from ai_service.pipeline.cancellation import CancellationToken
+from ai_service.pipeline.cancellation import PipelineCancelled as CancellationSignal
 from ai_service.pipeline.catalog import get_stage_definition
 from ai_service.pipeline.context import PipelineContext
 from ai_service.pipeline.events import (
+    PipelineCancelled,
     PipelineCompleted,
     PipelineFailed,
     ProgressReporter,
+    StageCancelled,
     StageCompleted,
     StageFailed,
     StageSkipped,
@@ -44,18 +48,25 @@ class PipelineOrchestrator:
             return True
         return stage.requires_clustering and not context.configuration.clustering_enabled
 
-    async def run(self, context: PipelineContext) -> bool:
+    async def run(self, context: PipelineContext, token: CancellationToken | None = None) -> bool:
         """Ejecuta el pipeline. Devuelve `True` si la generación termina `completed`.
 
         Una etapa que devuelve `skip_remaining` marca `skipped` todas las posteriores (D-29).
         Con `stop_after`, las etapas posteriores al tope se marcan `skipped` (D-CS-1/D-CS-2).
         El fallo de una etapa no bloqueante (P7) se registra, pero la generación se completa.
+        `token` se consulta antes de cada etapa y antes de completar; P2, P3 y P6 lo leen de
+        `context.cancellation` entre llamadas (F9-05). Al cancelar, las etapas no iniciadas
+        quedan `pending`.
         Los errores del `reporter` (escrituras de estado) no se capturan: se propagan.
         """
         generation_id = context.generation_id
+        if token is not None:
+            context.cancellation = token
         stop_order = get_stage_definition(self._stop_after).order if self._stop_after is not None else None
         skip_remaining = False
         for stage in self._stages:
+            if await context.cancellation():
+                return await self._cancel(context)
             stage_key = stage.key
             beyond_stop = stop_order is not None and get_stage_definition(stage_key).order > stop_order
             if skip_remaining or self.should_skip(stage, context) or beyond_stop:
@@ -68,6 +79,18 @@ class PipelineOrchestrator:
             definition = get_stage_definition(stage_key)
             try:
                 result = await stage.run(context) or StageResult()
+            except CancellationSignal as exc:
+                await self._reporter.report(
+                    StageCancelled(
+                        generation_id=generation_id,
+                        stage_key=stage_key,
+                        warnings=exc.warnings,
+                        llm_runs=exc.llm_runs,
+                        runtime_info=exc.runtime_info,
+                    )
+                )
+                logger.info("Etapa cancelada generation_id=%s stage_key=%s", generation_id, stage_key.value)
+                return await self._cancel(context)
             except StageError as exc:
                 logger.warning(
                     "Etapa fallida generation_id=%s stage_key=%s error_code=%s",
@@ -110,6 +133,15 @@ class PipelineOrchestrator:
                 return False
             logger.info("Fallo no bloqueante generation_id=%s stage_key=%s", generation_id, stage_key.value)
 
+        # Sin caché: una cancelación durante la última etapa no debe acabar en `completed`.
+        if await context.cancellation(fresh=True):
+            return await self._cancel(context)
         await self._reporter.report(PipelineCompleted(generation_id=generation_id))
         logger.info("Pipeline completado generation_id=%s", generation_id)
         return True
+
+    async def _cancel(self, context: PipelineContext) -> bool:
+        """Cierra la ejecución como cancelada; las etapas no iniciadas quedan `pending`."""
+        await self._reporter.report(PipelineCancelled(generation_id=context.generation_id))
+        logger.info("Pipeline cancelado generation_id=%s", context.generation_id)
+        return False

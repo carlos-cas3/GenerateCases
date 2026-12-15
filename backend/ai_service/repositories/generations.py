@@ -104,6 +104,20 @@ class GenerationsRepository(Protocol):
         """Elimina una generación final. Lanza `GenerationNotFound` o `GenerationInProgress`."""
         ...
 
+    async def request_cancel(self, generation_id: UUID, *, at: datetime) -> bool:
+        """Escribe `cancelled_at` solo si la generación está activa y sin marca (F9-05). No toca `status`.
+
+        `True` si esta llamada escribió la marca; `False` si ya la tenía, no está activa o no existe.
+        """
+        ...
+
+    async def get_cancelled_at(self, generation_id: UUID) -> datetime | None:
+        """Lectura ligera de `cancelled_at` para el `CancellationToken` del pipeline."""
+        ...
+
     async def mark_interrupted(self, *, message: str, code: str, at: datetime) -> list[UUID]:
-        """Marca `failed` las generaciones activas y su etapa `running` (con `code`). Devuelve sus ids."""
+        """Cierra las generaciones activas y su etapa `running`. Devuelve sus ids.
+
+        Con `cancelled_at` pasan a `cancelled` (sin error); el resto, a `failed` con `message`/`code`.
+        """
         ...

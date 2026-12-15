@@ -13,6 +13,7 @@ class GenerationStatus(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class StageStatus(StrEnum):
@@ -21,6 +22,7 @@ class StageStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     SKIPPED = "skipped"
+    CANCELLED = "cancelled"
 
 
 class StageKey(StrEnum):
@@ -109,7 +111,7 @@ class GenerationStage(BaseModel):
 
 
 class GenerationSummary(BaseModel):
-    """Conteos de la generación (D-F7-8). Se escribe al completar el pipeline; `null` hasta entonces.
+    """Conteos de la generación (D-F7-8). Se escribe al completar o cancelar el pipeline; `null` hasta entonces.
 
     - `user_stories_count`, `requirements_count`, `clusters_count`, `test_cases_count`: filas
       persistidas de la generación (`clusters_count` es 0 con `by_user_story`).
@@ -139,6 +141,9 @@ class Generation(BaseModel):
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
+    cancelled_at: datetime | None = Field(
+        default=None, description="Momento en que se pidió cancelar. Con estado activo, la cancelación está en curso."
+    )
 
 
 class Pagination(BaseModel):

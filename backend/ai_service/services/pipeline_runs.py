@@ -9,6 +9,8 @@ Tabla de transiciones aplicada (pipeline-orchestration.md §5):
 | stage_completed    | running → completed      | —                                            |
 | stage_skipped      | pending → skipped        | —                                            |
 | stage_failed       | running → failed + error | —                                            |
+| stage_cancelled    | running → cancelled      | —                                            |
+| pipeline_cancelled | —                        | summary parcial; running → cancelled, completed_at (F9-05) |
 | pipeline_completed | —                        | summary (D-F7-8); running → completed (si 7 etapas finales ok) |
 
 Una etapa no bloqueante (P7) puede quedar `failed` en una generación `completed` (D-33).
@@ -21,12 +23,15 @@ from uuid import UUID
 
 from ai_service.core.errors import InvalidStateTransition
 from ai_service.core.time import utc_now
+from ai_service.pipeline.cancellation import CancellationToken
 from ai_service.pipeline.catalog import get_stage_definition
 from ai_service.pipeline.context import PipelineContext
 from ai_service.pipeline.events import (
+    PipelineCancelled,
     PipelineCompleted,
     PipelineEvent,
     PipelineFailed,
+    StageCancelled,
     StageCompleted,
     StageFailed,
     StageSkipped,
@@ -88,6 +93,19 @@ class RepositoryProgressReporter:
                     completed_at=event.occurred_at, error_message=event.error_message,
                     error_code=event.error_code,
                 )
+            case StageCancelled():
+                await repo.update_stage(
+                    gid, event.stage_key, expected=StageStatus.RUNNING, status=StageStatus.CANCELLED,
+                    completed_at=event.occurred_at, warnings=event.warnings, llm_runs=event.llm_runs,
+                    runtime_info=event.runtime_info,
+                )
+            case PipelineCancelled():
+                # Sin `_ensure_all_stages_final`: hay etapas `pending` a propósito.
+                await self._write_summary()
+                await repo.update_generation_status(
+                    gid, expected={GenerationStatus.RUNNING}, status=GenerationStatus.CANCELLED,
+                    completed_at=event.occurred_at,
+                )
             case PipelineCompleted():
                 await self._ensure_all_stages_final()
                 await self._write_summary()
@@ -104,7 +122,7 @@ class RepositoryProgressReporter:
     async def _write_summary(self) -> None:
         """D-F7-8: conteos desde el repositorio + unidades fallidas de `P6Output` (si P6 corrió).
 
-        Se escribe antes de pasar a `completed` para que nadie vea la generación completada sin summary.
+        Se escribe antes de pasar a `completed` o `cancelled` para que nadie vea el estado final sin summary.
         """
         p6_output = self._context.p6_output if self._context is not None else None
         failed_units = len(p6_output.failed_units) if p6_output is not None else 0
@@ -143,7 +161,7 @@ class PipelineRunService:
         self._stages = stages
         self._stop_after = stop_after
 
-    async def run(self, context: PipelineContext) -> None:
+    async def run(self, context: PipelineContext, token: CancellationToken | None = None) -> None:
         """Ejecuta el pipeline completo. Nunca propaga excepciones (corre en segundo plano)."""
         generation_id = context.generation_id
         try:
@@ -155,7 +173,7 @@ class PipelineRunService:
             )
             logger.info("Pipeline iniciado generation_id=%s", generation_id)
             reporter = RepositoryProgressReporter(self._repository, generation_id, context)
-            await PipelineOrchestrator(self._stages, reporter, stop_after=self._stop_after).run(context)
+            await PipelineOrchestrator(self._stages, reporter, stop_after=self._stop_after).run(context, token)
         except Exception:
             logger.exception("Error no previsto en el pipeline generation_id=%s", generation_id)
             await self._fail_safely(generation_id)
@@ -184,10 +202,13 @@ class PipelineRunService:
 
 
 async def recover_interrupted_generations(repository: GenerationsRepository) -> list[UUID]:
-    """Recuperación de arranque: asume un único proceso, así que ninguna ejecución activa sigue viva."""
+    """Recuperación de arranque: asume un único proceso, así que ninguna ejecución activa sigue viva.
+
+    Las que tenían la cancelación pedida se cierran como `cancelled`; el resto, como `failed`.
+    """
     interrupted = await repository.mark_interrupted(
         message=INTERRUPTED_MESSAGE, code=INTERRUPTED_CODE, at=utc_now()
     )
     for generation_id in interrupted:
-        logger.warning("Generación interrumpida marcada como failed generation_id=%s", generation_id)
+        logger.warning("Generación interrumpida por reinicio cerrada (cancelled si tenía cancelled_at, si no failed) generation_id=%s", generation_id)
     return interrupted

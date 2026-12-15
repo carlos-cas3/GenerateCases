@@ -1,3 +1,4 @@
+import { formatDuration } from "@/features/generation";
 import type { Generation } from "@/features/generation";
 import type { ExecutionDetail, ExecutionRecord } from "../types";
 
@@ -7,6 +8,7 @@ export function toExecutionRecord(generation: Generation): ExecutionRecord {
         id: generation.id,
         documentName: generation.documentName,
         uploadedAt: String(generation.createdAt),
+        completedAt: generation.completedAt ?? null,
         status: generation.status,
         huCount: generation.summary?.userStoriesCount ?? null,
         rfCount: generation.summary?.requirementsCount ?? null,
@@ -15,13 +17,18 @@ export function toExecutionRecord(generation: Generation): ExecutionRecord {
     };
 }
 
-/** Detalle de la página de historial: el registro más el fallo, si la generación falló. */
+/** Detalle de la página de resultados: el registro, la duración y el fallo, si lo hubo. */
 export function toExecutionDetail(generation: Generation): ExecutionDetail {
     const failedStage = generation.stages.find(
         (stage) => stage.status === "failed",
     );
     return {
         ...toExecutionRecord(generation),
+        cancelledAt: generation.cancelledAt,
+        durationLabel: formatDuration(
+            generation.startedAt ?? null,
+            generation.completedAt ?? null,
+        ),
         failure:
             generation.status === "failed"
                 ? {
@@ -30,6 +37,7 @@ export function toExecutionDetail(generation: Generation): ExecutionDetail {
                           generation.errorMessage ??
                           failedStage?.errorMessage ??
                           "No se registró el detalle del problema.",
+                      code: failedStage?.errorCode,
                   }
                 : undefined,
     };

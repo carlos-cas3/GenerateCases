@@ -18,17 +18,15 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
-import { HISTORY_STATUS_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
+import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
-import type { CompareStatus } from "../utils/comparison";
 import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { TruncatedFileName } from "./TruncatedFileName";
 
@@ -51,10 +49,8 @@ export interface ExecutionHistoryTableCardProps {
     selected: ExecutionRecord[];
     onToggleSelect: (record: ExecutionRecord) => void;
     onClearSelection: () => void;
-    compareStatus: CompareStatus;
 
     onView: (record: ExecutionRecord) => void;
-    onEdit: (record: ExecutionRecord) => void;
     /** Pide confirmar la eliminación de las ejecuciones indicadas (la fila o toda la selección). */
     onDeleteRequest: (targets: ExecutionRecord[]) => void;
     /** Pide descargar las ejecuciones indicadas (la fila o toda la selección). */
@@ -83,7 +79,7 @@ const SORTABLE: Record<
     SortableColumn
 > = {
     document: { key: "documentName", label: "Documento" },
-    date: { key: "uploadedAt", label: "Fecha de subida" },
+    date: { key: "completedAt", label: "Fecha de término" },
     hu: {
         key: "huCount",
         label: "HU",
@@ -148,8 +144,8 @@ interface ActionButtonProps {
     onClick: () => void;
     disabled?: boolean;
     disabledReason?: string;
-    /** Verde = ver, amarillo = editar, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
-    color?: "default" | "primary" | "success" | "warning" | "error";
+    /** Verde = ver, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
+    color?: "default" | "primary" | "success" | "error";
 }
 
 function ActionButton({
@@ -209,9 +205,7 @@ export function ExecutionHistoryTableCard({
     selected,
     onToggleSelect,
     onClearSelection,
-    compareStatus,
     onView,
-    onEdit,
     onDeleteRequest,
     onDownloadRequest,
     isDownloadBusy = false,
@@ -220,14 +214,14 @@ export function ExecutionHistoryTableCard({
     onRetry,
     sx,
 }: ExecutionHistoryTableCardProps) {
-    // Ver y Editar son de a una ejecución: se bloquean (y quedan grises) con 2 o más seleccionadas.
+    // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
-    const singleOnlyReason = "Disponible solo con una ejecución a la vez";
+    const singleOnlyReason = "Disponible solo con una generación a la vez";
 
     return (
         <BaseCard
-            title="Historial de ejecuciones"
-            description="Selecciona 2 ejecuciones del mismo documento para compararlas, o varias para eliminarlas."
+            title="Generaciones"
+            description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
                 selected.length > 0 ? (
                     <Box
@@ -252,21 +246,6 @@ export function ExecutionHistoryTableCard({
             sx={sx}
             contentSx={{ gap: 1 }}
         >
-            {selected.length > 0 && (
-                <Typography
-                    variant="body2"
-                    role="status"
-                    sx={{
-                        color: compareStatus.canCompare
-                            ? "success.main"
-                            : "text.secondary",
-                        fontWeight: 500,
-                    }}
-                >
-                    {compareStatus.message}
-                </Typography>
-            )}
-
             {errorMessage ? (
                 <Alert
                     severity="error"
@@ -290,7 +269,7 @@ export function ExecutionHistoryTableCard({
                     <TableContainer sx={{ overflowX: "auto" }}>
                         <Table
                             size="medium"
-                            aria-label="Historial de ejecuciones"
+                            aria-label="Generaciones"
                             sx={{ minWidth: 960 }}
                         >
                             <TableHead>
@@ -300,7 +279,7 @@ export function ExecutionHistoryTableCard({
                                             component="span"
                                             sx={visuallyHidden}
                                         >
-                                            Seleccionar para comparar
+                                            Seleccionar para descargar o eliminar
                                         </Box>
                                     </TableCell>
                                     <SortableHeader
@@ -388,8 +367,8 @@ export function ExecutionHistoryTableCard({
                                                 />
                                                 <Typography variant="body2">
                                                     {hasActiveFilters
-                                                        ? "No se encontraron ejecuciones con los filtros aplicados."
-                                                        : "Aún no hay ejecuciones registradas."}
+                                                        ? "No se encontraron generaciones con los filtros aplicados."
+                                                        : "Aún no hay generaciones registradas."}
                                                 </Typography>
                                                 {hasActiveFilters && (
                                                     <Button
@@ -458,18 +437,22 @@ export function ExecutionHistoryTableCard({
                                                         whiteSpace: "nowrap",
                                                     }}
                                                 >
-                                                    {formatDateTime(
-                                                        record.uploadedAt,
-                                                    )}
+                                                    <Tooltip
+                                                        title={`Subida el ${formatDateTime(record.uploadedAt)}`}
+                                                        describeChild
+                                                    >
+                                                        <span>
+                                                            {record.completedAt
+                                                                ? formatDateTime(
+                                                                      record.completedAt,
+                                                                  )
+                                                                : "—"}
+                                                        </span>
+                                                    </Tooltip>
                                                 </TableCell>
                                                 <TableCell>
                                                     <StatusChip
                                                         status={record.status}
-                                                        label={
-                                                            HISTORY_STATUS_LABEL[
-                                                                record.status
-                                                            ]
-                                                        }
                                                     />
                                                 </TableCell>
                                                 <TableCell
@@ -508,8 +491,8 @@ export function ExecutionHistoryTableCard({
                                                         }}
                                                     >
                                                         <ActionButton
-                                                            label="Ver detalles"
-                                                            ariaLabel={`Ver detalles de ${rowLabel}`}
+                                                            label="Ver resultados"
+                                                            ariaLabel={`Ver resultados de ${record.documentName}, ${formatDateTime(record.completedAt ?? record.uploadedAt)}`}
                                                             icon={
                                                                 <VisibilityOutlinedIcon fontSize="small" />
                                                             }
@@ -522,23 +505,6 @@ export function ExecutionHistoryTableCard({
                                                             }
                                                             onClick={() =>
                                                                 onView(record)
-                                                            }
-                                                        />
-                                                        <ActionButton
-                                                            label="Editar"
-                                                            ariaLabel={`Editar ${rowLabel}`}
-                                                            icon={
-                                                                <EditOutlinedIcon fontSize="small" />
-                                                            }
-                                                            color="warning"
-                                                            disabled={
-                                                                multiSelection
-                                                            }
-                                                            disabledReason={
-                                                                singleOnlyReason
-                                                            }
-                                                            onClick={() =>
-                                                                onEdit(record)
                                                             }
                                                         />
                                                         <ActionButton
@@ -579,7 +545,7 @@ export function ExecutionHistoryTableCard({
                                                             ariaLabel={
                                                                 actionTargets.length >
                                                                 1
-                                                                    ? `Eliminar las ${actionTargets.length} ejecuciones seleccionadas`
+                                                                    ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
                                                                     : `Eliminar ${rowLabel}`
                                                             }
                                                             icon={

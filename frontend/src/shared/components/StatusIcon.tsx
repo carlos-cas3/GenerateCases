@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
 import NotInterestedRoundedIcon from "@mui/icons-material/NotInterestedRounded";
@@ -23,6 +24,8 @@ export function StatusIcon({
             return <ErrorRoundedIcon sx={sx} aria-hidden />;
         case "skipped":
             return <NotInterestedRoundedIcon sx={sx} aria-hidden />;
+        case "cancelled":
+            return <CancelOutlinedIcon sx={sx} aria-hidden />;
         case "in_progress":
             return (
                 <CircularProgress

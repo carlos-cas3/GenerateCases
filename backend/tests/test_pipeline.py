@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 from ai_service.core.errors import InvalidStateTransition
+from ai_service.pipeline.cancellation import CACHE_SECONDS, CancellationToken, PipelineCancelled
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
 from ai_service.pipeline.events import PipelineEvent
 from ai_service.pipeline.orchestrator import PipelineOrchestrator
@@ -11,7 +12,7 @@ from ai_service.repositories.in_memory import InMemoryGenerationsRepository
 from ai_service.schemas.generations import GenerationStatus, LlmRun, StageKey, StageStatus, StageWarning
 from ai_service.services.pipeline_runs import INTERNAL_FAILURE_MESSAGE, PipelineRunService
 from tests.conftest import DOCUMENT_ID
-from tests.factories import add_generation
+from tests.factories import BASE_TIME, add_generation
 
 
 class RecordingReporter:
@@ -269,3 +270,167 @@ def test_settings_stop_after_stage_accepts_case_and_empty(monkeypatch) -> None:
     assert Settings(_env_file=None).pipeline_stop_after_stage is None
     monkeypatch.delenv("PIPELINE_STOP_AFTER_STAGE")
     assert Settings(_env_file=None).pipeline_stop_after_stage is None
+
+
+# --- cancelación cooperativa (F9-05) ---
+
+
+class _HookStage(StageBase):
+    """Etapa que ejecuta `hook` durante su `run` (p. ej. pedir la cancelación) y luego consulta el token."""
+
+    def __init__(self, key: StageKey, hook, *, checks: bool = False) -> None:
+        self.key = key  # type: ignore[misc]
+        self._hook = hook
+        self._checks = checks
+
+    async def run(self, context):
+        await self._hook()
+        if self._checks and await context.cancellation():
+            raise PipelineCancelled(
+                warnings=(StageWarning(code="CANCELLED_WITH_PARTIAL", message="Parcial."),),
+                llm_runs=(LlmRun(provider="fake", model="m", prompt_version="v1", attempts=1),),
+                runtime_info={"batches": 1},
+            )
+        return None
+
+
+def _replace(stage: StageBase) -> list[StageBase]:
+    return [stage if item.key == stage.key else item for item in build_stub_stages(0)]
+
+
+def _uncached_token(repo, generation_id) -> CancellationToken:
+    """Token sin efecto de caché: cada consulta ocurre `CACHE_SECONDS` después de la anterior."""
+    clock = iter(range(0, 10_000, int(CACHE_SECONDS) + 1))
+    return CancellationToken(lambda: repo.get_cancelled_at(generation_id), clock=lambda: next(clock))
+
+
+def _run_setup(store, repo=None):
+    repo = repo or InMemoryGenerationsRepository(store)
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.QUEUED)
+    context = _context()
+    context.generation_id = generation_id
+    return repo, generation_id, context
+
+
+async def test_cancelled_before_p1_runs_nothing(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    await repo.request_cancel(generation_id, at=BASE_TIME)
+
+    await PipelineRunService(repo, build_stub_stages(0)).run(context, _uncached_token(repo, generation_id))
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.CANCELLED
+    assert record.completed_at is not None and record.error_message is None
+    assert all(s.status == StageStatus.PENDING and s.started_at is None for s in record.stages)
+    assert set(record.summary.values()) == {0}
+
+
+async def test_cancelled_inside_a_stage_persists_its_partial_metadata(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    p2 = _HookStage(StageKey.P2, lambda: repo.request_cancel(generation_id, at=BASE_TIME), checks=True)
+
+    await PipelineRunService(repo, _replace(p2)).run(context, _uncached_token(repo, generation_id))
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.CANCELLED
+    stages = {s.stage_key: s for s in record.stages}
+    assert stages[StageKey.P1].status == StageStatus.COMPLETED
+    cancelled = stages[StageKey.P2]
+    assert cancelled.status == StageStatus.CANCELLED and cancelled.completed_at is not None
+    assert cancelled.error_code is None and cancelled.error_message is None
+    assert [w.code for w in cancelled.warnings] == ["CANCELLED_WITH_PARTIAL"]
+    assert len(cancelled.llm_runs) == 1 and cancelled.runtime_info == {"batches": 1}
+    assert all(s.status == StageStatus.PENDING for s in record.stages if s.stage_order > 2)
+    assert record.summary is not None
+
+
+async def test_cancelled_during_a_stage_without_checks_stops_before_the_next(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    p4 = _HookStage(StageKey.P4, lambda: repo.request_cancel(generation_id, at=BASE_TIME))
+
+    await PipelineRunService(repo, _replace(p4)).run(context, _uncached_token(repo, generation_id))
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.CANCELLED
+    assert [s.status.value for s in record.stages] == ["completed"] * 4 + ["pending"] * 3
+
+
+async def test_cancelled_during_p7_does_not_complete_even_with_a_warm_cache(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    p7 = _HookStage(StageKey.P7, lambda: repo.request_cancel(generation_id, at=BASE_TIME))
+    frozen = CancellationToken(lambda: repo.get_cancelled_at(generation_id), clock=lambda: 0.0)
+
+    await PipelineRunService(repo, _replace(p7)).run(context, frozen)
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.CANCELLED
+    assert all(s.status == StageStatus.COMPLETED for s in record.stages)
+
+
+async def test_summary_is_written_before_the_cancelled_status(store) -> None:
+    class Recording(InMemoryGenerationsRepository):
+        order: list[str] = []
+
+        async def update_summary(self, generation_id, summary):
+            self.order.append("summary")
+            await super().update_summary(generation_id, summary)
+
+        async def update_generation_status(self, generation_id, **kwargs):
+            self.order.append(kwargs["status"].value)
+            await super().update_generation_status(generation_id, **kwargs)
+
+    repo, generation_id, context = _run_setup(store, Recording(store))
+    await repo.request_cancel(generation_id, at=BASE_TIME)
+
+    await PipelineRunService(repo, build_stub_stages(0)).run(context, _uncached_token(repo, generation_id))
+
+    assert repo.order == ["running", "summary", "cancelled"]
+
+
+async def test_late_writes_cannot_reopen_a_cancelled_generation(store) -> None:
+    """Otra instancia cierra la generación a mitad de P2: las guardas rechazan el resto sin excepciones."""
+    repo, generation_id, context = _run_setup(store)
+
+    async def close() -> None:
+        record = store.generations[generation_id]
+        record.status = GenerationStatus.CANCELLED
+        record.stages[1].status = StageStatus.CANCELLED
+
+    await PipelineRunService(repo, _replace(_HookStage(StageKey.P2, close))).run(context)
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.CANCELLED
+    assert record.stages[1].status == StageStatus.CANCELLED
+    assert record.error_message is None
+
+
+async def test_token_caches_negative_reads_and_latches_the_positive() -> None:
+    now, reads, marked = 0.0, 0, None
+
+    async def read():
+        nonlocal reads
+        reads += 1
+        return marked
+
+    token = CancellationToken(read, clock=lambda: now)
+    assert [await token(), await token()] == [False, False]
+    assert reads == 1
+    marked = BASE_TIME
+    assert await token() is False  # aún dentro de la caché
+    now = CACHE_SECONDS
+    assert await token() is True
+    marked = None
+    assert await token(fresh=True) is True
+    assert reads == 2
+
+
+async def test_token_read_failure_does_not_stop_the_pipeline(store) -> None:
+    class Unreadable(InMemoryGenerationsRepository):
+        async def get_cancelled_at(self, generation_id):
+            raise ConnectionError("supabase caído")
+
+    repo, generation_id, context = _run_setup(store, Unreadable(store))
+
+    await PipelineRunService(repo, build_stub_stages(0)).run(context, _uncached_token(repo, generation_id))
+
+    assert (await repo.get_by_id(generation_id)).status == GenerationStatus.COMPLETED

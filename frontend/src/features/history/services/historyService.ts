@@ -14,7 +14,7 @@ const LIST_LIMIT = 100;
 const DOWNLOAD_LATENCY_MS = 600;
 
 export const historyService = {
-    /** `GET /generations` (la página más reciente): alimenta el historial y la comparación. */
+    /** `GET /generations` (la página más reciente): alimenta la tabla de Resultados. */
     async listExecutions(signal?: AbortSignal): Promise<ExecutionRecord[]> {
         const generations = await generationService.listGenerations(
             LIST_LIMIT,
@@ -40,7 +40,7 @@ export const historyService = {
             ids.includes(record.id),
         );
         if (records.length === 0)
-            throw new Error("No se encontraron ejecuciones para descargar.");
+            throw new Error("No se encontraron generaciones para descargar.");
         return buildMockDownload(records);
     },
 };

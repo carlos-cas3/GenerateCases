@@ -30,6 +30,7 @@ class LlmClientFactory:
                         base_url=settings.llm_base_url,
                         timeout=settings.llm_timeout_seconds,
                         max_retries=0,  # los reintentos los decide la etapa, no el SDK
+                        default_headers=settings.llm_extra_headers or None,
                     )
                 )
             case "anthropic":
@@ -43,6 +44,7 @@ class LlmClientFactory:
                         base_url=settings.llm_base_url,
                         timeout=settings.llm_timeout_seconds,
                         max_retries=0,
+                        default_headers=settings.llm_extra_headers or None,
                     )
                 )
             case "ollama":

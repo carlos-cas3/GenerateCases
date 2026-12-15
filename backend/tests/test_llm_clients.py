@@ -79,6 +79,22 @@ def test_factory_builds_each_provider() -> None:
 
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
+def test_factory_passes_extra_headers_to_sdk(provider: str) -> None:
+    settings = make_settings(
+        llm_provider=provider, llm_api_key="k", llm_extra_headers={"x-opencode-session": "ses_testgen"}
+    )
+    client = LlmClientFactory.create(settings)
+    headers = {key.lower(): value for key, value in getattr(client, "_client").default_headers.items()}
+    assert headers["x-opencode-session"] == "ses_testgen"
+
+
+def test_settings_read_extra_headers_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_EXTRA_HEADERS", '{"x-opencode-session": "ses_env"}')
+    settings = Settings(_env_file=None)
+    assert settings.llm_extra_headers == {"x-opencode-session": "ses_env"}
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
 def test_factory_requires_api_key(provider: str) -> None:
     with pytest.raises(ConfigurationError, match="LLM_API_KEY"):
         LlmClientFactory.create(make_settings(llm_provider=provider, llm_api_key=""))

@@ -1,6 +1,6 @@
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import CompareArrowsRoundedIcon from "@mui/icons-material/CompareArrowsRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
+import ViewTimelineRoundedIcon from "@mui/icons-material/ViewTimelineRounded";
 import type { NavItem } from "@/components/layout";
 import { ROUTES } from "./paths";
 
@@ -8,20 +8,20 @@ import { ROUTES } from "./paths";
 export const NAV_ITEMS: NavItem[] = [
     {
         key: "generation",
-        label: "Generación",
+        label: "Nueva generación",
         href: ROUTES.generation,
         icon: <AutoAwesomeOutlinedIcon fontSize="small" />,
     },
     {
-        key: "history",
-        label: "Historial",
-        href: ROUTES.history,
-        icon: <HistoryRoundedIcon fontSize="small" />,
+        key: "generation-list",
+        label: "Historial de generaciones",
+        href: ROUTES.generationList,
+        icon: <ViewTimelineRoundedIcon fontSize="small" />,
     },
     {
-        key: "comparison",
-        label: "Comparación",
-        href: ROUTES.comparison,
-        icon: <CompareArrowsRoundedIcon fontSize="small" />,
+        key: "results",
+        label: "Resultados",
+        href: ROUTES.results,
+        icon: <HistoryRoundedIcon fontSize="small" />,
     },
 ];

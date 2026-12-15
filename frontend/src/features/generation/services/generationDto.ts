@@ -5,8 +5,8 @@
  * No salen de `services/`: la UI usa los tipos de `../types` a través de `generationMappers`.
  */
 
-export type ApiGenerationStatus = 'queued' | 'running' | 'completed' | 'failed';
-export type ApiStageStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
+export type ApiGenerationStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type ApiStageStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped' | 'cancelled';
 
 /** Aviso no bloqueante de una etapa (`generation_stages.warnings`); `message` ya llega legible. */
 export interface StageWarningDto {
@@ -47,7 +47,7 @@ export interface GenerationConfigurationDto {
 }
 
 /**
- * Conteos de una generación (D-F7-8): se escriben al completar el pipeline; `null` antes.
+ * Conteos de una generación (D-F7-8): se escriben al completar o cancelar el pipeline; `null` antes.
  * `clusters_count` es 0 cuando la generación corrió sin clustering.
  */
 export interface GenerationSummaryDto {
@@ -70,6 +70,8 @@ export interface GenerationDto {
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
+  /** Momento en que se pidió cancelar (F9-05); no es el estado. */
+  cancelled_at: string | null;
 }
 
 export interface PaginationDto {

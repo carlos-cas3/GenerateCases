@@ -1,24 +1,13 @@
 import { useNavigate } from "react-router-dom";
-import { useComparisonSelection } from "@/features/comparison";
 import { HistoryPage } from "@/features/history";
-import { historyDetailPath, ROUTES } from "./paths";
+import { resultDetailPath } from "./paths";
 
 /**
- * Aquí se conectan dos features entre sí.
- * «history» no conoce a «comparison»: avisa «quiero comparar este par» y la app decide
- * guardar la selección y navegar.
+ * Compone la vista de Resultados: «history» no sabe adónde se navega; aquí «Ver resultados»
+ * abre la ficha de la generación (`/results/:id`).
  */
 export function HistoryRoute() {
     const navigate = useNavigate();
-    const { selectPair } = useComparisonSelection();
 
-    return (
-        <HistoryPage
-            onCompare={(pair) => {
-                selectPair(pair);
-                navigate(ROUTES.comparison);
-            }}
-            onView={(record) => navigate(historyDetailPath(record.id))}
-        />
-    );
+    return <HistoryPage onView={(record) => navigate(resultDetailPath(record.id))} />;
 }

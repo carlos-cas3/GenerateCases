@@ -1,6 +1,6 @@
 # Issue F9-02 — Credenciales del LLM/embeddings ausentes: degradar el arranque en `soft`
 
-> **Estado:** 🟡 implementado (2026-12-08), pendiente de revisión — ver «Estado de implementación» al final.
+> **Estado:** ✅ revisado y cerrado (2026-12-15): revisión de cierre del agente + confirmación del responsable — ver «Estado de implementación» al final.
 > **Prioridad:** alta — el despliegue real en Render muere hoy por esto.
 > **Depende de:** F9-01 (hereda el mapa de logs de arranque, el `StartupReport` y los modos
 > `off/soft/strict`; su fila de §4.7 «aborta siempre» se ajusta aquí, cita hacia atrás).
@@ -280,7 +280,7 @@ Suite rápida (nada gated):
 
 ## Estado de implementación
 
-**Fecha:** 2026-12-08 · **Estado:** 🟡 implementado, pendiente de revisión (sesión nueva, flujo §2 de la fase).
+**Fecha:** 2026-12-08 · **Estado:** ✅ revisado y cerrado (2026-12-15; revisión de cierre del agente + confirmación del responsable).
 
 ### Archivos tocados (todos de la tabla §5; nada del «No tocar»)
 

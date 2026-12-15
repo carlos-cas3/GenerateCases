@@ -4,18 +4,11 @@
  */
 export { HistoryPage } from "./pages/HistoryPage";
 export type { HistoryPageProps } from "./pages/HistoryPage";
-export { ExecutionDetailPage } from "./components/ExecutionDetailPage";
-export type { ExecutionDetailPageProps } from "./components/ExecutionDetailPage";
+export { TraceabilityPage } from "./pages/TraceabilityPage";
+export type { TraceabilityPageProps } from "./pages/TraceabilityPage";
 
 export { useExecutions } from "./hooks/useExecutions";
 export { HISTORY_STATUS_LABEL } from "./constants";
 export type { ExecutionRecord } from "./types";
 
-// Regla de negocio: qué ejecuciones se pueden comparar entre sí.
-export {
-    getCompareStatus,
-    getDocumentBaseName,
-    isSameDocument,
-} from "./utils/comparison";
-export type { CompareStatus } from "./utils/comparison";
 export { splitFileName } from "./utils/fileName";

@@ -11,10 +11,8 @@ export function AppShell() {
     const active = NAV_ITEMS.find(
         (item) =>
             item.href &&
-            matchPath(
-                { path: item.href, end: item.href === ROUTES.generation },
-                pathname,
-            ),
+            // «/» solo coincide exacta; el resto también cubre sus subrutas (p. ej. «/generations/:id»).
+            matchPath({ path: item.href, end: item.href === ROUTES.generation }, pathname),
     );
 
     const handleNavigate = (key: string) => {

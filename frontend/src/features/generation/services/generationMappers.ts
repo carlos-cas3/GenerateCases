@@ -1,7 +1,8 @@
 /** Adaptadores puros DTO del backend → tipos de la UI. Sin efectos ni dependencias de React. */
 import type { ExecutionStatus, StageStatus } from '@/shared/types';
 import { getStageUi } from '../utils/stageUi';
-import type { ExecutionStage, Generation, GenerationSummary, RecentExecution } from '../types';
+import { visibleStages } from '../utils/stageVisibility';
+import type { ExecutionStage, Generation, GenerationSummary, LlmRun, RecentExecution } from '../types';
 import type {
   ApiGenerationStatus,
   ApiStageStatus,
@@ -9,6 +10,7 @@ import type {
   GenerationListDto,
   GenerationStageDto,
   GenerationSummaryDto,
+  LlmRunDto,
 } from './generationDto';
 
 const GENERATION_STATUS: Record<ApiGenerationStatus, ExecutionStatus> = {
@@ -16,6 +18,7 @@ const GENERATION_STATUS: Record<ApiGenerationStatus, ExecutionStatus> = {
   running: 'in_progress',
   completed: 'completed',
   failed: 'failed',
+  cancelled: 'cancelled',
 };
 
 const STAGE_STATUS: Record<ApiStageStatus, StageStatus> = {
@@ -24,6 +27,7 @@ const STAGE_STATUS: Record<ApiStageStatus, StageStatus> = {
   completed: 'completed',
   failed: 'failed',
   skipped: 'skipped',
+  cancelled: 'cancelled',
 };
 
 export const mapGenerationStatus = (status: ApiGenerationStatus): ExecutionStatus => GENERATION_STATUS[status];
@@ -51,6 +55,17 @@ function mapSummary(dto: GenerationSummaryDto): GenerationSummary {
   };
 }
 
+const mapLlmRun = (dto: LlmRunDto): LlmRun => ({
+  provider: dto.provider,
+  model: dto.model,
+  promptVersion: dto.prompt_version,
+  inputTokens: dto.input_tokens ?? undefined,
+  outputTokens: dto.output_tokens ?? undefined,
+  attempts: dto.attempts,
+  latencyMs: dto.latency_ms ?? undefined,
+  unitId: dto.unit_id ?? undefined,
+});
+
 export function mapStage(dto: GenerationStageDto): ExecutionStage {
   const errorMessage = dto.error_message ?? undefined;
   return {
@@ -62,20 +77,26 @@ export function mapStage(dto: GenerationStageDto): ExecutionStage {
     // Advertencias tal cual llegan: el mensaje legible lo escribe el backend.
     warnings:
       dto.warnings.length > 0
-        ? dto.warnings.map(({ code, message }) => ({ code, message }))
+        ? dto.warnings.map(({ code, message, details }) => ({
+            code,
+            message,
+            details: details ?? undefined,
+          }))
         : undefined,
     runtimeInfo: dto.runtime_info ?? undefined,
+    llmRuns: dto.llm_runs.length > 0 ? dto.llm_runs.map(mapLlmRun) : undefined,
     // La decisión de expandir (error, advertencias o conteos) la toma quien muestra la etapa.
     errorMessage,
+    errorCode: dto.error_code ?? undefined,
     durationLabel: formatDuration(dto.started_at, dto.completed_at),
     startedAt: dto.started_at ?? undefined,
     completedAt: dto.completed_at ?? undefined,
   };
 }
 
-/** Etapas en el orden que indica el backend (`order`), sin asumir cuántas son. */
+/** Etapas visibles en el orden que indica el backend (`order`), sin asumir cuántas son. */
 export const mapStages = (stages: GenerationStageDto[]): ExecutionStage[] =>
-  [...stages].sort((a, b) => a.order - b.order).map(mapStage);
+  visibleStages([...stages].sort((a, b) => a.order - b.order).map(mapStage));
 
 export function mapGeneration(dto: GenerationDto): Generation {
   return {
@@ -85,11 +106,13 @@ export function mapGeneration(dto: GenerationDto): Generation {
     createdAt: dto.created_at,
     status: mapGenerationStatus(dto.status),
     semanticGrouping: dto.configuration.semantic_clustering_enabled,
+    methodType: dto.configuration.method_type ?? undefined,
     stages: mapStages(dto.stages),
     summary: dto.summary ? mapSummary(dto.summary) : undefined,
     errorMessage: dto.error_message ?? undefined,
     startedAt: dto.started_at ?? undefined,
     completedAt: dto.completed_at ?? undefined,
+    cancelledAt: dto.cancelled_at ?? undefined,
   };
 }
 
@@ -106,3 +129,7 @@ export const mapRecentExecutions = (list: GenerationListDto): RecentExecution[] 
 /** Una generación sigue activa (y se sigue consultando) mientras esté en cola o en ejecución. */
 export const isActiveStatus = (status: ExecutionStatus | undefined): boolean =>
   status === 'pending' || status === 'in_progress';
+
+/** Se pidió cancelar y el pipeline aún no cierra («Cancelando…»). Se deriva siempre del backend. */
+export const isCancelling = ({ status, cancelledAt }: Generation): boolean =>
+  isActiveStatus(status) && cancelledAt !== undefined;

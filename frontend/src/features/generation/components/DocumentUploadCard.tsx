@@ -269,7 +269,7 @@ export function DocumentUploadCard({
             onClick={onSubmit}
             startIcon={isSubmitting ? <CircularProgress size={18} color="inherit" /> : undefined}
           >
-            {isSubmitting ? 'Iniciando ejecución…' : 'Generar casos de prueba'}
+            {isSubmitting ? 'Iniciando generación…' : 'Generar casos de prueba'}
           </Button>
         </Box>
       </Box>

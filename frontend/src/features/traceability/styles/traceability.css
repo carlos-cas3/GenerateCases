@@ -1,0 +1,1122 @@
+/*
+ * Explorador radial de trazabilidad (d-10). Portado de docs/prototipos/trazabilidad-radial/src/styles.css
+ * y SCOPEADO: todo selector cuelga de .traceability-root y los keyframes llevan prefijo, para no tocar
+ * el tema del host. Sin reglas sobre :root, html, body, #root ni * globales. Tokens = theme.ts.
+ */
+
+.traceability-root {
+  --tr-bg: #f8fafc;
+  --tr-panel: #ffffff;
+  --tr-border: #e2e8f0;
+  --tr-border-strong: #cbd5e1;
+  --tr-text: #172033;
+  --tr-muted: #64748b;
+  --tr-accent: #3459b8;
+  --tr-green: #16794c;
+  --tr-red: #b42318;
+  --tr-radius: 12px;
+  --tr-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --tr-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
+
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--tr-font);
+  color: var(--tr-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.traceability-root *,
+.traceability-root *::before,
+.traceability-root *::after {
+  box-sizing: border-box;
+}
+
+.traceability-root button,
+.traceability-root input {
+  font-family: inherit;
+}
+
+.traceability-root button:focus-visible,
+.traceability-root input:focus-visible {
+  outline: 2px solid rgba(52, 89, 184, 0.7);
+  outline-offset: 2px;
+}
+
+.traceability-root ::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.traceability-root ::-webkit-scrollbar-thumb {
+  background: rgba(23, 32, 51, 0.12);
+  border-radius: 999px;
+}
+
+/* ---------- Distribución ---------- */
+
+.traceability-root .workspace {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+  position: relative;
+}
+
+.traceability-root .stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--tr-panel);
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius);
+}
+
+.traceability-root .stage-bar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--tr-border);
+}
+
+.traceability-root .stage-context {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.traceability-root .stage-doc {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.traceability-root .stage-counts {
+  font-size: 12px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.traceability-root .stage-actions .search {
+  width: min(380px, 34vw);
+}
+
+.traceability-root .stage-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--tr-bg);
+}
+
+/* ---------- Búsqueda ---------- */
+
+.traceability-root .search {
+  position: relative;
+  min-width: 0;
+}
+
+.traceability-root .search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 40px 0 38px;
+  border-radius: 10px;
+  border: 1px solid var(--tr-border);
+  background: var(--tr-panel);
+  color: var(--tr-text);
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.traceability-root .search input::placeholder {
+  color: var(--tr-muted);
+}
+
+.traceability-root .search input:focus {
+  outline: none;
+  border-color: rgba(52, 89, 184, 0.65);
+  box-shadow: 0 0 0 3px rgba(52, 89, 184, 0.14);
+}
+
+.traceability-root .search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 19px;
+  color: var(--tr-muted);
+  pointer-events: none;
+}
+
+.traceability-root .search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--tr-mono);
+  font-size: 10px;
+  color: var(--tr-muted);
+  border: 1px solid var(--tr-border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  background: var(--tr-bg);
+  pointer-events: none;
+}
+
+.traceability-root .search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tr-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.traceability-root .search-clear:hover {
+  background: rgba(23, 32, 51, 0.06);
+  color: var(--tr-text);
+}
+
+.traceability-root .search-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max(100%, 320px);
+  background: var(--tr-panel);
+  border: 1px solid var(--tr-border-strong);
+  border-radius: var(--tr-radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  z-index: 60;
+  animation: traceability-pop-in 0.14s ease;
+  max-height: min(480px, 70vh);
+  overflow-y: auto;
+}
+
+.traceability-root .search-pop-head {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--tr-border);
+  font-size: 11px;
+  color: var(--tr-muted);
+  position: sticky;
+  top: 0;
+  background: var(--tr-panel);
+}
+
+.traceability-root .search-hit {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(23, 32, 51, 0.05);
+  background: transparent;
+  color: var(--tr-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.traceability-root .search-hit:last-child {
+  border-bottom: 0;
+}
+
+.traceability-root .search-hit:hover,
+.traceability-root .search-hit.active {
+  background: rgba(52, 89, 184, 0.07);
+  box-shadow: inset 2px 0 0 var(--tr-accent);
+}
+
+.traceability-root .hit-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-family: var(--tr-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.traceability-root .hit-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.traceability-root .hit-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.traceability-root .hit-line strong {
+  font-family: var(--tr-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.traceability-root .hit-type {
+  font-size: 11px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .hit-name {
+  font-size: 12.5px;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.traceability-root .hit-path {
+  font-family: var(--tr-mono);
+  font-size: 10.5px;
+  color: var(--tr-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.traceability-root .search-empty {
+  padding: 16px 14px;
+  font-size: 13px;
+  color: var(--tr-muted);
+}
+
+/* ---------- Chip de huecos ---------- */
+
+.traceability-root .health-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--tr-border);
+  border-radius: 999px;
+  background: var(--tr-panel);
+  color: var(--tr-red);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.traceability-root .health-chip:hover {
+  border-color: var(--tr-border-strong);
+}
+
+.traceability-root .health-chip.active {
+  border-color: rgba(52, 89, 184, 0.45);
+  background: rgba(52, 89, 184, 0.06);
+}
+
+.traceability-root .health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tr-red);
+}
+
+.traceability-root .health-chip.ok {
+  color: var(--tr-green);
+}
+
+.traceability-root .health-chip.ok .health-dot {
+  background: var(--tr-green);
+}
+
+/* ---------- Grafo ---------- */
+
+.traceability-root .graph-shell {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.traceability-root .orbit-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.traceability-root .cy-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.traceability-root .graph-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--tr-bg);
+  transition: opacity 0.2s ease-out;
+}
+
+.traceability-root .graph-fade.active {
+  opacity: 1;
+  transition: opacity 0.08s ease-in;
+}
+
+.traceability-root .graph-tooltip {
+  position: absolute;
+  z-index: 8;
+  transform: translateX(-50%);
+  max-width: 320px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--tr-border-strong);
+  background: var(--tr-panel);
+  color: var(--tr-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+}
+
+/* ---------- Marcadores «i» e «Inicio» (§5.5) ---------- */
+
+/* Insignia centrada en la esquina superior derecha visible de la caja; tamaño inline según el zoom. */
+.traceability-root .node-marker {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--tr-border-strong);
+  border-radius: 50%;
+  background: var(--tr-panel);
+  color: var(--tr-muted);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+  transition: color 0.15s ease, border-color 0.15s ease, opacity 0.12s ease;
+}
+
+.traceability-root .node-marker:hover {
+  color: var(--tr-accent);
+  border-color: var(--tr-accent);
+}
+
+/* «Inicio»: su borde derecho queda a una separación fija del borde izquierdo del nodo central. */
+.traceability-root .node-home {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.35em 0.75em 0.35em 0.55em;
+  transform: translate(-100%, -50%);
+  border: 1px solid rgba(52, 89, 184, 0.4);
+  border-radius: 999px;
+  background: var(--tr-panel);
+  color: var(--tr-accent);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  transition: background 0.15s ease, opacity 0.12s ease;
+}
+
+.traceability-root .node-home:hover {
+  background: rgba(52, 89, 184, 0.08);
+}
+
+.traceability-root .node-marker.hidden,
+.traceability-root .node-home.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Minimapa ---------- */
+
+.traceability-root .minimap-panel {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 5;
+  width: 236px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--tr-border);
+  background: var(--tr-panel);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  user-select: none;
+}
+
+.traceability-root .minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 6px;
+}
+
+.traceability-root .minimap-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tr-muted);
+}
+
+.traceability-root .minimap-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.traceability-root .minimap-actions button {
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tr-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.traceability-root .minimap-actions button:hover {
+  background: rgba(52, 89, 184, 0.1);
+  color: var(--tr-text);
+}
+
+.traceability-root .minimap {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.traceability-root .minimap-foot {
+  padding: 6px 2px 0;
+  color: var(--tr-muted);
+  font-size: 10.5px;
+}
+
+/* ---------- Drawer y panel de huecos ---------- */
+
+.traceability-root .drawer {
+  flex: 0 0 380px;
+  width: 380px;
+  min-height: 0;
+  position: relative;
+  z-index: 8;
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius);
+  background: var(--tr-panel);
+  animation: traceability-drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.traceability-root .drawer-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px 28px;
+}
+
+.traceability-root .drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.traceability-root .drawer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.traceability-root .issues-badge {
+  color: var(--tr-red);
+  background: rgba(180, 35, 24, 0.06);
+  border-color: rgba(180, 35, 24, 0.25);
+}
+
+.traceability-root .drawer-close {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tr-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.traceability-root .drawer-close:hover {
+  background: rgba(23, 32, 51, 0.06);
+  color: var(--tr-text);
+}
+
+.traceability-root .drawer-title {
+  margin: 12px 0 8px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .drawer-id-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.traceability-root .drawer-id {
+  font-family: var(--tr-mono);
+  font-size: 11.5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--tr-border);
+  background: var(--tr-bg);
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .copy-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--tr-border);
+  background: transparent;
+  color: var(--tr-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.traceability-root .copy-btn:hover {
+  color: var(--tr-text);
+  border-color: var(--tr-border-strong);
+}
+
+.traceability-root .copy-btn.copied {
+  color: var(--tr-green);
+  border-color: rgba(22, 121, 76, 0.45);
+  background: rgba(22, 121, 76, 0.07);
+}
+
+.traceability-root .drawer-description {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #334155;
+  white-space: pre-line;
+}
+
+.traceability-root .drawer-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .drawer-error {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--tr-red);
+}
+
+.traceability-root .info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.traceability-root .info-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--tr-border);
+  background: var(--tr-bg);
+}
+
+.traceability-root .info-grid > div.wide {
+  grid-column: 1 / -1;
+}
+
+.traceability-root .info-grid.compact {
+  margin-bottom: 0;
+}
+
+.traceability-root .info-label {
+  font-size: 11px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .info-value {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--tr-text);
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tr-accent);
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.traceability-root .inline-link:hover {
+  text-decoration: underline;
+}
+
+.traceability-root .drawer-block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tr-border);
+}
+
+.traceability-root .drawer-block h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tr-muted);
+}
+
+.traceability-root .drawer-block p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #334155;
+  white-space: pre-line;
+}
+
+.traceability-root .drawer-block p.quote {
+  padding-left: 10px;
+  border-left: 2px solid var(--tr-border-strong);
+  color: #475569;
+}
+
+.traceability-root .plain-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.traceability-root .steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.traceability-root .steps li::marker {
+  color: var(--tr-muted);
+  font-family: var(--tr-mono);
+  font-size: 11px;
+}
+
+.traceability-root .step-expected {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--tr-green);
+}
+
+.traceability-root .expected p {
+  padding-left: 10px;
+  border-left: 2px solid rgba(22, 121, 76, 0.45);
+}
+
+.traceability-root .data-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.traceability-root .data-list > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 35%) 1fr;
+  gap: 8px;
+}
+
+.traceability-root .data-list dt {
+  font-family: var(--tr-mono);
+  font-size: 11.5px;
+  color: var(--tr-muted);
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .data-list dd {
+  margin: 0;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.traceability-root .link-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.traceability-root .link-notes {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .relation-status {
+  justify-self: end;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--tr-border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tr-muted);
+  white-space: nowrap;
+}
+
+.traceability-root .relation-status.validated {
+  color: var(--tr-green);
+  border-color: rgba(22, 121, 76, 0.4);
+}
+
+.traceability-root .relation-status.rejected {
+  color: var(--tr-red);
+  border-color: rgba(180, 35, 24, 0.35);
+}
+
+.traceability-root .path-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.traceability-root .path-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.traceability-root .path-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+}
+
+.traceability-root .path-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--tr-bg);
+  color: #475569;
+  font-family: var(--tr-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.traceability-root .path-chip:hover {
+  color: var(--tr-text);
+  border-color: var(--tr-border-strong);
+}
+
+.traceability-root .path-chip.current {
+  color: var(--tr-text);
+  background: rgba(52, 89, 184, 0.1);
+  border-color: rgba(52, 89, 184, 0.3);
+}
+
+.traceability-root .path-arrow {
+  margin: 0 2px;
+  color: rgba(23, 32, 51, 0.3);
+  font-size: 11px;
+}
+
+.traceability-root .related-group + .related-group {
+  margin-top: 12px;
+}
+
+.traceability-root .related-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--tr-text);
+}
+
+.traceability-root .related-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+}
+
+.traceability-root .related-dot.gap-dot {
+  background: transparent;
+  border: 1.5px dashed var(--tr-red);
+}
+
+.traceability-root .related-count {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--tr-bg);
+  border: 1px solid var(--tr-border);
+  font-family: var(--tr-mono);
+  font-size: 10.5px;
+  color: var(--tr-muted);
+}
+
+.traceability-root .related-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.traceability-root .related-chip {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--tr-border);
+  border-radius: 8px;
+  background: var(--tr-panel);
+  color: var(--tr-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.traceability-root .related-chip.with-status {
+  grid-template-columns: 26px auto minmax(0, 1fr) auto;
+}
+
+.traceability-root .related-chip:hover {
+  background: rgba(52, 89, 184, 0.05);
+  border-color: rgba(52, 89, 184, 0.3);
+}
+
+.traceability-root .related-icon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-family: var(--tr-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.traceability-root .related-id {
+  font-family: var(--tr-mono);
+  font-size: 11.5px;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.traceability-root .related-name {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--tr-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.traceability-root .related-arrow {
+  color: rgba(23, 32, 51, 0.3);
+  font-size: 14px;
+}
+
+.traceability-root .issues-empty {
+  padding: 16px 0;
+  color: var(--tr-green);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.traceability-root .skeleton-line {
+  height: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(23, 32, 51, 0.05), rgba(23, 32, 51, 0.1), rgba(23, 32, 51, 0.05));
+  background-size: 200% 100%;
+  animation: traceability-shimmer 1.2s linear infinite;
+}
+
+.traceability-root .skeleton-line.short {
+  width: 60%;
+}
+
+/* ---------- Animaciones (prefijadas: no chocan con las del host) ---------- */
+
+@keyframes traceability-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes traceability-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes traceability-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .traceability-root .stage-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .traceability-root .stage-actions .search {
+    flex: 1;
+    width: auto;
+    min-width: 200px;
+  }
+
+  .traceability-root .search-kbd {
+    display: none;
+  }
+
+  .traceability-root .minimap-panel {
+    right: 10px;
+    bottom: 10px;
+    width: 196px;
+    padding: 7px;
+  }
+
+  .traceability-root .drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(100%, 400px);
+    flex: none;
+    box-shadow: -12px 0 32px rgba(15, 23, 42, 0.14);
+  }
+}
+
+@media (max-width: 560px) {
+  .traceability-root .minimap-panel {
+    width: 160px;
+  }
+
+  .traceability-root .minimap-foot {
+    display: none;
+  }
+
+  .traceability-root .drawer {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .traceability-root *,
+  .traceability-root *::before,
+  .traceability-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

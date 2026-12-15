@@ -17,15 +17,27 @@
       "warnings": [],
       "llm_runs": [],
       "runtime_info": {
-        "rules_version": "v2",
+        "rules_version": "v4",
         "language": "es",
-        "max_story_chars": 2000,
+        "max_story_chars": 5000,
         "blocks_found": 26,
         "stories_identified": 22,
         "stories_unresolved": 1,
         "valid_count": 20,
         "warning_count": 2,
-        "invalid_count": 0
+        "invalid_count": 0,
+        "benefit_marker_counts": {
+          "con el fin de": 2,
+          "para": 6,
+          "para que": 14
+        },
+        "benefit_strength_counts": {
+          "strong": 16,
+          "weak": 6
+        },
+        "discarded_marker_counts": {
+          "para": 1
+        }
       },
       "started_at": "2026-12-10T19:57:00.000000Z",
       "completed_at": "2026-12-10T19:57:00.580000Z",

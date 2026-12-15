@@ -30,7 +30,7 @@ export function useExecutionProgress(
                     : Promise.resolve(null),
             [generationId],
             {
-                errorMessage: "No se pudo consultar el progreso de la ejecución.",
+                errorMessage: "No se pudo consultar el progreso de la generación.",
                 initialData: null,
                 enabled: !!generationId,
                 refreshInterval: pollWhileActive,
@@ -40,9 +40,9 @@ export function useExecutionProgress(
     const goneMessage = !isApiError(errorCause)
         ? undefined
         : errorCause.code === "GENERATION_NOT_FOUND"
-          ? "La ejecución ya no existe."
+          ? "La generación ya no existe."
           : errorCause.code === "VALIDATION_ERROR"
-            ? "El enlace de la ejecución no es válido."
+            ? "El enlace de la generación no es válido."
             : undefined;
 
     useEffect(() => {

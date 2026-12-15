@@ -4,7 +4,6 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
-import { CompareButton } from "../components/CompareButton";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
 import { ConfirmDownloadDialog } from "../components/ConfirmDownloadDialog";
 import { ExecutionFiltersCard } from "../components/ExecutionFiltersCard";
@@ -13,21 +12,15 @@ import { useDownloadExecutions } from "../hooks/useDownloadExecutions";
 import { useExecutions } from "../hooks/useExecutions";
 import { useHistoryQuery } from "../hooks/useHistoryQuery";
 import type { ExecutionRecord } from "../types";
-import { getCompareStatus } from "../utils/comparison";
 import { toggleId } from "../utils/selection";
 
 export interface HistoryPageProps {
-    /**
-     * Se invoca con las 2 ejecuciones a comparar (solo si cumplen la regla).
-     * La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes).
-     */
-    onCompare: (pair: ExecutionRecord[]) => void;
+    /** La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes). */
     onView?: (record: ExecutionRecord) => void;
-    onEdit?: (record: ExecutionRecord) => void;
 }
 
-/** Orquesta header (con «Comparar»), filtros, tabla y modal de eliminación. */
-export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
+/** Orquesta header, filtros, tabla y modal de eliminación. */
+export function HistoryPage({ onView }: HistoryPageProps) {
     const { records, isLoading, error, reload, remove } = useExecutions();
     const query = useHistoryQuery(records);
 
@@ -38,7 +31,6 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
         () => records.filter((r) => selectedIds.includes(r.id)),
         [records, selectedIds],
     );
-    const compareStatus = useMemo(() => getCompareStatus(selected), [selected]);
 
     const [deleteTargets, setDeleteTargets] = useState<ExecutionRecord[]>([]);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -129,19 +121,11 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
                         component="h1"
                         sx={{ fontWeight: 700 }}
                     >
-                        Historial de ejecuciones
+                        Resultados
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Busca, filtra, compara y administra las generaciones
-                        realizadas.
+                        Consulta los resultados de tus generaciones y adminístralas.
                     </Typography>
-                </Box>
-                {/* Siempre pegado a la derecha del header; desactivado hasta que la selección sea válida. */}
-                <Box sx={{ ml: "auto", flexShrink: 0 }}>
-                    <CompareButton
-                        status={compareStatus}
-                        onClick={() => onCompare(selected)}
-                    />
                 </Box>
             </Box>
 
@@ -174,10 +158,8 @@ export function HistoryPage({ onCompare, onView, onEdit }: HistoryPageProps) {
                         setSelectedIds((ids) => toggleId(ids, record.id))
                     }
                     onClearSelection={() => setSelectedIds([])}
-                    compareStatus={compareStatus}
-                    // «Ver detalles» y «Editar» los conecta quien compone la página (ver app/HistoryRoute.tsx).
+                    // «Ver resultados» lo conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
-                    onEdit={(record) => onEdit?.(record)}
                     onDeleteRequest={requestDelete}
                     onDownloadRequest={requestDownload}
                     isDownloadBusy={downloads.isBusy}

@@ -26,12 +26,13 @@ create table if not exists public.generations (
     id                  uuid primary key default gen_random_uuid(),
     document_id         uuid        not null references public.documents (id) on delete restrict,
     status              text        not null default 'queued'
-                        check (status in ('queued', 'running', 'completed', 'failed')),
+                        check (status in ('queued', 'running', 'completed', 'failed', 'cancelled')),
     clustering_enabled  boolean     not null default true,
     method_type         text        not null,
     config_snapshot     jsonb       not null default '{}'::jsonb,
     started_at          timestamptz,
     completed_at        timestamptz,
+    cancelled_at        timestamptz,                      -- F9-05: intención de cancelar; no es el estado
     error_message       text,
     created_at          timestamptz not null default now()
 );
@@ -45,7 +46,7 @@ create table if not exists public.generation_stages (
     stage_key      text    not null check (stage_key in ('p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7')),
     stage_order    integer not null check (stage_order between 1 and 7),
     status         text    not null default 'pending'
-                   check (status in ('pending', 'running', 'completed', 'failed', 'skipped')),
+                   check (status in ('pending', 'running', 'completed', 'failed', 'skipped', 'cancelled')),
     error_message  text,
     error_code     text,                                  -- D-28: código estable del StageError
     warnings       jsonb   not null default '[]'::jsonb,  -- D-35: avisos no bloqueantes
@@ -248,6 +249,18 @@ alter table public.user_stories
 -- Fase 7: conteos de resultados del pipeline (D-F7-8). Se puebla al completar P6.
 alter table public.generations
     add column if not exists summary jsonb;
+
+-- F9-05: cancelación de generaciones (estado terminal `cancelled` e intención `cancelled_at`).
+alter table public.generations
+    drop constraint if exists generations_status_check,
+    add constraint generations_status_check
+        check (status in ('queued', 'running', 'completed', 'failed', 'cancelled'));
+alter table public.generation_stages
+    drop constraint if exists generation_stages_status_check,
+    add constraint generation_stages_status_check
+        check (status in ('pending', 'running', 'completed', 'failed', 'skipped', 'cancelled'));
+alter table public.generations
+    add column if not exists cancelled_at timestamptz;
 
 alter table public.user_stories drop constraint if exists user_stories_validation_status_check;
 alter table public.user_stories add constraint user_stories_validation_status_check

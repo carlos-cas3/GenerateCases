@@ -228,7 +228,7 @@ export function AppLayout({
             </Drawer>
 
             {/* El contenido ocupa todo el espacio restante; cada página define su ancho máximo. */}
-            <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
+            <Box component="main" sx={{ flex: 1, minWidth: 0, position: "relative" }}>
                 {children}
             </Box>
         </Box>

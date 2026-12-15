@@ -6,7 +6,7 @@ export function toggleId(ids: string[], id: string): string[] {
 }
 
 /**
- * «Ver» y «Editar» actúan sobre una ejecución a la vez: con 2 o más seleccionadas se bloquean.
+ * «Ver resultados» actúa sobre una ejecución a la vez: con 2 o más seleccionadas se bloquea.
  * «Eliminar» nunca se bloquea porque sí admite varias.
  */
 export function isMultiSelection(selected: ExecutionRecord[]): boolean {

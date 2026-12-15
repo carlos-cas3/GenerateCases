@@ -160,7 +160,7 @@ def test_delete_active_generation_returns_409(client: TestClient, store: InMemor
     assert generation_id in store.generations
 
 
-@pytest.mark.parametrize("status", [GenerationStatus.COMPLETED, GenerationStatus.FAILED])
+@pytest.mark.parametrize("status", [GenerationStatus.COMPLETED, GenerationStatus.FAILED, GenerationStatus.CANCELLED])
 def test_delete_final_generation_returns_204(client: TestClient, store: InMemoryStore, status) -> None:
     generation_id = add_generation(store, document_id=DOCUMENT_ID, status=status)
 
@@ -282,3 +282,83 @@ def test_events_returns_501(client: TestClient) -> None:
 def test_stage_keys_are_complete() -> None:
     assert [d.key for d in STAGE_CATALOG] == list(StageKey)
     assert StageStatus.SKIPPED.value == "skipped"
+
+
+# Cancelación (F9-05) ---------------------------------------------------------
+@pytest.mark.parametrize("status", [GenerationStatus.QUEUED, GenerationStatus.RUNNING])
+def test_cancel_active_generation_records_the_intent(client: TestClient, store: InMemoryStore, status) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=status)
+
+    response = client.post(f"{URL}/{generation_id}/cancel")
+
+    assert response.status_code == 202
+    body = response.json()
+    assert body["id"] == str(generation_id)
+    assert body["status"] == status.value  # el endpoint no cambia el estado (D-1)
+    assert body["cancelled_at"] is not None
+
+
+def test_cancel_is_idempotent_while_active(client: TestClient, store: InMemoryStore) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING)
+
+    first = client.post(f"{URL}/{generation_id}/cancel")
+    second = client.post(f"{URL}/{generation_id}/cancel")
+
+    assert (first.status_code, second.status_code) == (202, 202)
+    assert first.json() == second.json()
+
+
+@pytest.mark.parametrize("status", [GenerationStatus.COMPLETED, GenerationStatus.FAILED, GenerationStatus.CANCELLED])
+def test_cancel_final_generation_returns_409(client: TestClient, store: InMemoryStore, status) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=status)
+
+    assert_error(client.post(f"{URL}/{generation_id}/cancel"), 409, "GENERATION_NOT_ACTIVE")
+    assert store.generations[generation_id].cancelled_at is None
+
+
+def test_cancel_missing_generation_returns_404(client: TestClient) -> None:
+    assert_error(client.post(f"{URL}/{uuid4()}/cancel"), 404, "GENERATION_NOT_FOUND")
+
+
+def test_cancel_returns_202_if_the_pipeline_closes_before_the_reread(
+    client_factory: ClientFactory, store: InMemoryStore
+) -> None:
+    """La marca se escribió: que el pipeline cierre enseguida no convierte la petición en un 409."""
+
+    class ClosesRightAway(InMemoryGenerationsRepository):
+        async def request_cancel(self, generation_id, *, at):
+            written = await super().request_cancel(generation_id, at=at)
+            store.generations[generation_id].status = GenerationStatus.CANCELLED
+            return written
+
+    client = client_factory(generations_repository=ClosesRightAway(store))
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING)
+
+    response = client.post(f"{URL}/{generation_id}/cancel")
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "cancelled"
+
+
+def test_created_generation_is_cancelled_through_its_token(client_factory: ClientFactory, store: InMemoryStore) -> None:
+    """Extremo a extremo: el token que crea el servicio lee la marca persistida."""
+
+    class CancelledOnCreate(InMemoryGenerationsRepository):
+        async def create(self, **kwargs):
+            generation_id = await super().create(**kwargs)
+            await self.request_cancel(generation_id, at=BASE_TIME)
+            return generation_id
+
+    client = client_factory(generations_repository=CancelledOnCreate(store))
+    generation_id = client.post(URL, json={"document_id": str(DOCUMENT_ID)}).json()["id"]
+
+    body = client.get(f"{URL}/{generation_id}").json()
+    assert body["status"] == "cancelled"
+    assert {stage["status"] for stage in body["stages"]} == {"pending"}
+
+
+def test_delete_generation_being_cancelled_returns_409(client: TestClient, store: InMemoryStore) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING)
+    client.post(f"{URL}/{generation_id}/cancel")
+
+    assert_error(client.delete(f"{URL}/{generation_id}"), 409, "GENERATION_IN_PROGRESS")

@@ -30,14 +30,14 @@ export function RecentExecutionsCard({
   isLoading = false,
   errorMessage,
   onRetry,
-  emptyMessage = 'Todavía no hay ejecuciones. Cuando generes casos de prueba aparecerán aquí.',
+  emptyMessage = 'Todavía no hay generaciones. Cuando generes casos de prueba aparecerán aquí.',
   sx,
 }: RecentExecutionsCardProps) {
   const visible = executions.slice(0, maxItems);
 
   return (
     <BaseCard
-      title="Ejecuciones recientes"
+      title="Generaciones recientes"
       description="Consulta rápidamente tus últimas generaciones."
       sx={sx}
     >

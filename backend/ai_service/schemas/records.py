@@ -57,4 +57,5 @@ class GenerationRecord(BaseModel):
     created_at: datetime
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    cancelled_at: datetime | None = None  # intención de cancelar (F9-05), no el estado
     stages: list[StageRecord] = Field(default_factory=list)

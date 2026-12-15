@@ -8,6 +8,7 @@ import pytest
 
 from ai_service.clients.llm_fake import FakeLlmClient
 from ai_service.core.errors import LlmContextLengthError, LlmError, PersistenceError
+from ai_service.pipeline.cancellation import PipelineCancelled
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
 from ai_service.pipeline.contracts.common import UnitStrategy
 from ai_service.pipeline.contracts.p5 import ContextRequirement, ContextUnit, ContextUserStory, GenerationContext, P5Output
@@ -18,6 +19,7 @@ from ai_service.pipeline.stages.llm_output import filter_requirement_codes, filt
 from ai_service.pipeline.stages.p6_generation import build_user_message
 from ai_service.repositories.in_memory import InMemoryPipelineResultsRepository, InMemoryStore
 from tests import contract_factories as f
+from tests.factories import cancel_after_calls
 
 CONFIG = P6Config(prompt_version="v2", llm=f.LLM, max_retries=1)
 
@@ -442,3 +444,58 @@ def test_filter_requirement_codes_leaves_non_json_and_clean_answers_untouched() 
     assert filter_requirement_codes("no json", {"RF-001"}) == "no json"
     clean = _answer(("RF-001",))
     assert filter_requirement_codes(clean, {"RF-001"}) == clean
+
+
+# --- cancelación (F9-05) ---
+
+
+async def test_cancel_keeps_the_unit_in_flight_and_skips_the_rest() -> None:
+    """La cancelación llega durante la 2.ª llamada: esa unidad termina y se guarda; la 3.ª no se pide."""
+    ctx = _context((_unit(1, (1,)), _unit(2, (2,)), _unit(3, (3,))))
+    store = _store_with_requirements(ctx)
+    llm = FakeLlmClient([_answer(("RF-001",)), _answer(("RF-002",), ("RF-002",))])
+    stage, _ = _stage(llm, store)
+    ctx.cancellation = cancel_after_calls(llm, 2)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await stage.run(ctx)
+
+    assert len(llm.requests) == 2
+    assert list(store.test_cases[ctx.generation_id]) == ["CP-001", "CP-002", "CP-003"]
+    warning = caught.value.warnings[0]
+    assert warning.code == "CANCELLED_WITH_PARTIAL"
+    assert warning.details == {"guardadas": 2, "fallidas": 0, "no_solicitadas": 1}
+    assert [run.unit_id for run in caught.value.llm_runs] == ["U-001", "U-002"]
+    assert caught.value.runtime_info["units_succeeded"] == 2
+    assert ctx.p6_output.uncovered_requirement_codes == ("RF-003",)
+
+
+async def test_cancel_does_not_evaluate_the_threshold() -> None:
+    """Con umbral 0.0 una unidad fallida tumbaría la etapa; al cancelar se guardan las buenas (D-5)."""
+    ctx = _context((_unit(1, (1,)), _unit(2, (2,)), _unit(3, (3,))))
+    store = _store_with_requirements(ctx)
+    llm = FakeLlmClient([LlmError(), _answer(("RF-002",))])
+    stage, _ = _stage(llm, store, max_retries=0)
+    ctx.cancellation = cancel_after_calls(llm, 2)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await stage.run(ctx)
+
+    assert list(store.test_cases[ctx.generation_id]) == ["CP-001"]
+    assert caught.value.warnings[0].details == {"guardadas": 1, "fallidas": 1, "no_solicitadas": 1}
+    assert [item.unit_id for item in ctx.p6_output.failed_units] == ["U-001"]  # → summary.test_cases_failed_units
+
+
+async def test_cancel_between_retries_stops_the_unit_even_if_it_is_the_last() -> None:
+    ctx = _context((_unit(1, (1,)), _unit(2, (2,))))
+    store = _store_with_requirements(ctx)
+    llm = FakeLlmClient([_answer(("RF-001",)), "no es json"])
+    stage, _ = _stage(llm, store)
+    ctx.cancellation = cancel_after_calls(llm, 2)
+
+    with pytest.raises(PipelineCancelled) as caught:
+        await stage.run(ctx)
+
+    assert len(llm.requests) == 2  # sin reintento
+    assert caught.value.warnings[0].details == {"guardadas": 1, "fallidas": 1, "no_solicitadas": 0}
+    assert ctx.p6_output.failed_units[0].error_code == "CANCELLED"

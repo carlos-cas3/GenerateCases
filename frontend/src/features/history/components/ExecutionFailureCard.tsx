@@ -10,15 +10,15 @@ export interface ExecutionFailureCardProps {
     sx?: SxProps<Theme>;
 }
 
-/** Problema que detuvo la ejecución: etapa donde ocurrió y mensaje. */
+/** Problema que detuvo la ejecución: etapa donde ocurrió, mensaje y código. */
 export function ExecutionFailureCard({
     failure,
     sx,
 }: ExecutionFailureCardProps) {
     return (
         <BaseCard
-            title="Error en la ejecución"
-            description="La ejecución se detuvo antes de terminar."
+            title="Error en la generación"
+            description="La generación se detuvo antes de terminar."
             sx={sx}
         >
             <Alert severity="error" variant="outlined" role="alert">
@@ -30,6 +30,11 @@ export function ExecutionFailureCard({
                         Etapa donde falló
                     </Typography>
                     <Typography variant="subtitle2">{failure.stage}</Typography>
+                    {failure.code && (
+                        <Typography variant="caption" color="text.secondary">
+                            Código: {failure.code}
+                        </Typography>
+                    )}
                 </Box>
             )}
         </BaseCard>
