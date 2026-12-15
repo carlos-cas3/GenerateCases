@@ -1,6 +1,6 @@
 # Fase 9 — Operación y observabilidad del servicio
 
-> **Estado:** 🟡 abierta (2026-12-05). Este archivo ya **no** es el plan monolítico de una sola
+> **Estado:** ✅ cerrada (2026-12-15; ver [cierre_documental_fase9.md](cierre_documental_fase9.md)). Este archivo ya **no** es el plan monolítico de una sola
 > workstream como `fase7.md`/`fase8.md`: es el **índice de la fase**. Cada problema de operación
 > que se detecte (arranque, logs faltantes, trazas, diagnóstico) vive en su propio issue `.md`
 > dentro de esta carpeta y se registra en la tabla de §3. La implementación de un issue no
@@ -123,13 +123,16 @@ Secciones, en este orden (F9-01 es el ejemplo canónico):
 
 ## 7. Criterios de cierre de la fase
 
-La Fase 9 cierra cuando **todos** estos puntos se cumplen:
+La Fase 9 cerró el 2026-12-15; ver [`cierre_documental_fase9.md`](cierre_documental_fase9.md).
 
-- [ ] Toda fila de §3 está en ✅ o se re-planificó explícitamente (con motivo en la fila).
-- [ ] El semillero §6 quedó vacío o cada ítem tiene dueño/fase destino.
-- [ ] Existe `cierre_documental_fase9.md` con lo implementado, hallazgos y qué quedó abierto.
-- [ ] La suite rápida (`python -m pytest -q`) y las capas gated (integration, e2e, llm) están en
-      el estado en que las dejó la fase 8, salvo lo que los issues cerrados hayan añadido.
+- [x] Toda fila de §3 está en ✅ (F9-01 … F9-05; F9-02, F9-03 y F9-05 cerrados el 2026-12-15).
+- [x] El semillero §6 queda documentado en el cierre: sus notas de operación (LOG_LEVEL,
+      hallazgos de F9-01 y F9-04) no bloquean y siguen sin issue ni dueño asignado; el ítem de
+      polling se descartó por D-5 de F9-01.
+- [x] Existe `cierre_documental_fase9.md` con lo implementado, hallazgos y qué quedó abierto.
+- [x] La suite rápida (`python -m pytest -q`) y las capas gated (integration, e2e, llm) quedan
+      en el estado declarado por la fase: 799 passed, 15 deselected (F9-05 §11), sin cambios
+      en las capas gated.
 
 ## 8. Estado de implementación
 
@@ -146,4 +149,10 @@ con defaults; compuerta 1 listando dos inválidas antes del traceback; compuerta
 bloque completo de fatales + informativa de origins y un solo `ConfigurationError`
 agregado), arranque sano con el `.env` real sirviendo, y diff limitado a la tabla §5. El
 responsable confirmó el despliegue funcionando en Render. Hallazgos fuera de alcance al
-semillero §6. F9-02 y F9-03 siguen 🟡 pendientes de revisión.
+semillero §6.
+
+**F9-02, F9-03 y F9-05 cerrados (2026-12-15).** Revisión de cierre y confirmación del
+responsable: F9-03 con los pasos manuales del dashboard de Render aplicados y F9-05 con el
+DDL aplicado y verificado en Supabase (`generations.cancelled_at` y los check de status con
+`cancelled`). El cierre documental de la fase está en
+[`cierre_documental_fase9.md`](cierre_documental_fase9.md).

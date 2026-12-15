@@ -1,27 +1,26 @@
-# Issue d-02 — Cancelar el arranque de una generación («Iniciando ejecución…»)
+# Issue d-02 — Cancelar el arranque de una generación («Iniciando generación…»)
 
-> **Estado:** 🔲 redactado (2026-12-13; programación por decidir)
-> **Rama:** escrito sobre `issue-innecestext` (donde vive d-01). La convención del frontend
-> dice `diseno-frontend`; si el responsable prefiere, el archivo se mueve tal cual — el
-> documento no depende de la rama.
+> **Estado:** 🔲 redactado (2026-12-13; actualizado 2026-12-15 sobre `main`; programación por decidir)
+> **Rama:** vive en `main` (integrado por PR #93, 2026-12-15). Implementar en una rama nueva
+> desde `main` (p. ej. `issue_d-02`); el documento no depende de la rama.
+> **Revisión 2026-12-15:** refs re-verificadas sobre `main` (`e45d5c4`); rótulo visible
+> actualizado a «Iniciando generación…» (d-09) y contexto de d-05/F9-05 ya cerrados.
 > **Prioridad:** media · **Depende de:** nada · **Tipo:** UX + cancelación de peticiones
 > (AbortController) + limpieza del documento subido
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
-Hoy, al pulsar «Generar casos de prueba», el botón pasa a «Iniciando ejecución…» y bloquea el
+Hoy, al pulsar «Generar casos de prueba», el botón pasa a «Iniciando generación…» y bloquea el
 formulario hasta que el backend responde el 202; en esa ventana no hay ninguna salida. Añadir un
 control «Cancelar» visible durante toda la ventana que aborte la petición en curso y, cuando el
 documento ya se haya subido y no exista ninguna generación para él, lo borre para que no quede
 nada guardado. Sin cuenta atrás y sin diálogo: el botón existe mientras la operación está en
 vuelo y actúa de inmediato. Cancelar una ejecución del pipeline queda fuera de este issue (d-05,
-depende del backend).
+ya implementado y cerrado).
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Referencias verificadas sobre el árbol de `issue-innecestext` el 2026-12-13. Si d-01 se
-implementa antes, los números de línea de `GenerationPage.tsx` cambian; los archivos y los
-flujos son los mismos.
+Referencias re-verificadas sobre `main` (`e45d5c4`) el 2026-12-15.
 
 - El arranque son DOS peticiones secuenciales dentro de una sola llamada:
   `POST /documents` (multipart con el archivo completo) y después `POST /generations`
@@ -29,7 +28,7 @@ flujos son los mismos.
 - La ventana visible es una sola bandera: `isCreating` se enciende al empezar y se apaga en el
   `finally` (`src/features/generation/hooks/useStartGeneration.ts:29,33-52`). Cubre exactamente
   desde el clic hasta el 202; el `onStarted` que pinta el pipeline corre justo antes del
-  `finally` (`GenerationPage.tsx:65-72`).
+  `finally` (`useStartGeneration.ts:41-48`; cableado en `GenerationPage.tsx:38-43`).
 - No hay `AbortSignal` en ese camino: `documentService.uploadDocument` acepta un `signal` y
   nunca se le pasa (`documentService.ts:18`; la llamada en `generationService.ts:28` va sin
   segundo argumento), y el hook no crea ningún `AbortController`
@@ -41,7 +40,7 @@ flujos son los mismos.
   (`useStartGeneration.ts:8-22`).
 - Durante el envío el formulario entero queda bloqueado: `locked = disabled || isSubmitting`
   (`DocumentUploadCard.tsx:81`) deshabilita picker, reemplazo, borrado del archivo y el switch;
-  el botón muestra spinner y el texto «Iniciando ejecución…» (`DocumentUploadCard.tsx:263-274`).
+  el botón muestra spinner y el texto «Iniciando generación…» (`DocumentUploadCard.tsx:263-274`).
 - El backend ya ofrece las piezas de limpieza: `DELETE /api/v1/documents/{id}` responde 204 y
   borra fila y objeto de Storage (`backend/ai_service/api/routes/documents.py:61-75`;
   `services/documents.py:143-144`), y rechaza con 409 `DOCUMENT_IN_USE` si existe CUALQUIER
@@ -52,10 +51,10 @@ flujos son los mismos.
 - `GET /api/v1/generations` admite el filtro `document_id` (`routes/generations.py:39-48`); el
   servicio del frontend no lo usa (`generationService.ts:51-65`). El DTO de la lista ya trae
   `document_id` (`generationDto.ts:63`).
-- Cancelar la ejecución del pipeline no existe: no hay estado `cancelled`, `DELETE` responde 409
-  mientras está activa (`routes/generations.py:62-76`) y `/events` sigue en 501
-  (`routes/generations.py:79-88`). Ese es el issue F9-05 del backend y la continuación d-05;
-  aquí NO se toca.
+- Cancelar la ejecución del pipeline ya existe y está cerrado: F9-05 (backend, estado
+  `cancelled`, `POST /api/v1/generations/{id}/cancel` en `routes/generations.py:79-92`) y d-05
+  (frontend). Este issue NO toca ese flujo; `/events` sigue en 501
+  (`routes/generations.py:95-104`).
 
 ## 3. Objetivos medibles
 
@@ -71,7 +70,7 @@ flujos son los mismos.
 5. El doble clic no dispara dos arranques (se conserva el guardia `inFlight`) y «Cancelar» dos
    veces no rompe.
 6. `npm run build` y `npm run lint` verdes, sin cambios visuales fuera de la tarjeta de carga y
-   sin regresiones en las vistas de ejecución, historial y comparación.
+   sin regresiones en las vistas de generación, historial de generaciones y resultados.
 
 ## 4. Alcance
 
@@ -87,14 +86,14 @@ flujos son los mismos.
 
 **Fuera**
 
-- Cancelar una ejecución del pipeline (d-05, backend F9-05).
+- Cancelar una ejecución del pipeline (ya implementado en d-05 / F9-05, cerrados).
 - Barra de progreso real de subida (requiere XHR; `fetch` no expone progreso de request).
 - Cuenta atrás, retención de N segundos o cualquier «undo» artificial.
 - Timeout de subida y aborto al desmontar la vista (se declaran en §9).
 - Purga de documentos huérfanos en el backend, idempotencia/cliente-genera-uuid o cambios de
   contrato.
 - Cualquier cambio en `shared/hooks/useAsyncData.ts`, en el polling o en las vistas de historial
-  y comparación.
+  de generaciones y resultados.
 
 ## 5. Diseño
 
@@ -151,7 +150,7 @@ si el servidor alcanzó a completar la escritura, queda un documento huérfano i
 - Botón «Cancelar» rojo (`variant="outlined" color="error"`), junto al botón principal, visible
   solo en `uploading` y `creating`. En `cancelling` pasa a «Cancelando…», deshabilitado.
 - El botón principal queda deshabilitado con el texto de fase: «Subiendo documento…» y
-  «Creando ejecución…». Hoy dice «Iniciando ejecución…» para las dos
+  «Creando ejecución…». Hoy dice «Iniciando generación…» para las dos
   (`DocumentUploadCard.tsx:272`); el cambio es informativo, no funcional.
 - Sin cuenta atrás: la ventana real es 1-2 s con un TXT y decenas de segundos con un PDF de
   20 MB (piso fijo de round trips + bytes). Un temporizador fijo mentiría en los dos extremos
@@ -200,7 +199,7 @@ subir el mismo archivo. No hay deduplicación por checksum en el backend (cada s
 - `src/shared/api/http.ts` (ya soporta `signal` y `DELETE`; `RequestOptions.method` incluye
   `"DELETE"` en `http.ts:11`).
 - `src/shared/hooks/useAsyncData.ts`, `useExecutionProgress.ts`, `useRecentExecutions.ts`.
-- `src/features/history/**`, `src/features/comparison/**`, `src/app/**`.
+- `src/features/history/**`, `src/features/traceability/**`, `src/app/**`.
 - Backend: nada (la limpieza usa endpoints existentes).
 
 ## 7. Pruebas
@@ -228,16 +227,15 @@ Manual (DevTools → Network, throttling «Slow 4G» para hacer visible la venta
 6. Cancelar dos veces seguidas: sin errores en consola, un solo `DELETE` (o ninguno).
 7. Servidor caído (`VITE_API_URL` a un host inválido): cancelar no produce `Alert` de error y
    el mensaje de red no aparece.
-8. Revisar que historial, detalle y comparación siguen igual (sin `console.error`, sin avisos
-   nuevos).
+8. Revisar que el historial de generaciones, los resultados y el detalle siguen igual (sin
+   `console.error`, sin avisos nuevos).
 
 ## 8. Decisiones abiertas
 
 Ninguna bloqueante. Quedan como preferencia de implementación, con recomendación:
 
-- **O-1 — ¿El aviso vive en la tarjeta o en la página?** Recomendado: en la página, junto al
-  `notice` de `useActiveGenerationId` (`GenerationPage.tsx:105-109`), para un solo lugar de
-  avisos.
+- **O-1 — ¿El aviso vive en la tarjeta o en la página?** Recomendado: en la página, junto a la
+  alerta de generación en curso (`GenerationPage.tsx:66-80`), para un solo lugar de avisos.
 - **O-2 — ¿`phase` sustituye a `isSubmitting` en la tarjeta o conviven?** Recomendado: `phase`
   como prop nueva y `isSubmitting` derivado dentro de la tarjeta, sin tocar otros usos.
 - **O-3 — Texto del aviso neutro.** Recomendado: «Carga cancelada.» / «Cancelada. No se guardó
@@ -246,8 +244,9 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 ## 9. Riesgos
 
 - **Huérfano al abortar la subida.** Si el cuerpo ya llegó y el corte cae mientras el backend
-  escribe en Storage, el documento queda registrado y el cliente no lo sabe. Es invisible (no
-  hay UI de documentos) y el borrado manual posterior existe; se declara como límite conocido.
+  escribe en Storage, el documento queda registrado y el cliente no lo sabe. Hoy es invisible (no
+  hay UI de documentos; la añade d-12, aún 🔲) y el borrado manual posterior existe; se declara
+  como límite conocido.
 - **Carrera del insert.** Resuelta por el `restrict` y por la rama 3; se prueba en el caso 3.
 - **Doble limpieza.** `cancel()` idempotente y `inFlight`; el segundo clic no debe emitir otro
   `DELETE`.
@@ -257,8 +256,8 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 - **Sin timeout de subida.** `fetch` no tiene timeout; una subida colgada deja la UI bloqueada
   hasta que el navegador corta. Este issue no lo arregla, pero «Cancelar» es la salida manual
   (motivo adicional para el control).
-- **d-01 pendiente.** Si d-01 se implementa antes, los números de línea de la página cambian;
-  los archivos son los mismos.
+- **Base integrada.** d-01, d-01-v2/v3, d-05 y d-09 ya están en `main`; este issue parte de ese
+  árbol (refs verificadas el 2026-12-15 sobre `e45d5c4`).
 
 ## 10. Criterios de cierre
 
@@ -270,7 +269,7 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 - [ ] Rama 3: sin `DELETE`, aviso de ejecución registrada y fila en Recientes.
 - [ ] Sin `Alert` de error por `AbortError`.
 - [ ] Doble clic y doble cancelación sin efectos duplicados.
-- [ ] Historial, detalle, comparación y polling intactos.
+- [ ] Historial de generaciones, resultados, detalle y polling intactos.
 - [ ] §13 con fecha, archivos tocados y salida real de build/lint.
 
 ## 11. Referencias
@@ -281,7 +280,7 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 | Hook del arranque | `frontend/src/features/generation/hooks/useStartGeneration.ts:8-55` |
 | Cliente HTTP con `signal` | `frontend/src/shared/api/http.ts:10-14,74-104`; `ApiError.ts:31-32` |
 | Tarjeta de carga y botón | `frontend/src/features/generation/components/DocumentUploadCard.tsx:81,263-274` |
-| Cableado en la página | `frontend/src/features/generation/pages/GenerationPage.tsx:65-72,84-87,119-130` |
+| Cableado en la página | `frontend/src/features/generation/pages/GenerationPage.tsx:38-43,66-80,90-99` |
 | `POST /documents` / `DELETE /documents` | `backend/ai_service/api/routes/documents.py:24-37,61-75` |
 | Reglas de borrado y 409 | `backend/ai_service/services/documents.py:126-141`; `core/errors.py:26-27` |
 | FK restrict | `backend/supabase/schema.sql:27` |
@@ -290,11 +289,8 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 
 ## 12. Pendientes para la serie (d-05+; NO en este issue)
 
-- **d-05 — «Cancelar» en la vista de ejecución.** Bloqueado por F9-05 (estado `cancelled` y
-  endpoint). Incluye el mapeo de `cancelled` en `generationMappers.ts:16-24` y un chip nuevo en
-  `shared/components/statusConfig.ts:12-15`, más las etapas no ejecutadas como «No ejecutada».
-  Sin ese mapeo, el endpoint de F9-05 no debe activarse en la UI desplegada: un estado
-  desconocido rompe los `Record` de estado y `isActiveStatus` (`generationMappers.ts:107-109`).
+- **d-05 — «Cancelar» en la vista de ejecución:** ya implementado y cerrado ✅ (junto con F9-05);
+  no forma parte de este issue.
 - **Progreso real de subida** con XHR en `shared/api` (hoy `fetch`, `http.ts:53`).
 - **Timeout de subida / aborto al desmontar** y su aviso correspondiente.
 - **Purga de documentos huérfanos** en backend (job o endpoint administrativo), solo si el
