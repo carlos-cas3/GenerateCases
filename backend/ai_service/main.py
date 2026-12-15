@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 from ai_service.api.errors import register_exception_handlers
-from ai_service.api.routes import documents, generations, health
+from ai_service.api.routes import documents, generations, health, results
 from ai_service.clients.clustering import ClusteringClient  # puerto
 from ai_service.clients.embeddings import EmbeddingsClient  # puerto
 from ai_service.clients.extractor import DocumentTextExtractor  # puerto
@@ -43,11 +43,13 @@ from ai_service.pipeline.stages import build_real_stages, build_stub_stages
 from ai_service.repositories.documents import DocumentsRepository  # puerto
 from ai_service.repositories.generations import GenerationsRepository  # puerto
 from ai_service.repositories.pipeline_results import PipelineResultsRepository  # puerto
+from ai_service.repositories.results import ResultsRepository  # puerto
 from ai_service.schemas.common import ComponentStatus
 from ai_service.schemas.generations import StageKey
 from ai_service.services.documents import DocumentsService
 from ai_service.services.generations import GenerationsService
 from ai_service.services.pipeline_runs import PipelineRunService, recover_interrupted_generations
+from ai_service.services.results import ResultsService
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +139,7 @@ def create_app(
     documents_repository: DocumentsRepository | None = None,
     documents_storage: DocumentStorage | None = None,
     pipeline_results_repository: PipelineResultsRepository | None = None,
+    results_repository: ResultsRepository | None = None,
     llm_client: LlmClient | None = None,
     embeddings_client: EmbeddingsClient | None = None,
     clustering_client: ClusteringClient | None = None,
@@ -168,6 +171,7 @@ def create_app(
         documents_repo = documents_repository
         storage = documents_storage
         results_repo = pipeline_results_repository
+        read_repo = results_repository  # lectura de resultados (F12-01)
         needs_results = real_stages and results_repo is None
         if generations_repo is None or documents_repo is None or storage is None or needs_results:
             from ai_service.clients.supabase import create_supabase_client
@@ -175,6 +179,7 @@ def create_app(
             from ai_service.repositories.supabase_documents import SupabaseDocumentsRepository  # adaptador
             from ai_service.repositories.supabase_generations import SupabaseGenerationsRepository  # adaptador
             from ai_service.repositories.supabase_pipeline_results import SupabasePipelineResultsRepository  # adaptador
+            from ai_service.repositories.supabase_results import SupabaseResultsRepository  # adaptador
 
             with _StartupStep("supabase_db", secrets):
                 client = create_supabase_client(app_settings)
@@ -182,6 +187,7 @@ def create_app(
                 documents_repo = documents_repo or SupabaseDocumentsRepository(client)
                 if needs_results:
                     results_repo = SupabasePipelineResultsRepository(client)
+                read_repo = read_repo or SupabaseResultsRepository(client)
             checks.append(supabase_db_check(client))
             if storage is None:
                 with _StartupStep("supabase_storage", secrets, bucket=app_settings.documents_bucket):
@@ -191,6 +197,11 @@ def create_app(
                 _log_injected("supabase_storage")
         else:
             _log_injected("supabase_db")
+        if read_repo is None:
+            # Repos inyectados sin lector de resultados: uno en memoria vacío (no rompe tests previos).
+            from ai_service.repositories.in_memory import InMemoryResultsRepository, InMemoryStore
+
+            read_repo = InMemoryResultsRepository(InMemoryStore())
 
         # Quien construye, cierra (R-FA-7): solo se registran los clientes de las factories,
         # y en orden inverso, aunque el arranque falle a mitad.
@@ -340,6 +351,7 @@ def create_app(
                 pipeline_runs=PipelineRunService(generations_repo, stages, stop_after=stop_after),
                 default_method_type=app_settings.default_method_type,
             )
+            app.state.results_service = ResultsService(generations_repo, read_repo)
             app.state.documents_service = DocumentsService(
                 documents=documents_repo,
                 generations=generations_repo,
@@ -366,6 +378,7 @@ def create_app(
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(documents.router, prefix=API_PREFIX)
     app.include_router(generations.router, prefix=API_PREFIX)
+    app.include_router(results.router, prefix=API_PREFIX)
     return app
 
 

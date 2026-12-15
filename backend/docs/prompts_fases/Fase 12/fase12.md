@@ -46,7 +46,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | 🔲 redactado (2026-12-14; programación por decidir) | 2026-12-14 | — |
+| F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | 🟡 implementado-pendiente-de-revisión (2026-12-14; 825 passed, ver §11 del issue) | 2026-12-14 | — |
 
 ## 4. Decisiones de la fase
 
@@ -135,7 +135,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 ## 7. Estado de implementación
 
 2026-12-14: fase abierta en la rama `inicio_fase12` (base `origin/main` `d1f960e`).
-F12-01 redactado (🔲, programación por decidir). Refs de línea verificadas sobre esa base:
+F12-01 redactado y, el mismo día, implementado (🟡 pendiente de revisión; §11 del issue). Refs de línea verificadas sobre esa base:
 F9-05 (cancelación) y los cambios de F10 aún no están fusionados en `main` y desplazan
 líneas de `docs/openapi.yaml`, `ai_service/api/routes/generations.py` y
 `supabase/schema.sql` al integrarse — los archivos son los mismos; contrastar por texto.

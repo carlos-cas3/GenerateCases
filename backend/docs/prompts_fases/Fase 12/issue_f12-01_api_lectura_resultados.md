@@ -1,6 +1,6 @@
 # Issue F12-01 — API de lectura de resultados: los 6 GET de resultados y trazabilidad de una generación
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-14; rama `inicio_fase12`; ver §11)
 > **Prioridad:** alta — es el primer issue de la fase: sin lectura de resultados no se puede
 > consultar lo que producen P5/P6 (calibración) ni alimentar la vista de trazabilidad radial
 > del frontend (d-10).
@@ -375,17 +375,17 @@ Casos mínimos en `tests/test_results_api.py` (con `client_factory` y
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] Los 6 GET implementados con `operationId`/tags/parámetros del YAML.
-- [ ] Respuestas `200` validadas contra los esquemas del YAML (`test_contract.py` ampliado).
-- [ ] `404 GENERATION_NOT_FOUND`, `404 TEST_CASE_NOT_FOUND`, `400 VALIDATION_ERROR` cubiertos.
-- [ ] Paginación, filtros (`requirement_id`, `covered`, `relation_status`) y `covered` con la
+- [x] Los 6 GET implementados con `operationId`/tags/parámetros del YAML.
+- [x] Respuestas `200` validadas contra los esquemas del YAML (`test_contract.py` ampliado).
+- [x] `404 GENERATION_NOT_FOUND`, `404 TEST_CASE_NOT_FOUND`, `400 VALIDATION_ERROR` cubiertos.
+- [x] Paginación, filtros (`requirement_id`, `covered`, `relation_status`) y `covered` con la
       semántica de §2 y §4.7.
-- [ ] `test_results_api.py` verde; suite completa verde; output real pegado en §11.
-- [ ] `tests/conftest.py` inyecta `InMemoryResultsRepository(store)`.
-- [ ] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`, `openapi.yaml`
+- [x] `test_results_api.py` verde; suite completa verde; output real pegado en §11.
+- [x] `tests/conftest.py` inyecta `InMemoryResultsRepository(store)`.
+- [x] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`, `openapi.yaml`
       ni `ai_service/pipeline/**`.
-- [ ] Fila F12-01 de `fase12.md` §3 actualizada a 🟡 implementado-pendiente-de-revisión.
-- [ ] §11 «Estado de implementación» con fecha, archivos tocados, output real de pytest y
+- [x] Fila F12-01 de `fase12.md` §3 actualizada a 🟡 implementado-pendiente-de-revisión.
+- [x] §11 «Estado de implementación» con fecha, archivos tocados, output real de pytest y
       desviaciones.
 
 ---
@@ -414,4 +414,72 @@ Casos mínimos en `tests/test_results_api.py` (con `client_factory` y
 
 ## 11. Estado de implementación
 
-_(vacío: lo llena quien implementa)_
+**2026-12-14 — 🟡 implementado, pendiente de revisión** (rama `inicio_fase12`, base `5c5ba45`).
+
+**Archivos tocados** (exactamente los 13 de §5; `git diff --stat` no toca `supabase/schema.sql`,
+`docs/openapi.yaml` ni `ai_service/pipeline/**`):
+
+| # | Archivo | Qué se hizo |
+|---|---|---|
+| 1 | `ai_service/api/routes/results.py` (nuevo) | Router `/generations` con los 6 GET; `operation_id` y `tags` del YAML (`Results` ×5, `Traceability` ×1); `limit` 1–100 (20), `offset ≥ 0`, `requirement_id: UUID`, `covered: bool`, `relation_status: RelationStatus` |
+| 2 | `ai_service/schemas/results.py` (nuevo) | Modelos pydantic del §4.2 (`RelationStatus` propio de HTTP; reutiliza `Pagination`) |
+| 3 | `ai_service/repositories/results.py` (nuevo) | Puerto `ResultsRepository` + records (`UserStoryRow`, `RequirementRow`, `ClusterRow`, `TestCaseSummaryRow`, `TestCaseRow`, `TraceabilityRow`…) y la función pura `select_traceability_page` (filtro AND + orden por `code` + página), compartida por ambos adaptadores |
+| 4 | `ai_service/repositories/supabase_results.py` (nuevo) | Adaptador PostgREST en hilo (`asyncio.to_thread`); conteo exacto + `.range`; 416/`PGRST103` → página vacía con total; vínculos filtrados por ids de la página |
+| 5 | `ai_service/repositories/in_memory.py` | `InMemoryResultsRepository(store)` + clave nueva del store `relation_statuses` (ver desviación 1) |
+| 6 | `ai_service/services/results.py` (nuevo) | `ResultsService(generations, results)`: comprueba la generación (`GenerationNotFound`) y compone; `TestCaseNotFound` en el detalle |
+| 7 | `ai_service/api/dependencies.py` | `get_results_service` |
+| 8 | `ai_service/core/errors.py` | `TestCaseNotFound` (`TEST_CASE_NOT_FOUND`, mensaje del YAML) |
+| 9 | `ai_service/api/errors.py` | `TestCaseNotFound: 404` |
+| 10 | `ai_service/main.py` | `create_app(results_repository=…)`; Supabase → `SupabaseResultsRepository(client)`; repos inyectados sin lector → `InMemoryResultsRepository(InMemoryStore())` vacío; `app.state.results_service`; `include_router(results.router)` |
+| 11 | `tests/conftest.py` | `client_factory` pasa `results_repository=InMemoryResultsRepository(store)` |
+| 12 | `tests/test_results_api.py` (nuevo) | Casos 1–7 de §6 + wiring sin lector inyectado + `operationId`/`tags` en `/openapi.json` (55 tests) |
+| 13 | `tests/test_contract.py` | `test_results_contracts` (9 respuestas 200 contra `UserStoryList`, `RequirementList`, `ClusterList`, `TestCaseList`, `TestCase`, `TraceabilityList`), `test_empty_results_contracts`, `test_results_error_contracts` (solo se añade) |
+
+**Output real de pytest** (desde `backend/`):
+
+```text
+$ venv/Scripts/python.exe -m pytest tests/test_results_api.py tests/test_contract.py -q
+................................................................         [100%]
+64 passed in 5.76s
+
+$ venv/Scripts/python.exe -m pytest -q
+........................................................................ [ 87%]
+........................................................................ [ 96%]
+.................................                                        [100%]
+825 passed, 15 deselected in 34.59s
+```
+
+Línea base antes del cambio: `767 passed, 15 deselected` (+58 = 55 de `test_results_api.py` + 3 de
+`test_contract.py`). Los 15 deseleccionados son las capas gated de siempre.
+
+**Desviaciones y notas (para revisión)**
+
+1. **Clave nueva en `InMemoryStore`: `relation_statuses`** (gid → (RF, CP) → `relation_status`,
+   `validation_method`, `validation_notes`). Imprescindible: el fake guardaba solo
+   `requirement_codes` por caso, sin estado, y no hay flujo que valide (PATCH `proposed`). Ausente
+   = lo que deja la RPC de P6 (`pending`, sin método). Los tests la usan para sembrar `validated`
+   y `rejected`. `InMemoryPipelineResultsRepository` no cambia.
+2. **Fake: ids de paso y `created_at`.** El payload de P6 no trae id de paso ni `created_at`; el
+   fake deriva un id estable (`uuid5` de caso + `step_number`) y usa el `created_at` de la
+   generación. En Supabase vienen de las columnas reales.
+3. **Consultas por petición en Supabase (fijas, sin N+1, algo más que las de §2.8)**: listas HU/RF
+   = 2 (página+conteo, enlaces); `test-cases` = 3 (+1 si `requirement_id`: se resuelven antes los
+   ids de CP del RF); `test-cases/{id}` = 4 (caso, pasos, enlaces, códigos de RF) — no se usó
+   embedding de PostgREST sobre las FK compuestas `(generation_id, id)` para no depender de su
+   detección de relaciones sin poder probarlo aquí; `clusters` = 4; `traceability` = 5 sobre toda
+   la generación (D-4). Si se prefiere, el detalle de CP puede bajar a 3 con
+   `functional_requirements(code)` embebido tras verificarlo contra Supabase real.
+4. **Adaptador Supabase sin prueba contra base real.** §5 no pide test de integración; solo se
+   verificó offline que los parámetros PostgREST generados son los esperados
+   (`order=position.asc.nullslast,code.asc`, `offset/limit`, `Prefer: count=exact`, `in.(…)`).
+   Recomendado: una pasada manual con una generación real antes de cerrar.
+5. **Órdenes no fijados por el issue:** clústeres por `cluster_label` (nulos al final) y `name`;
+   RF dentro de un clúster, enlaces del detalle de CP y CP/HU de una fila de trazabilidad por
+   `code`. El orden de `requirement_ids`/`user_story_ids` no lo fija el contrato: el fake los da
+   por código y Supabase en el orden de la consulta.
+6. **`__test__ = False`** en las clases `Test*` (esquemas, records y `TestCaseNotFound`) para que
+   pytest no intente recolectarlas al importarlas en tests.
+7. **Refs de línea:** coincidían con el árbol de `inicio_fase12` al empezar; tras este cambio se
+   desplazan en `main.py`, `in_memory.py`, `core/errors.py` y `api/errors.py`. Sin divergencias
+   con `docs/openapi.yaml`: el YAML no se tocó y `test_contract.py` valida contra él.
+

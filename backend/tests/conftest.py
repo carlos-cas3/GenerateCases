@@ -17,6 +17,7 @@ from ai_service.main import create_app
 from ai_service.repositories.in_memory import (
     InMemoryDocumentsRepository,
     InMemoryGenerationsRepository,
+    InMemoryResultsRepository,
     InMemoryStore,
 )
 from ai_service.schemas.records import DocumentRecord
@@ -66,6 +67,7 @@ def client_factory(store: InMemoryStore, storage: FakeDocumentStorage) -> Iterat
             generations_repository=generations_repository or InMemoryGenerationsRepository(store),
             documents_repository=InMemoryDocumentsRepository(store),
             documents_storage=storage,
+            results_repository=InMemoryResultsRepository(store),
             llm_client=FakeLlmClient(),
             embeddings_client=FakeEmbeddingsClient(),
             clustering_client=FakeClusteringClient(),

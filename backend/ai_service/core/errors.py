@@ -53,6 +53,13 @@ class GenerationInProgress(AppError):
     default_message = "La generación está en procesamiento y no puede eliminarse."
 
 
+class TestCaseNotFound(AppError):
+    __test__ = False  # no es una clase de pytest
+
+    code = "TEST_CASE_NOT_FOUND"
+    default_message = "El caso de prueba indicado no existe en esta generación."
+
+
 class FeatureNotImplemented(AppError):
     code = "NOT_IMPLEMENTED"
     default_message = "Funcionalidad aún no implementada."
