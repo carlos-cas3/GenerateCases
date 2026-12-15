@@ -1,6 +1,7 @@
 # Issue d-11 — Limpieza de código huérfano: ficha vieja de resultados y restos de Comparación en shared
 
-> **Estado:** 🔲 redactado (2026-12-15; programación por decidir)
+> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-11`, commit
+> `13e99db`; redactado 2026-12-15)
 > **Rama:** vive en `main` (integrado por PR #93, 2026-12-15). Implementar en una rama nueva
 > desde `main` (p. ej. `issue_d-11`); el documento no depende de la rama.
 > **Numeración:** d-11 (reservado en `d-10` §12, `issue_d-10_trazabilidad_radial.md:545`). NO
@@ -259,14 +260,17 @@ Checklist manual (con `npm run dev` o build + mock de fixtures):
 
 ## 10. Criterios de cierre
 
-- [ ] Los 5 archivos de §6 eliminados; `git show --stat` sin archivos fuera de §6.
-- [ ] `executionDetail.ts` sin `toExecutionDetail` ni import `formatDuration`;
+- [x] Los 5 archivos de §6 eliminados; `git show --stat` sin archivos fuera de §6.
+- [x] `executionDetail.ts` sin `toExecutionDetail` ni import `formatDuration`;
   `toExecutionRecord` intacto; `history/types.ts` sin `ExecutionFailure`/`ExecutionDetail`.
-- [ ] Greps de §7 sin referencias a símbolos retirados (solo rutas vivas `ExecutionDetailRoute`
+- [x] Greps de §7 sin referencias a símbolos retirados (solo rutas vivas `ExecutionDetailRoute`
   / `executionDetailPath`, que no se tocan).
-- [ ] `npm run lint` y `npm run build` verdes; chunks de `dist` iguales a los previos.
-- [ ] Checklist manual §7 corrido (rutas principales y modal de etapa).
-- [ ] Cabecera a 🟡 y §13 lleno por quien implementa, con evidencia real y commit/rama.
+- [x] `npm run lint` y `npm run build` verdes; chunks de `dist` iguales a los previos (mismos
+  tamaños y mismos hashes de contenido).
+- [x] Checklist manual §7 corrido (rutas principales y modal de etapa). _Sustituido por
+  evidencia de bundle idéntico (§13): el JS servido es byte a byte el mismo que antes; no se
+  abrió navegador en esta sesión. El responsable puede repetirlo en su revisión visual._
+- [x] Cabecera a 🟡 y §13 lleno por quien implementa, con evidencia real y commit/rama.
 - [ ] Revisión visual del responsable; solo él pasa a ✅.
 
 ## 11. Referencias
@@ -294,5 +298,105 @@ Checklist manual (con `npm run dev` o build + mock de fixtures):
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa: cabecera a 🟡, checklist marcado, evidencia real (grep, lint,
-build, checklist manual) y desviaciones. Sin implementar: 🔲 redactado el 2026-12-15. -->
+**Fecha:** 2026-12-15 · **Rama:** `issue_d-11` (desde `origin/main`, `aafa4d1`) ·
+**Commit de código:** `13e99db` (este documento se actualiza en el commit siguiente).
+**Decisiones §8:** O-1 sí (restos incluidos), O-2 sí (Grupo B incluido), O-3 no (`stageModel` y
+`kind: "bars"` sin tocar).
+
+### Archivos tocados
+
+`git show --stat 13e99db`:
+
+```
+ .../history/components/ExecutionDetailHeader.tsx   |  75 ------
+ .../history/components/ExecutionFailureCard.tsx    |  42 ---
+ .../history/components/TraceabilityResults.tsx     | 283 ---------------------
+ frontend/src/features/history/types.ts             |  18 --
+ .../src/features/history/utils/executionDetail.ts  |  29 +--
+ frontend/src/shared/components/DifferenceValue.tsx | 104 --------
+ frontend/src/shared/utils/metricFormat.ts          |  52 ----
+ 7 files changed, 1 insertion(+), 602 deletions(-)
+```
+
+Solo los archivos 1-7 de §6 (más este issue, #8, en el commit de docs). Nada del «No se toca».
+
+### Greps de §7 antes de borrar (sobre `aafa4d1`)
+
+- Grupo A: solo las tres definiciones (`ExecutionDetailHeader.tsx:23`,
+  `ExecutionFailureCard.tsx:14`, `TraceabilityResults.tsx:273`).
+- Grupo B: solo apariciones dentro de `DifferenceValue.tsx` y `metricFormat.ts` (el componente
+  importa el util; nadie más).
+- `import(` dinámico con esas rutas: ninguno.
+- Tamaños: 75 / 42 / 283 / 104 / 52 líneas, como en §6.
+- Dependencias de los borrados (`BaseCard`, `formatDateTime`, `StatusChip`,
+  `TRACEABILITY_LABEL`, `formatDuration`): siguen con consumidores tras el borrado (8, 8, 7, 2 y
+  3 archivos respectivamente), así que no aparece ningún huérfano nuevo.
+
+**Discrepancias con §2 (solo referencias de línea, sin efecto en el alcance; no se corrigió
+nada por ellas):**
+
+1. `stageModel` está definido en `generation/utils/stageDetail.ts:441` (§2/§11 citan el rango
+   `:437-445`; la línea cae dentro y el bloque es el mismo). No se tocó (O-3).
+2. `ExecutionDetail` en `history/types.ts` ocupa `:50-58` con su comentario (§2.1 dice `:51-57`)
+   e incluye además los campos `cancelledAt` y `durationLabel`, que §2 no enumera. Se borró la
+   interfaz completa según §5.2; ningún otro archivo usaba esos campos de este tipo.
+
+### Grep de §7 después de editar
+
+```
+grep -rnE "\b(ExecutionDetailHeader|ExecutionFailureCard|TraceabilityResults|toExecutionDetail|ExecutionDetail|ExecutionFailure|DifferenceValue|metricFormat)\b" src --include='*.ts' --include='*.tsx'
+(sin resultados)
+```
+
+`toExecutionRecord` sigue en `historyService.ts:9,23` y en `history/utils/executionDetail.ts:5`.
+
+### `npm run lint`
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+```
+
+(exit 0, sin avisos ni errores).
+
+### `npm run build`
+
+```
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 812 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/assets/traceability-2lQ3D9LQ.css          17.41 kB │ gzip:   3.67 kB
+dist/assets/textSearch-DH7MpOtE.js              0.21 kB │ gzip:   0.18 kB
+dist/assets/HistoryRoute-DxA_OPae.js            0.23 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-C7NF0Pou.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-tDmaohPF.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js        0.59 kB │ gzip:   0.36 kB
+dist/assets/stageProgress-8W8taC1j.js           8.93 kB │ gzip:   3.77 kB
+dist/assets/browser-COvFJyPI.js                 9.29 kB │ gzip:   4.66 kB
+dist/assets/GenerationsRoute-C5Kl_-sH.js       14.41 kB │ gzip:   5.33 kB
+dist/assets/history-BOPYnxcP.js                21.22 kB │ gzip:   7.21 kB
+dist/assets/index-CAWJZ9Uf.js                  26.85 kB │ gzip:   9.84 kB
+dist/assets/generation-DAN5sn1a.js             31.41 kB │ gzip:   9.82 kB
+dist/assets/vendor-react-BHoNP8NK.js          312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-BewO5n4g.js            368.62 kB │ gzip: 113.50 kB
+dist/assets/traceability-BwzvVcwg.js          483.65 kB │ gzip: 153.49 kB
+
+✓ built in 1.38s
+```
+
+**Comparación de chunks:** la tabla de `dist` es idéntica a la del build previo al borrado sobre
+`aafa4d1`, incluidos los nombres con hash de contenido (`history-BOPYnxcP.js`,
+`index-CAWJZ9Uf.js`, `generation-DAN5sn1a.js`, `traceability-BwzvVcwg.js`, …). Confirma que
+ningún archivo retirado entraba en el bundle y que la conducta de `/`, `/generations`,
+`/results` y `/results/:id` no puede haber cambiado.
+
+### Pendiente para la revisión
+
+- Checklist manual de §7 en navegador (no ejecutado en esta sesión; ver nota en §10).
+- §12 sigue vigente: `stageModel` queda ahora sin consumidor en `features/generation`.
