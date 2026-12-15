@@ -1,6 +1,7 @@
 # Issue d-02 — Cancelar el arranque de una generación («Iniciando generación…»)
 
-> **Estado:** 🔲 redactado (2026-12-13; actualizado 2026-12-15 sobre `main`; programación por decidir)
+> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-02`, commit `2f5bca7`;
+> redactado 2026-12-13)
 > **Rama:** vive en `main` (integrado por PR #93, 2026-12-15). Implementar en una rama nueva
 > desde `main` (p. ej. `issue_d-02`); el documento no depende de la rama.
 > **Revisión 2026-12-15:** refs re-verificadas sobre `main` (`e45d5c4`); rótulo visible
@@ -261,16 +262,20 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 
 ## 10. Criterios de cierre
 
-- [ ] `npm run build` y `npm run lint` verdes.
-- [ ] «Cancelar» visible en `uploading` y `creating`; actuando de inmediato.
-- [ ] Cancelar durante la subida: sin `POST /generations`, formulario desbloqueado, archivo
-      conservado, aviso neutro.
-- [ ] Rama limpia: `GET` por `document_id` vacío + `DELETE /documents` 204.
-- [ ] Rama 3: sin `DELETE`, aviso de ejecución registrada y fila en Recientes.
-- [ ] Sin `Alert` de error por `AbortError`.
-- [ ] Doble clic y doble cancelación sin efectos duplicados.
-- [ ] Historial de generaciones, resultados, detalle y polling intactos.
-- [ ] §13 con fecha, archivos tocados y salida real de build/lint.
+Leyenda: [x] verificado; en los ítems de navegador se indica que la verificación es por revisión
+de código y queda la prueba manual de §7 para la revisión (no hay runner en el frontend).
+
+- [x] `npm run build` y `npm run lint` verdes (salida real en §13).
+- [x] «Cancelar» visible en `uploading` y `creating`; actuando de inmediato. _(código; manual §7.1-7.2 pendiente)_
+- [x] Cancelar durante la subida: sin `POST /generations`, formulario desbloqueado, archivo
+      conservado, aviso neutro. _(código; manual §7.2 pendiente)_
+- [x] Rama limpia: `GET` por `document_id` vacío + `DELETE /documents` 204. _(código; manual §7.4 pendiente)_
+- [x] Rama 3: sin `DELETE`, aviso de ejecución registrada y fila en Recientes. _(código; manual §7.3 pendiente)_
+- [x] Sin `Alert` de error por `AbortError`. _(código; manual §7.7 pendiente)_
+- [x] Doble clic y doble cancelación sin efectos duplicados. _(código; manual §7.5-7.6 pendiente)_
+- [x] Historial de generaciones, resultados, detalle y polling intactos (no se tocaron sus
+      archivos; build verde). _(manual §7.8 pendiente)_
+- [x] §13 con fecha, archivos tocados y salida real de build/lint.
 
 ## 11. Referencias
 
@@ -298,5 +303,85 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run build`
-y `npm run lint`, desviaciones respecto al diseño.)_
+**Fecha:** 2026-12-15 · **Rama:** `issue_d-02` (desde `origin/main`, `e8a3fb1`) ·
+**Commit de código:** `2f5bca7` (este documento se actualiza en el commit siguiente).
+
+### Archivos tocados
+
+| Archivo | Cambio |
+|---|---|
+| `src/features/generation/hooks/useStartGeneration.ts` | `phase` (`idle/uploading/creating/cancelling`), `AbortController` y `documentId` en `useRef`, `cancel()` idempotente, `AbortError` → aviso neutro (`notice`) en vez de `error`, limpieza §5.3 en segundo plano (`cleanupDocument`), `dismissNotice`; conserva `inFlight` e `isCreating` (derivado) |
+| `src/features/generation/services/generationService.ts` | `startGeneration` → `uploadDocument` (delega) + `createGeneration(documentId, cfg, signal)`; nuevo `listByDocument(documentId, signal)` (`limit=1`); tipo `GenerationStartConfig`; documentada la limpieza |
+| `src/features/generation/services/documentService.ts` | `deleteDocument(id, signal)` (el `signal` de `uploadDocument` ya existía y ahora se pasa) |
+| `src/features/generation/components/DocumentUploadCard.tsx` | props `phase` y `onCancel`; `isSubmitting` derivado de `phase` si se pasa (compatibilidad); etiquetas «Subiendo documento…»/«Creando ejecución…»; botón «Cancelar»/«Cancelando…» (`outlined`, `error`, `aria-label`); `aria-busy`; foco al principal o al contenedor |
+| `src/features/generation/pages/GenerationPage.tsx` | cablea `phase`/`onCancel`; `Alert` del aviso (info/warning, descartable) junto a la alerta de generación en curso; `refreshRecent` también en la rama 3 |
+
+«No se toca» respetado: sin cambios en `shared/**`, `history/**`, `traceability/**`, `app/**` ni
+backend.
+
+### Decisiones abiertas aplicadas (§8, con la recomendación)
+
+- **O-1:** el aviso vive en la página, justo debajo de la alerta de generación en curso.
+- **O-2:** `phase` es prop nueva; `isSubmitting` se mantiene y solo se usa si no llega `phase`.
+- **O-3:** «Carga cancelada.» / «Cancelada. No se guardó nada.»; rama 3: «La ejecución ya se
+  había registrado y continúa en el servidor; aparecerá en Recientes.» (warning); fallo de
+  limpieza: «Cancelada, pero no se pudo limpiar el documento.» (warning).
+
+### Desviaciones y detalles respecto al diseño
+
+- Mientras la limpieza corre, el aviso muestra «Carga cancelada.» y luego se sustituye por el
+  resultado de la rama; si se inicia otro arranque antes, el resultado de la limpieza antigua se
+  descarta (contador de intentos) y no pisa el aviso nuevo.
+- Si el 202 llega a la vez que «Cancelar» (la promesa resuelve con el `signal` ya abortado), se
+  trata como cancelación: no se llama a `onStarted` y la limpieza cae en la rama 3 (no se sigue,
+  D-2).
+- En `cancelling` el botón principal vuelve a «Generar casos de prueba» deshabilitado (sin
+  spinner); dura lo que tarda en propagarse el `AbortError` (inmediato).
+- Sin cambios funcionales para llamadores que solo pasen `isSubmitting` (siguen viendo
+  «Iniciando generación…»).
+
+### Verificación
+
+`npm run build` (en `frontend/`):
+
+```
+> tsc -b && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 812 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/assets/traceability-2lQ3D9LQ.css          17.41 kB │ gzip:   3.67 kB
+dist/assets/textSearch-DH7MpOtE.js              0.21 kB │ gzip:   0.18 kB
+dist/assets/HistoryRoute-Dg-Oc9vc.js            0.23 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-CcdAodFC.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-CIPtozns.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js        0.59 kB │ gzip:   0.36 kB
+dist/assets/stageProgress-BBG55kBx.js           8.93 kB │ gzip:   3.77 kB
+dist/assets/browser-COvFJyPI.js                 9.29 kB │ gzip:   4.66 kB
+dist/assets/GenerationsRoute-Bavqd-pY.js       14.41 kB │ gzip:   5.33 kB
+dist/assets/history-eXd75fof.js                21.22 kB │ gzip:   7.21 kB
+dist/assets/index-CwTSGM0C.js                  29.28 kB │ gzip:  10.60 kB
+dist/assets/generation-BUn6Mpd2.js             31.41 kB │ gzip:   9.82 kB
+dist/assets/vendor-react-BHoNP8NK.js          312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-BewO5n4g.js            368.62 kB │ gzip: 113.50 kB
+dist/assets/traceability-DIaJnQPV.js          483.65 kB │ gzip: 153.48 kB
+
+✓ built in 2.75s
+```
+
+`npm run lint`:
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+```
+
+(sin avisos ni errores).
+
+**Pendiente para la revisión:** la checklist manual de §7 (DevTools, «Slow 4G», PDF ~20 MB,
+rama 3 con el segundo POST ralentizado, servidor caído) no se ejecutó en esta sesión: no hubo
+navegador ni backend levantados. Los criterios de §10 marcados como «código» se verificaron por
+lectura del flujo, no en red real.
