@@ -1,6 +1,6 @@
 # Issue F9-05 — Cancelación de generaciones en curso (estado `cancelled`, endpoint y corte cooperativo)
 
-> **Estado:** 🟡 implementado (2026-12-14), pendiente de revisión y de aplicar el DDL en Supabase (§11)
+> **Estado:** ✅ revisado y cerrado (2026-12-15): revisión de cierre del agente + DDL aplicado en Supabase (confirmado por el responsable) — ver §11.
 > **Prioridad:** alta — hoy una generación en `queued`/`running` no puede cancelarse: ni el
 > usuario ni la operación tienen salida, y `DELETE` responde 409 mientras está activa.
 > **Depende de:** nada de la fase 9. Toca decisiones cerradas sin revertirlas: D-F7-1/D-F7-2
@@ -353,7 +353,7 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] `openapi.yaml` y `schema.sql` actualizados; DDL aplicado en Supabase y anotado en §11.
+- [x] `openapi.yaml` y `schema.sql` actualizados; DDL aplicado en Supabase (confirmado 2026-12-15) y anotado en §11.
 - [x] `POST /generations/{id}/cancel` con 202/404/409 e idempotencia probada.
 - [x] `cancelled` en generación y etapas con tests de contrato verdes.
 - [x] Corte antes de P1, entre etapas, en los bucles de P2/P3/P6 y antes de `completed`.
@@ -388,11 +388,14 @@ Casos concretos (unitarios con fakes de `tests/conftest.py` e integración donde
 
 **Implementado el 2026-12-14 en la rama `issue_d-01`, en un commit propio previo a d-05.**
 
-**Pendiente: el DDL NO está aplicado en Supabase.** `schema.sql` ya lo trae (bloque «F9-05»); se
-aplica a mano. Aplicarlo **antes** de usar la cancelación: sin la columna, `POST /cancel`
-responde 500. El resto del servicio sí funciona sin el DDL: el token registra un aviso por ejecución
-y sigue como «no cancelada», y `mark_interrupted` lee `select("*")` para no depender de la columna.
-Los tests de integración (`-m integration`) no se corrieron: golpean Supabase real.
+**Revisión y cierre:** ✅ 2026-12-15 (revisión de cierre del agente + confirmación del
+responsable).
+
+**DDL aplicado en Supabase (confirmado por el responsable, 2026-12-15).** Comprobado en el
+proyecto real: `generations.cancelled_at` existe (`timestamp with time zone`) y los check
+`generations_status_check` y `generation_stages_status_check` incluyen `cancelled`
+(`schema.sql`, bloque «F9-05»). Los tests de integración (`-m integration`) no se corrieron:
+golpean Supabase real.
 
 Salida de `pytest -q` (base: 767 passed, 15 deselected):
 

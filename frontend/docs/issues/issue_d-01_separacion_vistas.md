@@ -1,6 +1,6 @@
 # Issue d-01 — Separar la carga del archivo de la vista de ejecución del pipeline
 
-> **Estado:** 🟡 implementado (2026-12-13; pendiente revisión visual del responsable y checklist §7 contra backend local real — ver §13)
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** `diseno-frontend` — los issues del frontend viven en `frontend/docs/issues/`
 > y se iteran en esta rama, SIN sistema de fases (decisión del responsable, 2026-12-10:
 > «dejarlo aquí simplemente en esta rama [...] e ir iterando»; las fases quedan para el

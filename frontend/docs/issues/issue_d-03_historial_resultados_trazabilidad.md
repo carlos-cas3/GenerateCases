@@ -1,6 +1,6 @@
 # Issue d-03 — Historial de resultados: fecha de término y página de Trazabilidad (nombre provisional)
 
-> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** `issue_d-01` — el .md se escribe aquí junto a d-01-v2/v3; d-03 es el siguiente número
 > libre tras d-02, reservado por la rama `issue-innecestext` (verificado en el remoto el
 > 2026-12-13). Implementar sobre esta rama o una que incluya d-01-v2 (de la que depende).

@@ -1,6 +1,6 @@
 # Issue F12-01 — API de lectura de resultados: los 6 GET de resultados y trazabilidad de una generación
 
-> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-14; rama `inicio_fase12`; ver §11)
+> **Estado:** ✅ revisado y cerrado (2026-12-15): revisión de cierre del agente + confirmación del responsable — ver §11.
 > **Prioridad:** alta — es el primer issue de la fase: sin lectura de resultados no se puede
 > consultar lo que producen P5/P6 (calibración) ni alimentar la vista de trazabilidad radial
 > del frontend (d-10).
@@ -414,7 +414,7 @@ Casos mínimos en `tests/test_results_api.py` (con `client_factory` y
 
 ## 11. Estado de implementación
 
-**2026-12-14 — 🟡 implementado, pendiente de revisión** (rama `inicio_fase12`, base `5c5ba45`).
+**2026-12-14 — implementado; ✅ revisado y cerrado el 2026-12-15** (rama `inicio_fase12`, base `5c5ba45`; integrado a `issue_d-01` por `f409a0a`; revisión de cierre del agente + confirmación del responsable).
 
 **Archivos tocados** (exactamente los 13 de §5; `git diff --stat` no toca `supabase/schema.sql`,
 `docs/openapi.yaml` ni `ai_service/pipeline/**`):

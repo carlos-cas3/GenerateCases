@@ -1,6 +1,6 @@
 # Issue d-05 — Acciones en el Historial de generaciones y en el pipeline: descarga por etapas, cancelar, refresco y rutas coherentes
 
-> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `1038309`; incluye el renombre visible de las
 > vistas a «Historial de generaciones» y «Resultados» del 2026-12-14, aún sin commit en el
 > árbol al redactar). La rama no se asume: confirmar con `git branch -r --contains <commit>`

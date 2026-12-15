@@ -1,6 +1,6 @@
 # Issue d-01-v3 — Generación como seguimiento: iniciar sin salto, volver a la lista y lista depurada
 
-> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** `issue_d-01` — aquí viven d-01, d-01-v2 y este issue; la implementación de
 > d-01/d-01-v2 está solo en `origin/issue_d-01` (no fusionada a `main`). Implementar sobre esta
 > rama o una que la incluya; el .md se escribe aquí junto a los demás issues de la serie.

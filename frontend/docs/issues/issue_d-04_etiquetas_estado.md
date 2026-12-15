@@ -1,6 +1,6 @@
 # Issue d-04 — Etiquetas de estado unificadas (opción A)
 
-> **Estado:** 🟡 implementado (2026-12-14), pendiente de la revisión del responsable
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** `issue_d-01` — el .md se escribe aquí junto a d-01-v2/v3 y d-03; implementar
 > **después** de d-01-v3 y d-03 (los tres tocan los mismos archivos de etiquetas y la ruta no
 > está fusionada a `main`). Si se abre una rama propia, actualizar este campo.

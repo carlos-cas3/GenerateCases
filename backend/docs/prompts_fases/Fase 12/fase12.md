@@ -46,7 +46,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | 🟡 implementado-pendiente-de-revisión (2026-12-14; 825 passed, ver §11 del issue) | 2026-12-14 | — |
+| F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | ✅ revisado y cerrado (2026-12-15; revisión de cierre del agente + confirmación del responsable) | 2026-12-14 | 2026-12-15 |
 
 ## 4. Decisiones de la fase
 

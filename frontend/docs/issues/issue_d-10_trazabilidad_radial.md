@@ -1,6 +1,6 @@
 # Issue d-10 — Trazabilidad radial de resultados: vista real en `/results/:id`
 
-> **Estado:** 🟡 implementado (2026-12-14), pendiente de revisión — commit `f205bc1` en `issue_d-01` (ver §13)
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `d8fa1d0`, con d-06…d-09 implementados), junto a
 > la serie d-01…d-09; implementar en esta misma rama. La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.

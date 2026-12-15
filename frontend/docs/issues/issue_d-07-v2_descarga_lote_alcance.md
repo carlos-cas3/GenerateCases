@@ -1,6 +1,6 @@
 # Issue d-07-v2 — Descarga en lote: alcance visible por sección con contador resumido X/Y
 
-> **Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-14; ver §13)
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** la documentación vive en `issue_d-01-docs` (provisional, empujada a
 > `origin/issue_d-01-docs`; el responsable la fusionará en `issue_d-01`). El commit base
 > `6348bff` trae las cabeceras ✅ de d-06…d-09, este issue y d-01-v4; `0d474b4` añade d-12.

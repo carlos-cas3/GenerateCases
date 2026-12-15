@@ -1,6 +1,6 @@
 # Issue d-01-v2 — Mejoras de la vista de generación: pipeline depurado, detalle por bloques y acceso con buscador
 
-> **Estado:** 🟡 implementado el 2026-12-13, pendiente de revisión del responsable (evidencia en §13)
+> **Estado:** ✅ cerrado (2026-12-15; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** `issue_d-01` — d-01 vive en `frontend/docs/issues/` sobre `origin/main` y
 > `origin/issue_d-01`; su implementación está solo en `origin/issue_d-01` (`d423124`), aún no
 > fusionada a `main`. Este issue se escribe en la rama activa `issue_d-01`; si se abre una rama
