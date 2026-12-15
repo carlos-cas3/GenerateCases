@@ -34,7 +34,9 @@ export function TraceabilityPage({
     );
     const detail = generation ? toExecutionDetail(generation) : null;
     const isFinished =
-        generation?.status === "completed" || generation?.status === "failed";
+        generation?.status === "completed" ||
+        generation?.status === "failed" ||
+        generation?.status === "cancelled";
 
     return (
         <Container maxWidth="xl" sx={{ py: { xs: 3, md: 5 } }}>

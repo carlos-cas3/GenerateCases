@@ -50,6 +50,8 @@ export interface ExecutionFailure {
 /** Ejecución con la información de su página de resultados. */
 export interface ExecutionDetail extends ExecutionRecord {
     failure?: ExecutionFailure;
+    /** ISO string. Cuándo se pidió cancelar, si se canceló. */
+    cancelledAt?: string;
     /** Duración total, p. ej. «2 min 5 s». Solo si la ejecución terminó. */
     durationLabel?: string;
 }

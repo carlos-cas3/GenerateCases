@@ -303,7 +303,7 @@ export function GenerationListCard({
                         mb: 1.5,
                         px: 2,
                         py: 1,
-                        borderRadius: 2,
+                        borderRadius: "10px",
                         bgcolor: "action.hover",
                     }}
                 >

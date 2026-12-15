@@ -10,7 +10,9 @@ export interface ExecutionDetailHeaderProps {
     execution: ExecutionDetail;
 }
 
-function completionText({ completedAt, status }: ExecutionDetail) {
+function completionText({ cancelledAt, completedAt, status }: ExecutionDetail) {
+    const cancelDate = status === "cancelled" && (cancelledAt ?? completedAt);
+    if (cancelDate) return `Cancelada el ${formatDateTime(cancelDate)}`;
     if (completedAt) return `Terminada el ${formatDateTime(completedAt)}`;
     return status === "pending" || status === "in_progress"
         ? "En curso"

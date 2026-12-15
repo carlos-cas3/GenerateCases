@@ -24,6 +24,7 @@ export function toExecutionDetail(generation: Generation): ExecutionDetail {
     );
     return {
         ...toExecutionRecord(generation),
+        cancelledAt: generation.cancelledAt,
         durationLabel: formatDuration(
             generation.startedAt ?? null,
             generation.completedAt ?? null,

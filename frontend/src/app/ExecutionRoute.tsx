@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { ExecutionPage } from "@/features/generation";
-import { ROUTES } from "./paths";
+import { resultDetailPath, ROUTES } from "./paths";
 
 /** Extrae el identificador de la URL y se lo pasa a la vista de seguimiento (la feature no conoce el router). */
 export function ExecutionRoute() {
@@ -13,6 +13,7 @@ export function ExecutionRoute() {
             key={executionId}
             executionId={executionId}
             onBack={() => navigate(ROUTES.generationList)}
+            onViewResults={() => navigate(resultDetailPath(executionId))}
         />
     );
 }

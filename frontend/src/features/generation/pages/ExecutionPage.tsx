@@ -1,26 +1,35 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Container from "@mui/material/Container";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Skeleton from "@mui/material/Skeleton";
+import Snackbar from "@mui/material/Snackbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import LinkOffRoundedIcon from "@mui/icons-material/LinkOffRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SyncProblemRoundedIcon from "@mui/icons-material/SyncProblemRounded";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
+import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
+import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
+import { GenerationDownloadDialog } from "../components/GenerationDownloadDialog";
 import { StageDetailDialog } from "../components/StageDetailDialog";
 import { StageRail } from "../components/StageRail";
 import { useExecutionProgress } from "../hooks/useExecutionProgress";
-import { formatDuration } from "../services/generationMappers";
+import { formatDuration, isActiveStatus, isCancelling } from "../services/generationMappers";
 import type { ExecutionStage, Generation } from "../types";
 import type { StageBlockId } from "../utils/stageDetail";
 import { stageProgress } from "../utils/stageProgress";
@@ -30,6 +39,8 @@ export interface ExecutionPageProps {
     executionId: string;
     /** Vuelve al «Historial de generaciones». */
     onBack: () => void;
+    /** Abre la ficha de resultados de esta ejecución (la app decide la ruta). */
+    onViewResults: () => void;
 }
 
 const PAGE_SX = { py: { xs: 3, md: 5 } } as const;
@@ -123,6 +134,59 @@ function BackButton({ onBack }: { onBack: () => void }) {
     );
 }
 
+/** Acciones de la generación: ver resultados (solo si terminó), descargar y cancelar (solo en curso). */
+function GenerationActions({
+    generation,
+    onViewResults,
+    onDownload,
+    onCancel,
+}: {
+    generation: Generation;
+    onViewResults: () => void;
+    onDownload: () => void;
+    onCancel: () => void;
+}) {
+    const isActive = isActiveStatus(generation.status);
+    const cancelling = isCancelling(generation);
+    return (
+        <Box
+            role="group"
+            aria-label="Acciones de la generación"
+            sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 1, ml: "auto" }}
+        >
+            {!isActive && (
+                <Button variant="outlined" startIcon={<AssessmentOutlinedIcon />} onClick={onViewResults}>
+                    Ver resultados
+                </Button>
+            )}
+            <Tooltip title="Descargar configuración y resultados" describeChild>
+                <Button variant="outlined" startIcon={<FileDownloadOutlinedIcon />} onClick={onDownload}>
+                    Descargar
+                </Button>
+            </Tooltip>
+            <Tooltip
+                title={isActive ? "" : "Solo disponible mientras la generación está en curso"}
+                describeChild
+            >
+                {/* Un botón deshabilitado no emite eventos: el span sostiene el tooltip. */}
+                <span>
+                    <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={
+                            cancelling ? <CircularProgress size={16} color="inherit" /> : <CloseRoundedIcon />
+                        }
+                        disabled={!isActive || cancelling}
+                        onClick={onCancel}
+                    >
+                        {cancelling ? "Cancelando…" : "Cancelar"}
+                    </Button>
+                </span>
+            </Tooltip>
+        </Box>
+    );
+}
+
 /** Conteos finales de la generación (solo al completar). */
 function SummaryChips({ generation }: { generation: Generation }) {
     const summary = generation.summary;
@@ -154,6 +218,12 @@ function SummaryChips({ generation }: { generation: Generation }) {
     );
 }
 
+const bandColor = (status: Generation["status"]) => {
+    if (status === "failed") return "error";
+    if (status === "completed") return "success";
+    return status === "cancelled" ? "inherit" : "primary";
+};
+
 function ProgressBand({
     generation,
     failedStage,
@@ -179,9 +249,9 @@ function ProgressBand({
             <LinearProgress
                 variant="determinate"
                 value={progress.percent}
-                color={status === "failed" ? "error" : status === "completed" ? "success" : "primary"}
+                color={bandColor(status)}
                 aria-label="Progreso general"
-                sx={{ height: 8, borderRadius: 4, bgcolor: "divider" }}
+                sx={{ height: 8, borderRadius: 4, bgcolor: "divider", color: "text.secondary" }}
             />
             {status === "completed" && <SummaryChips generation={generation} />}
             {status === "failed" && (
@@ -207,7 +277,7 @@ function ProgressBand({
  * Seguimiento en vivo de una generación: cabecera, banda de avance, carril horizontal p1→pN y
  * detalle por etapa en un diálogo (el carril nunca crece en alto: sin scroll vertical en escritorio).
  */
-export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
+export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionPageProps) {
     const [goneMessage, setGoneMessage] = useState<string>();
     const [selectedStageId, setSelectedStageId] = useState<string>();
     const [initialTab, setInitialTab] = useState<StageBlockId>();
@@ -215,9 +285,18 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
 
     const handleGone = useCallback((message: string) => setGoneMessage(message), []);
     const progress = useExecutionProgress(executionId, handleGone);
-    const generation = progress.generation;
 
-    const stages = progress.stages;
+    // `reload()` vacía los datos mientras llega la respuesta; se conserva el último estado para que la
+    // vista no vuelva al esqueleto (ni pierda las acciones) al recargar tras cancelar.
+    const [lastGeneration, setLastGeneration] = useState<Generation | null>(null);
+    if (progress.generation && progress.generation !== lastGeneration) setLastGeneration(progress.generation);
+    const generation = progress.generation ?? lastGeneration;
+
+    const [downloadOpen, setDownloadOpen] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [notice, setNotice] = useState<CancelOutcome | null>(null);
+
+    const stages = generation?.stages ?? [];
     const selectedIndex = stages.findIndex((stage) => stage.id === selectedStageId);
     const selectedStage = selectedIndex >= 0 ? stages[selectedIndex] : undefined;
     const failedStage = stages.find((stage) => stage.status === "failed");
@@ -270,9 +349,12 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
 
     return (
         <Container maxWidth="xl" sx={PAGE_SX}>
-            <Box component="header" sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3, minWidth: 0 }}>
+            <Box
+                component="header"
+                sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, mb: 3, minWidth: 0 }}
+            >
                 <BackButton onBack={onBack} />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Box sx={{ minWidth: 0, flex: "1 1 14rem" }}>
                     {generation ? (
                         <>
                             <Typography
@@ -314,6 +396,14 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
                         <StatusChip status={generation.status} />
                     </Box>
                 )}
+                {generation && (
+                    <GenerationActions
+                        generation={generation}
+                        onViewResults={onViewResults}
+                        onDownload={() => setDownloadOpen(true)}
+                        onCancel={() => setCancelOpen(true)}
+                    />
+                )}
             </Box>
 
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -337,6 +427,40 @@ export function ExecutionPage({ executionId, onBack }: ExecutionPageProps) {
                 initialTab={initialTab}
                 onClose={() => setDialogOpen(false)}
             />
+
+            <GenerationDownloadDialog
+                open={downloadOpen && generation !== null}
+                generations={generation ? [generation] : []}
+                onClose={() => setDownloadOpen(false)}
+                onDownloaded={(fileName) => {
+                    setDownloadOpen(false);
+                    setNotice({ severity: "success", message: `Descarga iniciada: ${fileName}` });
+                }}
+            />
+
+            <ConfirmCancelGenerationDialog
+                open={cancelOpen}
+                generation={generation}
+                onClose={() => setCancelOpen(false)}
+                onSettled={(outcome) => {
+                    setCancelOpen(false);
+                    setNotice(outcome);
+                    progress.reload();
+                }}
+            />
+
+            {notice && (
+                <Snackbar
+                    open
+                    autoHideDuration={5000}
+                    onClose={(_, reason) => reason !== "clickaway" && setNotice(null)}
+                    anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+                >
+                    <Alert severity={notice.severity} variant="filled" onClose={() => setNotice(null)}>
+                        {notice.message}
+                    </Alert>
+                </Snackbar>
+            )}
         </Container>
     );
 }
