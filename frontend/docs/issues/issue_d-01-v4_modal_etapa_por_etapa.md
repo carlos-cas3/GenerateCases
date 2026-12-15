@@ -1,6 +1,6 @@
 # Issue d-01-v4 — Detalle de etapa: bloques propios por etapa, sección «Parámetros» y JSON aislado
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-14; ver §13)
 > **Rama:** la documentación vive en `issue_d-01-docs` (provisional, empujada a
 > `origin/issue_d-01-docs`; el responsable la fusionará en `issue_d-01`). El commit base
 > `6348bff` trae las cabeceras ✅ de d-06…d-09, este issue y d-07-v2; `0d474b4` añade d-12.
@@ -452,3 +452,105 @@ Checklist manual (fixtures `generation-completed-clustering.json` y
 
 <!-- Lo llena quien implementa: cabecera a 🟡, checklist marcado, evidencia real
 (build/lint, checklist §7) y desviaciones. Sin implementar: 🔲 redactado el 2026-12-14. -->
+
+**Estado:** 🟡 implementado el 2026-12-14 sobre `issue_d-01-docs` (encima de `abd6a2b`), en
+commit propio `feat(frontend): d-01-v4 …`. Falta la revisión visual del responsable (§10).
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+- Refs de §2 y §11 coinciden con el árbol (`StageDetailDialog.tsx`, `stageDetail.ts`,
+  fixtures). El mapa de claves de §5.2 coincide con `generation-completed-clustering.json`.
+- **No previsto en §2:** `stageModel` y el tipo de sección `"bars"` de `stageDetail.ts`
+  también los usa la ficha de `/results`
+  (`features/history/components/TraceabilityResults.tsx:49-70,239-268`, exportados en
+  `features/generation/index.ts`). `history/**` está en «No se toca», así que:
+  - `stageModel` conserva su salida completa (P4 con `params` y `embedding_model`) para la
+    ficha; el modal usa una función nueva, `stageModelDetail`, que aplica el recorte de P4
+    (`modelOmit` en el spec). Las dos comparten `modelGroups`.
+  - La sección de resultados de `cluster_sizes` mantiene el nombre de tipo `kind: "bars"`
+    (la ficha hace `switch` sobre él), pero ya no lleva `ratio` ni se pinta con barras; en
+    el catálogo el spec pasa a `kind: "counts"`. Si el responsable prefiere renombrar
+    también el tipo público, requiere una línea en `TraceabilityResults.tsx` (fuera de
+    este issue).
+
+### 13.2 Qué se hizo (por objetivo §3)
+
+1. **Marco fijo:** sin cambios en `Dialog`/panel (900×560 `sm+`, 88dvh `xs`, scroll solo
+   del panel). Los bloques nuevos (Parámetros, JSON sin acordeón) viven dentro del panel.
+2. **Resumen:** `MetricGrid` con Estado, Duración, Inicio, Fin; sin descripción ni
+   «Posición». `SummaryBlock` ya no recibe `position`/`total`. La prop `total` del diálogo
+   se conserva (ExecutionPage no se toca) pero el contenido no la desestructura.
+3. **Parámetros:** bloque `parametros` en todas las etapas (después de Modelo, antes de
+   Configuración); función pura `stageParameters` con `params` por spec. P4 lee
+   `algorithm_info.params` (`paramsPath`) y muestra con su nombre crudo cualquier clave
+   extra de `params`. Sin `runtime_info` → `emptyStageText`; con `runtime_info` y sin
+   campos → «Esta etapa no publica parámetros.».
+4. **Modelo:** P2/P6 identidad + totales + desplegable cerrado «Ver detalle por lote» /
+   «Ver detalle por unidad» (`llmRunsDetail`), columnas Lote/Unidad, Tokens entrada,
+   Tokens salida, Intentos, Latencia; P2 rotula «Lote 1…N» cuando `unitId` falta, P6 usa
+   `unitId` (o «Unidad N»). P3 igual. P4 = Algoritmo y Métrica + nota corta de §5.3.
+5. **Configuración:** solo `<pre>` con `JSON.stringify(runtimeInfo, null, 2)`; se
+   eliminan `stageConfig`, la lista de campos y «Otros datos».
+6. **Resultados:** P4 «Tamaño por clúster» como tabla Clúster | RF sin `LinearProgress`
+   (import retirado); P2 añade «¿Qué significa cada categoría?» (cerrado) con las tres
+   definiciones, declaradas en el spec de P2 (`help`) para no repartir textos por el diálogo.
+7. **Claves:** cada clave de §5.2 en un solo bloque legible (comprobado por script, §13.3);
+   `algorithm_info.embedding_model` solo en el JSON de P4.
+8. Lint y build verdes (§13.4).
+
+Decisiones abiertas: **O-1** JSON visible directamente (recomendado). **O-2** etiquetas
+«Tamaño mínimo de clúster» / «Mínimo de muestras». **O-3** desplegables cerrados por
+defecto. **O-4** claves no catalogadas solo en el JSON (en P4, las claves extra de
+`algorithm_info.params` sí se muestran con su nombre crudo, como pide §5.3).
+
+### 13.3 Evidencia del contenido (funciones puras sobre los fixtures)
+
+Script ad hoc fuera del repo (Node 22 `--experimental-strip-types` sobre una copia de
+`stageDetail.ts`, mapeando el DTO como `generationMappers.ts`):
+
+| Etapa (`completed-clustering`) | Bloques | Parámetros | Modelo / llamadas |
+|---|---|---|---|
+| P1 | Resumen, Resultados, Advertencias (2), Parámetros, Configuración | v4 · es · 5,000 | — |
+| P2 | … Advertencias (2), Modelo, Parámetros, Configuración | 8 · 1 | Proveedor/Modelo/Versión del prompt; «Ver detalle por lote»: Lote 1…4 |
+| P3 | … Advertencias (0), Modelo, Parámetros, Configuración | 16 · 2 | Modelo de embeddings (6 campos) |
+| P4 | … Advertencias (0), Modelo, Parámetros, Configuración | 2 · 1 | Algoritmo, Métrica (+ nota); tabla Clúster/RF sin barras |
+| P5 | … Advertencias (1), Parámetros, Configuración | Por clúster · v1 · 8,000 | — |
+| P6 | … Advertencias (1), Modelo, Parámetros, Configuración | Por clúster · 1 · 0 · 3 · 50 | «Ver detalle por unidad»: U-001…U-005 |
+
+- P2 Resultados: clasificación con `help` (3 definiciones).
+- `generation-failed-p4.json`: P4 con bloques Resumen, Resultados, Advertencias (0),
+  Error, Modelo, Parámetros, Configuración; Parámetros/Modelo/Resultados vacíos → texto de
+  vacío. En cola: todos vacíos. Sin agrupación: P3/P4 `skipped` sin parámetros (texto
+  «Se ejecutó sin agrupación semántica.»); P5/P6 «Por historia de usuario».
+- `stageModel` (ficha `/results`) para P4 sigue devolviendo Algoritmo, Métrica,
+  Parámetros, Modelo de embeddings: la ficha no cambia.
+
+### 13.4 Build y lint (salida real, 2026-12-14)
+
+```
+> eslint .                      (sin errores ni avisos)
+> tsc -b && vite build
+✓ 797 modules transformed.
+dist/assets/history-1VuwBQgQ.js                20.25 kB │ gzip:   6.85 kB
+dist/assets/generation-0PV7b-bh.js             31.41 kB │ gzip:   9.81 kB
+dist/assets/vendor-react-BHoNP8NK.js          312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-BvjtOUOh.js            368.39 kB │ gzip: 113.40 kB
+✓ built in 782ms
+```
+
+### 13.5 Checklist §7
+
+- [x] 2–9 contenido por etapa: verificado sobre las funciones puras con los fixtures (§13.3).
+- [x] 10 estados no completados (fallida en P4, en cola, sin agrupación): bloques y vacíos
+      correctos en las funciones puras.
+- [x] 12 lint + build verdes.
+- [ ] 1 tamaño fijo a 1366×768 y 390×800, y 11 regresión (teclado, polling, «Ver detalle»
+      abre Error): **no corridos en navegador** en esta sesión; el marco y `ExecutionPage`
+      no se tocaron. Quedan para la revisión visual del responsable.
+
+### 13.6 Diff
+
+`git show --stat` del commit de implementación: solo
+`frontend/src/features/generation/components/StageDetailDialog.tsx`,
+`frontend/src/features/generation/utils/stageDetail.ts` y este issue. «No se toca» intacto
+(`history/**`, `ExecutionPage.tsx`, fixtures, backend, d-07-v2).

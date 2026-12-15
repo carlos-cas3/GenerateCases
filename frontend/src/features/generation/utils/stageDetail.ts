@@ -13,6 +13,7 @@ export type StageBlockId =
     | "advertencias"
     | "error"
     | "modelo"
+    | "parametros"
     | "configuracion";
 
 export interface StageBlock {
@@ -39,18 +40,36 @@ export type ResultSection =
           key: string;
           title: string;
           rows: { key: string; label: string; count: number; percent?: number }[];
+          /** Ayuda estática (desplegable) que explica cada categoría. */
+          help?: DistributionHelp;
       }
     | {
+          /**
+           * Conteos por nombre (P4 «Tamaño por clúster»), en números y sin barras desde d-01-v4.
+           * El nombre `bars` se conserva porque la ficha de `/results` (history) lo lee.
+           */
           kind: "bars";
           key: string;
           title: string;
           nameHeader: string;
           countHeader: string;
           emptyText: string;
-          /** `ratio`: 0–100 respecto al mayor. */
-          rows: { key: string; count: number; ratio: number }[];
+          rows: { key: string; count: number }[];
       }
     | { kind: "chips"; key: string; title: string; items: string[]; emptyText: string };
+
+/** Desplegable de ayuda bajo una distribución: definición de cada categoría. */
+export interface DistributionHelp {
+    summary: string;
+    items: { key: string; label: string; text: string }[];
+}
+
+/** Detalle de llamadas al modelo (P2 por lote, P6 por unidad), sin repetir la identidad del modelo. */
+export interface LlmRunsDetail {
+    summary: string;
+    unitHeader: string;
+    rows: (Omit<LlmRun, "provider" | "model" | "promptVersion" | "unitId"> & { label: string })[];
+}
 
 /* ------------------------------------------------------------------ catálogo */
 
@@ -63,9 +82,10 @@ type ResultSpec =
           /** Clave cuyo valor es el 100 % de la distribución. */
           totalKey?: string;
           names?: Record<string, string>;
+          help?: DistributionHelp;
       }
     | {
-          kind: "bars";
+          kind: "counts";
           key: string;
           label: string;
           nameHeader: string;
@@ -78,7 +98,22 @@ interface StageSpec {
     results: ResultSpec[];
     /** Solo las etapas que usan un modelo o algoritmo tienen bloque «Modelo». */
     model?: Record<string, string>;
-    config: Record<string, string>;
+    /**
+     * Claves de los objetos de `model` que el modal no repite en «Modelo»: van a «Parámetros» o ya
+     * se ven en otra etapa (P4: `params` y `embedding_model`, que es el mismo de P3).
+     */
+    modelOmit?: string[];
+    /** Nota corta bajo «Modelo» en el modal. */
+    modelNote?: string;
+    /** Detalle de `llm_runs` en «Modelo»: rótulo de la columna y del desplegable. */
+    runs?: { unitHeader: string; fallback: string; summary: string };
+    /** «Parámetros»: valores con los que corrió la etapa. */
+    params: Record<string, string>;
+    /**
+     * Objeto de `runtime_info` donde viven los parámetros, si no están en la raíz (P4:
+     * `algorithm_info.params`). Ahí las claves sin etiqueta también se muestran, con su nombre.
+     */
+    paramsPath?: string[];
 }
 
 const metric = (key: string, label: string): ResultSpec => ({ kind: "metric", key, label });
@@ -108,7 +143,7 @@ const STAGE_SPECS: Record<string, StageSpec> = {
             { kind: "distribution", key: "benefit_marker_counts", label: "Marcadores de beneficio" },
             { kind: "distribution", key: "discarded_marker_counts", label: "Marcadores descartados" },
         ],
-        config: {
+        params: {
             rules_version: "Versión de reglas",
             language: "Idioma",
             max_story_chars: "Máx. caracteres por HU",
@@ -130,10 +165,36 @@ const STAGE_SPECS: Record<string, StageSpec> = {
                     requiere_aclaracion: "Requiere aclaración",
                     no_aplicable: "No aplicable",
                 },
+                // Definiciones del prompt de P2 (`prompts/texts/p2_requirements.md`): ayuda estática.
+                help: {
+                    summary: "¿Qué significa cada categoría?",
+                    items: [
+                        {
+                            key: "candidata_funcional",
+                            label: "Candidata funcional",
+                            text: "La HU describe una funcionalidad del sistema y produce uno o más RF.",
+                        },
+                        {
+                            key: "requiere_aclaracion",
+                            label: "Requiere aclaración",
+                            text:
+                                "La HU es funcional pero ambigua o incompleta; se listan las aclaraciones " +
+                                "y solo se extraen RF si hay información suficiente y explícita.",
+                        },
+                        {
+                            key: "no_aplicable",
+                            label: "No aplicable",
+                            text:
+                                "La HU no es un requisito funcional (requisito no funcional, restricción " +
+                                "del sistema, fuera de alcance o no es una historia de usuario); no genera RF.",
+                        },
+                    ],
+                },
             },
         ],
         model: LLM_MODEL,
-        config: { max_stories_per_call: "HU por lote", max_retries: "Reintentos máximos" },
+        runs: { unitHeader: "Lote", fallback: "Lote", summary: "Ver detalle por lote" },
+        params: { max_stories_per_call: "HU por lote", max_retries: "Reintentos máximos" },
     },
     p3: {
         results: [
@@ -142,7 +203,7 @@ const STAGE_SPECS: Record<string, StageSpec> = {
             metric("retries_used", "Reintentos usados"),
         ],
         model: { embedding_model: "Modelo de embeddings" },
-        config: { batch_size: "Tamaño de lote", max_retries: "Reintentos máximos" },
+        params: { batch_size: "Tamaño de lote", max_retries: "Reintentos máximos" },
     },
     p4: {
         results: [
@@ -150,7 +211,7 @@ const STAGE_SPECS: Record<string, StageSpec> = {
             metric("clusters", "Clústeres"),
             metric("unassigned", "RF sin clúster"),
             {
-                kind: "bars",
+                kind: "counts",
                 key: "cluster_sizes",
                 label: "Tamaño por clúster",
                 nameHeader: "Clúster",
@@ -159,7 +220,12 @@ const STAGE_SPECS: Record<string, StageSpec> = {
             },
         ],
         model: { algorithm_info: "Algoritmo de agrupación" },
-        config: {},
+        modelOmit: ["params", "embedding_model"],
+        modelNote:
+            "Los hiperparámetros están en Parámetros; el modelo de embeddings es el mismo de P3 y " +
+            "no se repite aquí.",
+        params: { min_cluster_size: "Tamaño mínimo de clúster", min_samples: "Mínimo de muestras" },
+        paramsPath: ["algorithm_info", "params"],
     },
     p5: {
         results: [
@@ -173,7 +239,7 @@ const STAGE_SPECS: Record<string, StageSpec> = {
                 emptyText: "Ninguna unidad supera el límite.",
             },
         ],
-        config: {
+        params: {
             strategy: "Estrategia",
             instructions_version: "Versión de instrucciones",
             max_tokens_per_unit: "Máx. tokens por unidad",
@@ -189,7 +255,8 @@ const STAGE_SPECS: Record<string, StageSpec> = {
             metric("retries_used", "Reintentos usados"),
         ],
         model: LLM_MODEL,
-        config: {
+        runs: { unitHeader: "Unidad", fallback: "Unidad", summary: "Ver detalle por unidad" },
+        params: {
             strategy: "Estrategia",
             max_retries: "Reintentos máximos",
             failure_threshold: "Umbral de fallo",
@@ -278,7 +345,10 @@ const toCounts = (value: unknown): [string, number][] =>
 
 /* ------------------------------------------------------------------ bloques */
 
-/** Bloques de la etapa, en orden. «Error» solo si falló; «Modelo» solo si la etapa usa uno. */
+/**
+ * Bloques de la etapa, en orden. «Error» solo si falló; «Modelo» solo si la etapa usa uno;
+ * «Parámetros» y «Configuración» siempre (sin datos, muestran el texto de vacío).
+ */
 export function stageBlocks(stage: ExecutionStage): StageBlock[] {
     const blocks: (StageBlock | false)[] = [
         { id: "resumen", label: "Resumen" },
@@ -286,6 +356,7 @@ export function stageBlocks(stage: ExecutionStage): StageBlock[] {
         { id: "advertencias", label: `Advertencias (${stage.warnings?.length ?? 0})` },
         stage.status === "failed" && { id: "error", label: "Error" },
         !!STAGE_SPECS[stage.id]?.model && { id: "modelo", label: "Modelo" },
+        { id: "parametros", label: "Parámetros" },
         { id: "configuracion", label: "Configuración" },
     ];
     return blocks.filter((block) => block !== false);
@@ -320,12 +391,11 @@ export function stageResults({ id, runtimeInfo: info }: ExecutionStage): ResultS
                                 ? Math.round((count / total) * 100)
                                 : undefined,
                     })),
+                    help: spec.help,
                 });
                 break;
             }
-            case "bars": {
-                const counts = toCounts(value);
-                const max = Math.max(1, ...counts.map(([, count]) => count));
+            case "counts":
                 sections.push({
                     kind: "bars",
                     key: spec.key,
@@ -333,10 +403,9 @@ export function stageResults({ id, runtimeInfo: info }: ExecutionStage): ResultS
                     nameHeader: spec.nameHeader,
                     countHeader: spec.countHeader,
                     emptyText: spec.emptyText,
-                    rows: counts.map(([key, count]) => ({ key, count, ratio: (count / max) * 100 })),
+                    rows: toCounts(value).map(([key, count]) => ({ key, count })),
                 });
                 break;
-            }
             case "chips":
                 sections.push({
                     kind: "chips",
@@ -352,38 +421,75 @@ export function stageResults({ id, runtimeInfo: info }: ExecutionStage): ResultS
         : sections;
 }
 
-/** Datos del modelo o algoritmo. Un objeto (p. ej. `embedding_model`) se abre como grupo propio. */
-export function stageModel({ id, runtimeInfo: info }: ExecutionStage): FieldGroup[] {
-    const labels = STAGE_SPECS[id]?.model;
-    if (!info || !labels) return [];
+function modelGroups(info: Info, labels: Record<string, string>, omit: string[] = []): FieldGroup[] {
     const fields = pickFields(info, labels);
     const simple = fields.filter((field) => !isRecord(field.value));
     const groups: FieldGroup[] = simple.length > 0 ? [{ fields: simple }] : [];
     for (const field of fields) {
         if (isRecord(field.value)) {
-            groups.push({ title: field.label, fields: toFields(field.value) });
+            const nested = toFields(field.value).filter(({ key }) => !omit.includes(key));
+            groups.push({ title: field.label, fields: nested });
         }
     }
     return groups;
 }
 
-/** Configuración de la etapa y, aparte, las claves que este catálogo todavía no conoce. */
-export function stageConfig({ id, runtimeInfo: info }: ExecutionStage): {
-    known: DetailField[];
-    unknown: DetailField[];
+/**
+ * Datos del modelo o algoritmo, completos. Un objeto (p. ej. `embedding_model`) se abre como grupo
+ * propio. Lo usa la ficha de `/results`; el modal de etapa usa `stageModelDetail`.
+ */
+export function stageModel({ id, runtimeInfo: info }: ExecutionStage): FieldGroup[] {
+    const labels = STAGE_SPECS[id]?.model;
+    if (!info || !labels) return [];
+    return modelGroups(info, labels);
+}
+
+/** «Modelo» del modal: identidad del modelo o algoritmo, sin lo que vive en otro bloque. */
+export function stageModelDetail({ id, runtimeInfo: info }: ExecutionStage): {
+    groups: FieldGroup[];
+    note?: string;
 } {
-    if (!info) return { known: [], unknown: [] };
     const spec = STAGE_SPECS[id];
-    const catalogued = new Set([
-        ...(spec?.results.map((result) => result.key) ?? []),
-        ...Object.keys(spec?.model ?? {}),
-        ...Object.keys(spec?.config ?? {}),
-    ]);
+    if (!info || !spec?.model) return { groups: [] };
+    const groups = modelGroups(info, spec.model, spec.modelOmit);
+    return { groups, note: groups.length > 0 ? spec.modelNote : undefined };
+}
+
+/** «Parámetros»: valores con los que corrió la etapa. `[]` si no publica ninguno. */
+export function stageParameters({ id, runtimeInfo: info }: ExecutionStage): DetailField[] {
+    const spec = STAGE_SPECS[id];
+    if (!info || !spec) return [];
+    if (!spec.paramsPath) return pickFields(info, spec.params);
+
+    let source: unknown = info;
+    for (const key of spec.paramsPath) source = isRecord(source) ? source[key] : undefined;
+    if (!isRecord(source)) return [];
+    // Dentro de un objeto de parámetros, una clave sin etiqueta se muestra con su nombre.
+    const extra = Object.entries(source)
+        .filter(([key]) => !(key in spec.params))
+        .map(([key, value]) => ({ key, value }));
+    return [...pickFields(source, spec.params), ...extra];
+}
+
+/** Llamadas al modelo una por fila (P2 «Lote N», P6 la unidad). `undefined` si la etapa no tiene. */
+export function llmRunsDetail({ id, llmRuns }: ExecutionStage): LlmRunsDetail | undefined {
+    const spec = STAGE_SPECS[id]?.runs;
+    if (!llmRuns || llmRuns.length === 0) return undefined;
+    const { unitHeader, fallback, summary } = spec ?? {
+        unitHeader: "Llamada",
+        fallback: "Llamada",
+        summary: "Ver detalle por llamada",
+    };
     return {
-        known: pickFields(info, spec?.config ?? {}),
-        unknown: Object.entries(info)
-            .filter(([key]) => !catalogued.has(key))
-            .map(([key, value]) => ({ key, value })),
+        summary,
+        unitHeader,
+        rows: llmRuns.map((run, i) => ({
+            label: run.unitId || `${fallback} ${i + 1}`,
+            inputTokens: run.inputTokens,
+            outputTokens: run.outputTokens,
+            attempts: run.attempts,
+            latencyMs: run.latencyMs,
+        })),
     };
 }
 
