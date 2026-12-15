@@ -1,9 +1,9 @@
 # Issue d-11 — Limpieza de código huérfano: ficha vieja de resultados y restos de Comparación en shared
 
-> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-11`, commit
-> `13e99db`; redactado 2026-12-15)
-> **Rama:** vive en `main` (integrado por PR #93, 2026-12-15). Implementar en una rama nueva
-> desde `main` (p. ej. `issue_d-11`); el documento no depende de la rama.
+> **Estado:** ✅ cerrado (2026-12-15; implementado en la rama `issue_d-11`, commit `13e99db`;
+> revisado y probado en vivo; redactado 2026-12-15)
+> **Rama:** implementado en `issue_d-11` (desde `main`, `aafa4d1`); el documento viaja con la
+> rama y no depende de ella.
 > **Numeración:** d-11 (reservado en `d-10` §12, `issue_d-10_trazabilidad_radial.md:545`). NO
 > consume d-13+ ni d-12 (vista Documentos, pendiente de implementar).
 > **Prioridad:** baja-media · **Depende de:** d-10 y d-06 (ambos ✅ cerrados) · **Tipo:** limpieza
@@ -12,6 +12,9 @@
 > implementa vuelve a correr los `grep` de §7 antes de borrar; si algo no coincide, lo anota en
 > §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases en el frontend (convención
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
+> **Cierre 2026-12-15:** revisión de código y build/lint conformes (detalle en §13, «Revisión y
+> cierre»); prueba manual del responsable en vivo con backend real conforme (vistas, detalle,
+> ficha radial y modal de etapa, sin errores en consola).
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -267,11 +270,13 @@ Checklist manual (con `npm run dev` o build + mock de fixtures):
   / `executionDetailPath`, que no se tocan).
 - [x] `npm run lint` y `npm run build` verdes; chunks de `dist` iguales a los previos (mismos
   tamaños y mismos hashes de contenido).
-- [x] Checklist manual §7 corrido (rutas principales y modal de etapa). _Sustituido por
-  evidencia de bundle idéntico (§13): el JS servido es byte a byte el mismo que antes; no se
-  abrió navegador en esta sesión. El responsable puede repetirlo en su revisión visual._
+- [x] Checklist manual §7 corrido (rutas principales y modal de etapa). _En la implementación se
+  sustituyó por evidencia de bundle idéntico (§13); cumplido por el responsable en vivo el
+  2026-12-15 con backend real y `npm run dev` (§13, «Revisión y cierre»)._
 - [x] Cabecera a 🟡 y §13 lleno por quien implementa, con evidencia real y commit/rama.
-- [ ] Revisión visual del responsable; solo él pasa a ✅.
+- [x] Revisión visual del responsable (2026-12-15): `/`, `/generations` y `/generations/:id`
+  (modal de etapa), `/results` y `/results/:id` (explorador radial) conformes, sin errores en
+  consola; solo él pasa a ✅.
 
 ## 11. Referencias
 
@@ -395,7 +400,18 @@ dist/assets/traceability-BwzvVcwg.js          483.65 kB │ gzip: 153.49 kB
 ningún archivo retirado entraba en el bundle y que la conducta de `/`, `/generations`,
 `/results` y `/results/:id` no puede haber cambiado.
 
-### Pendiente para la revisión
+### Revisión y cierre (2026-12-15)
 
-- Checklist manual de §7 en navegador (no ejecutado en esta sesión; ver nota en §10).
-- §12 sigue vigente: `stageModel` queda ahora sin consumidor en `features/generation`.
+- **Alcance:** diff de la rama contra `origin/main` (`aafa4d1`, también merge-base) = solo los 8
+  archivos de §6 (5 borrados + 2 ediciones + este issue); `git show --stat 13e99db` = 7 archivos.
+  «No se toca» intacto: diff vacío en `features/generation`, `features/traceability`, `app`,
+  `shared/api` y `shared/hooks`.
+- **Greps de §7** re-ejecutados en la revisión: sin resultados; `toExecutionRecord` sigue en
+  `historyService.ts:9,23` y `history/utils/executionDetail.ts:5`; sin imports dinámicos.
+- **Build y lint:** re-ejecutados en la revisión; verdes (lint exit 0; build 812 módulos con la
+  misma tabla de chunks y hashes declarada arriba).
+- **Prueba manual del responsable (2026-12-15, backend local en :8000 + `npm run dev`):** `/`,
+  `/generations`, `/generations/:id` con modal de etapa (§7.2), `/results` y `/results/:id`
+  (explorador radial, §7.3) conformes; sin errores en consola. §7 completo cumplido.
+- **Cierre:** cabecera a ✅. `stageModel` sigue sin consumidor en `features/generation` por O-3
+  (§12).
