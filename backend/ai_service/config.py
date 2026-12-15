@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     llm_num_ctx: int = Field(default=16384, gt=0)
     llm_think: bool = False
     llm_temperature: float = Field(default=0.0, ge=0)
+    # Cabeceras HTTP extra del cliente LLM (objeto JSON en `LLM_EXTRA_HEADERS`). Necesarias con
+    # gateways OpenAI-compatibles que exigen cabecera de sesión (OpenCode Go:
+    # `x-opencode-session`); el SDK de OpenAI/Anthropic las envía en cada petición.
+    llm_extra_headers: dict[str, str] = Field(default_factory=dict)
 
     # Configuración de P1 (camino B: heurística, sin LLM). Ver plantilla_hu.md (T-F4-02).
     # Default v4 desde F10-03 (D-2, 2026-12-07: corte objetivo/beneficio refinado + «porque»);
