@@ -1,6 +1,6 @@
 # Issue d-10 — Trazabilidad radial de resultados: vista real en `/results/:id`
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14), pendiente de revisión — commit `f205bc1` en `issue_d-01` (ver §13)
 > **Rama:** escrito sobre `issue_d-01` (HEAD `d8fa1d0`, con d-06…d-09 implementados), junto a
 > la serie d-01…d-09; implementar en esta misma rama. La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.
@@ -495,24 +495,24 @@ uvicorn ai_service.main:app --host 127.0.0.1 --port 8000` y SPA con `npm run dev
 
 ## 10. Criterios de cierre
 
-- [ ] `features/traceability/` implementada y montada en `TraceabilityPage`; `/results/:id`
+- [x] `features/traceability/` implementada y montada en `TraceabilityPage`; `/results/:id`
       pinta el explorador con datos reales y estados de carga/error/404/no terminada/vacía.
-- [ ] Modelo real Documento → Clúster → RF → {CP, HU} con la tabla de hijos y conteos de §5.2;
+- [x] Modelo real Documento → Clúster → RF → {CP, HU} con la tabla de hijos y conteos de §5.2;
       clúster «Cluster N»; códigos de la API sin inventar.
-- [ ] Solo datos reales: sin mocks, escenarios ni latencias simuladas en `src/`; helper de
+- [x] Solo datos reales: sin mocks, escenarios ni latencias simuladas en `src/`; helper de
       paginación completando `total`; detalle de CP on demand conectado a
       `test-cases/{id}` con caché.
-- [ ] Huecos R1–R7 con panel, chip, borde rojo discontinuo y precedencia; sin doble conteo.
-- [ ] Búsqueda, minimapa, zoom con rueda, agrupación >12, tooltip clampeado, «Inicio» y «i»
+- [x] Huecos R1–R7 con panel, chip, borde rojo discontinuo y precedencia; sin doble conteo.
+- [x] Búsqueda, minimapa, zoom con rueda, agrupación >12, tooltip clampeado, «Inicio» y «i»
       funcionando.
-- [ ] Marcadores corregidos y verificados a varios zooms con capturas; estética con tokens del
+- [x] Marcadores corregidos y verificados a varios zooms con capturas; estética con tokens del
       host y sin adornos «IA slop».
-- [ ] CSS scopeado; ninguna fuga del tema del host en las otras vistas (checklist 12).
-- [ ] `npm run build` y `npm run lint` verdes; chunk de Cytoscape fuera del inicial; peso
+- [x] CSS scopeado; ninguna fuga del tema del host en las otras vistas (checklist 12).
+- [x] `npm run build` y `npm run lint` verdes; chunk de Cytoscape fuera del inicial; peso
       anotado en §13.
-- [ ] `git show --stat`: solo archivos de §6 (más los docs del commit base); sin cambios de
+- [x] `git show --stat`: solo archivos de §6 (más los docs del commit base); sin cambios de
       backend.
-- [ ] Cabecera del issue a 🟡 y §13 «Estado de implementación» con fecha, archivos, comandos,
+- [x] Cabecera del issue a 🟡 y §13 «Estado de implementación» con fecha, archivos, comandos,
       resultado de build/lint, capturas y desviaciones.
 
 ## 11. Referencias
@@ -553,4 +553,141 @@ uvicorn ai_service.main:app --host 127.0.0.1 --port 8000` y SPA con `npm run dev
 
 ## 13. Estado de implementación
 
-_(vacío: lo llena quien implementa)_
+**2026-12-14 · 🟡 implementado, pendiente de revisión.** Commit `f205bc1` en `issue_d-01` (sobre
+`501fbfe`; el commit base con este issue y el prototipo ya existía, §7.1). Backend usado para las
+pruebas en vivo: rama `inicio_fase12` (`2feddc7`, F12-01) desde un worktree aparte; no hay cambios
+de backend en esta rama.
+
+### 13.1 Archivos (`git show --stat f205bc1`: 18 archivos, +4070/−9)
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/package.json`, `package-lock.json` | `cytoscape` `^3.35.1`, `@types/cytoscape` `^3.21.9` (npm fijó la última versión; cumple los rangos `^3.30.2` / `^3.21.8` de §5.10) |
+| `features/traceability/types.ts` | Modelo de 5 tipos, paleta del prototipo, `GAP_LABEL` (R1–R7), estados RF–CP, detalle de CP |
+| `features/traceability/services/traceabilityDto.ts`, `traceabilityService.ts` | DTO de F12-01; `getBundle` (5 lecturas en paralelo, paginación `limit=100` hasta `total`, tope 20 páginas con error visible `TOO_MANY_PAGES`) y `getTestCase` |
+| `features/traceability/services/traceabilityMapper.ts` | DTO → `Dataset` (§5.3): raíz documento (arista sintética), aristas reales, fallback sin clústeres, estado RF–CP desde `traceability` y, si falta, por `requirement_ids` |
+| `features/traceability/services/traceabilityGraph.ts` | **Archivo extra** (módulo puro): vecinos, conteos de caja, ruta canónica determinista, búsqueda y huecos R1–R7 |
+| `features/traceability/layout/radial.ts` | Layout portado: órbitas, recorrido en espiral, grupos >12 |
+| `features/traceability/components/*` | `TraceabilityExplorer`, `GraphView`, `Minimap`, `SearchBar`, `ArtifactDrawer`, `IssuesPanel` |
+| `features/traceability/styles/traceability.css` | CSS del prototipo scopeado bajo `.traceability-root` (1122 líneas) |
+| `features/traceability/index.ts` | Barrel (`TraceabilityExplorer` + props) |
+| `features/history/pages/TraceabilityPage.tsx` | Raíz anclada (`position: absolute; inset: 0`), aviso de generación en curso, explorador con `lazy()` + `Suspense` |
+| `components/layout/AppLayout.tsx` | `position: "relative"` en `<Box component="main">` |
+
+No se tocó nada de «No se toca» (§6): ni backend, ni `openapi.yaml`/`schema.sql`, ni
+`ExecutionDetailHeader`/`ExecutionFailureCard`/`TraceabilityResults`, ni `useExecutionProgress`,
+`shared/api/http.ts`, `shared/components/*`, `features/generation/**`, rutas o navegación.
+
+### 13.2 Comandos y resultado
+
+```bash
+cd frontend
+npm install cytoscape@^3.30.2 && npm install -D @types/cytoscape@^3.21.8
+npm run lint    # eslint .  → sin errores ni avisos
+npm run build   # tsc -b && vite build → OK
+```
+
+Chunks (`npm run build`): `traceability-*.js` **483,65 kB (153,48 kB gzip)** con Cytoscape;
+`traceability-*.css` 17,41 kB; `history-*.js` 21,22 kB; inicial `index-*.js` 26,85 kB. Cytoscape no
+está en el chunk inicial ni en `history`: con `vite preview`, abrir `/results` (lista) no descarga
+`traceability-*.js`; abrir `/results/:id` sí. Sin el `lazy()` de la página, Cytoscape caía en
+`history` (504 kB) y se descargaba también en la lista de Resultados.
+
+Grep del objetivo 7 en `features/traceability/` (`mockData|escenario|scenario|sleep(|latenc`): sin
+coincidencias. Los dos `setTimeout` que quedan son de interfaz («Copiado» y el fundido de cambio de
+foco), no carga simulada.
+
+### 13.3 Verificación en navegador (checklist §7)
+
+Chrome headless (puppeteer-core desde una carpeta temporal fuera del repo) contra la SPA de `npm run
+dev` y el backend de `inicio_fase12`, viewport 1440×900. Dos fuentes de datos:
+
+- **Supabase real**: la única generación final con artefactos (`f61589a7…`, `completed`) tiene 1 HU
+  y 1 RF, sin clústeres ni CP; el resto no tiene filas. Insuficiente para cubrir CP, grupos y huecos.
+- **Fixture local temporal, no commiteado** (§9 lo permite): el mismo código de `inicio_fase12` con
+  sus repositorios en memoria, sembrados mediante las RPC fake de persistencia. Cuatro generaciones:
+  con clústeres (10 HU, 20 RF, 4 clústeres, 31 CP, un clúster de 14 RF y un RF con 14 CP, un caso de
+  cada regla R1–R7 y vínculos `validated`/`rejected`), sin clústeres, en curso y final vacía.
+
+| # | Resultado |
+|---|---|
+| 1 | Real y fixture: título, documento al centro, órbita de clústeres (o HU sin clústeres), chip visible. Sin scroll: `scrollHeight` = alto del viewport = borde inferior de la página (900). `cy.edges().length === 0`. |
+| 2 | Clúster → centro con «7 requisitos · expandir» ×2 y documento en la órbita exterior; RF-001 → «7 casos de prueba · expandir» ×2 + HU-001 (verde y rosa), exterior Cluster 1 y documento; HU-001 (hoja) → órbita interior vacía, ancestros RF-001, Cluster 1 y documento. |
+| 3 | «i» abre el drawer del artefacto de su caja; «Inicio» vuelve al documento y desaparece en él; `Esc` cierra; con el drawer abierto, un clic en CP-002 lo cambia a CP-002. |
+| 4 | Drawer de RF: «Con cobertura validada», clúster enlazado y estados «Validada», «Rechazada» y «Pendiente». Drawer de CP: precondiciones, datos de prueba, 3 pasos, resultado esperado y vínculos con estado y notas. Red: 1 llamada a `test-cases/{id}` al abrir y 0 al reabrir (caché). |
+| 5 | `/` enfoca el buscador; «RF-00», «pedido 3» (CP-003, HU-003) y «Cluster» (4) devuelven resultados; Enter abre el artefacto (RF-017 al centro); «zzzz» → «Sin coincidencias para «zzzz».». |
+| 6 | Chip «7 huecos»; panel con un grupo por regla (R1 HU-009, R2 Cluster 4, R3 RF-019, R4 RF-017, R5 RF-016, R6 CP-031, R7 RF-020), sin doble conteo (RF-017, sin clúster y sin CP, solo cuenta R4); clic en fila → artefacto al centro con borde rojo discontinuo. Real: «1 hueco» (RF-001, R5). Sin clústeres: «Trazabilidad completa» en verde. |
+| 7 | Sin clústeres: centro «Reservas / 3 HU», órbita HU-001 / HU-002 / HU-003, ningún nodo de clúster ni hueco «sin clúster». |
+| 8 | En curso → «Aún no hay resultados. El seguimiento en vivo está en la vista de Generación.» sin explorador. Final vacía → «La generación no tiene resultados para mostrar.». Fallo de una lista (`/requirements` abortada) → Alert «No se pudieron cargar los resultados de la generación.»; «Reintentar» carga el grafo. Backend caído → Alert de la página con «Reintentar» (aparece tras ~15 s por los reintentos que ya hacía `useExecutionProgress`). 404 y 400 → «Generación no encontrada». |
+| 9 | Clúster con 14 RF y RF con 14 CP → dos grupos de 7; expandir uno deja 7 nodos reales + el otro grupo en la misma órbita. |
+| 10 | Rueda: factor 1,241 por muesca siguiendo al cursor; `+` ×1,16 medido (el código aplica ×1,25 acotado al zoom máximo 2,6; la diferencia no se investigó), `−` ×0,8; reencuadre OK; clic en el minimapa mueve el encuadre; arrastrar el fondo desplaza el lienzo. Tooltip dentro del lienzo, oculto al hacer zoom. |
+| 11 | Ver §13.4. |
+| 12 | Tras abrir la ficha y navegar (SPA) a Resultados, Historial de generaciones y Nueva generación: `getComputedStyle(document.body)` igual que antes (Inter, `rgb(248,250,252)`, `rgb(23,32,51)`, `overflow: visible`, margen 0); 0 nodos con `.traceability-root`; 0 reglas del explorador sin el prefijo `.traceability-root`. |
+| 13 | Ver §13.2 (chunk propio, 483,65 kB). |
+
+Consola: 0 errores en los recorridos (solo los 404/400 provocados a propósito en el punto 8).
+Peticiones al abrir (build de producción): 1 de la generación + 5 listas, ninguna por nodo. En
+`npm run dev` salen duplicadas por el doble montaje de `React.StrictMode`.
+
+### 13.4 Marcadores «i» e «Inicio» (§5.5)
+
+Defecto «antes»: capturas del prototipo `docs/prototipos/trazabilidad-radial/capturas/captura-marcadores*.png`
+y `captura-cambios-centro.png`. Corrección:
+
+- «i»: insignia centrada sobre la curva visible de la esquina superior derecha (el redondeo de
+  Cytoscape es `min(w, h) / 4`; se descuenta su flecha), tamaño `clamp(18·zoom, 14, 22)` px.
+- «Inicio»: píldora con icono y texto, anclada por su borde derecho (`translate(-100%, -50%)`) a una
+  separación de `clamp(10·zoom, 6, 12)` px del borde izquierdo del nodo central; letra
+  `clamp(12·zoom, 10, 14)` px.
+- Ambos se ocultan (`opacity: 0; pointer-events: none`) durante el fundido de re-layout y mientras
+  se arrastra el fondo, y se recalculan al soltar; tienen `:focus-visible` y `aria-label`.
+
+Medido sobre el nodo central (RF-002) en el navegador:
+
+| Zoom | Tamaño «i» | Centro «i» − esquina del rect. (x, y) | Hueco «Inicio» → nodo | «Inicio» − centro vertical | Alto «Inicio» |
+|---|---|---|---|---|---|
+| 0,6× | 14 px | (−5, +5) | 5 px | 0 | 21 px |
+| 1× | 18 px | (−8, +8) | 9 px | 0 | 24 px |
+| 2× | 22 px | (−16, +16) | 10 px | 0 | 28 px |
+
+En las capturas de los tres zooms la «i» no tapa el texto del nodo. Las capturas «después» se
+generaron en una carpeta temporal y no se commitean (§6 no prevé una carpeta de capturas para esta
+rama).
+
+### 13.5 Desviaciones y decisiones de implementación
+
+- **5 lecturas al abrir, no 4** (objetivo 2): además de las cuatro listas se pide `traceability`,
+  porque §5.3 saca de ahí el `relation_status` RF–CP y `covered`. Sigue siendo un número fijo y
+  ninguna petición por nodo.
+- **Archivo extra** `services/traceabilityGraph.ts` (índice puro: vecinos, ruta, conteos, búsqueda,
+  huecos), dentro de `features/traceability/**`; §5.1 deja libre la organización interna.
+- **El explorador recibe `generation`, no solo `generationId`** (§5.1): el nodo documento y su
+  drawer necesitan nombre, estado, fechas y `summary`, que la página ya tiene.
+- **Precedencia de R7**: «aislado» solo se aplica al RF (sin HU, sin CP y sin clúster). En HU,
+  clúster y CP la regla específica (R1, R2, R6) ya describe la única relación que puede faltar. Con R7
+  primero para todos los tipos, R1 y R6 no saltarían nunca y una HU no candidata sin RF contaría como
+  hueco, en contra de «No es hueco». Precedencia del RF: R7 > R3 > R4 > R5.
+- **R5 sin clústeres**: con clustering desactivado ningún RF tiene clúster, así que R5 se aplica a
+  todo RF sin CP que no esté en `unassigned_requirement_ids`.
+- **Sin clústeres la HU deja de ser hoja**: con el fallback Documento → HU, la HU muestra «N RF» y su
+  órbita lleva sus RF (ruta Documento → HU → RF de §5.2); el RF tiene entonces solo CP como hijos.
+- **HU sin código**: la caja muestra «HU s/c · <position>» o «HU s/c».
+- **«Ver contenido completo»** (§5.6): no hay botón. El detalle del CP se carga al abrir su drawer
+  (checklist 4) y el resto de tipos ya muestra todo su contenido.
+- **Cabecera del drawer**: título = código (nombre del archivo en el documento). Se copia el código
+  (el ID de la generación en el documento) y el chip con el identificador solo se muestra si no
+  coincide con el título.
+- **Estética**: sin el fondo estrellado, el halo radial ni las sombras de brillo del prototipo;
+  radios de 12 px y tokens de `theme.ts`.
+- **Debug solo en desarrollo**: `window.__traceabilityGraph` (la instancia de Cytoscape) se expone
+  solo con `import.meta.env.DEV`, para las verificaciones en navegador.
+
+### 13.6 Pendiente para la revisión
+
+- No probado: una generación que pasa de «en curso» a final con la ficha abierta (la página sigue
+  consultando mientras está activa, así que debería mostrar el explorador al terminar).
+- Volumen real grande (§9): no hay en Supabase una generación con cientos de nodos; con la fixture
+  (31 CP, 20 RF) el layout responde sin problemas. Volver a medir cuando exista una real.
+- Revisión visual del responsable con datos reales más ricos que `f61589a7…`.
+- d-11 (§12): retirar `ExecutionDetailHeader`, `ExecutionFailureCard` y `TraceabilityResults`, que
+  ya no tienen uso.
