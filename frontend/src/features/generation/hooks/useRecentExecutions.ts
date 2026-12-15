@@ -18,7 +18,7 @@ export function useRecentExecutions(limit: number) {
         (signal) => generationService.listRecentExecutions(limit, signal),
         [limit],
         {
-            errorMessage: "No se pudieron cargar las ejecuciones recientes.",
+            errorMessage: "No se pudieron cargar las generaciones recientes.",
             initialData: NO_EXECUTIONS,
             keepPreviousData: true,
             refreshInterval: pollWhileAnyActive,

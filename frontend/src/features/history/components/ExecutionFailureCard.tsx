@@ -17,8 +17,8 @@ export function ExecutionFailureCard({
 }: ExecutionFailureCardProps) {
     return (
         <BaseCard
-            title="Error en la ejecución"
-            description="La ejecución se detuvo antes de terminar."
+            title="Error en la generación"
+            description="La generación se detuvo antes de terminar."
             sx={sx}
         >
             <Alert severity="error" variant="outlined" role="alert">

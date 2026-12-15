@@ -1,6 +1,6 @@
 # Issue d-09 — Vocabulario visible: unificar «generación» y «ejecución»
 
-> **Estado:** 🔲 redactado (2026-12-14; programación por decidir)
+> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-06, d-07 y d-08; implementar
 > en esta misma rama (un solo `git pull` para la serie). La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.
@@ -302,14 +302,15 @@ Checklist manual (con los servicios levantados por el responsable):
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1-4) verificados; evidencia en §13, incluido el grep de §7 reducido a
-      `statusConfig.ts:14,39`.
-- [ ] `npm run lint` y `npm run build` verdes; salida real en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
-- [ ] Checklist §7 corrido en todas las vistas (Inicio, Historial, pipeline, Resultados,
-      ficha, descarga simulada, estados).
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
-      revisión (si trabaja en otra máquina, commit y push antes de devolver).
+- [x] Objetivos §3 (1-4) verificados; evidencia en §13, incluido el grep de §7 reducido a
+      `statusConfig.ts:14,39` más un comentario de `StatusChip.tsx` («No se toca»; §13.5).
+- [x] `npm run lint` y `npm run build` verdes; salida real en §13.
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / `git diff --stat`).
+- [x] Checklist §7 corrido en todas las vistas (Inicio, Historial, pipeline, Resultados,
+      ficha, descarga simulada, estados). API simulada, ver §13.3.
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con el commit/rama entregado para
+      revisión (si trabaja en otra máquina, commit y push antes de devolver). Commit en
+      `issue_d-01`, **sin push**.
 - [ ] Revisión visual del responsable; solo él pasa a ✅.
 
 ## 11. Referencias
@@ -334,6 +335,81 @@ Checklist manual (con los servicios levantados por el responsable):
 
 ## 13. Estado de implementación
 
-_(La añade quien implemente al terminar: fecha, archivos tocados, salida real de `npm run
-build` y `npm run lint`, resultado del grep de §7, checklist de §7 marcado y cualquier
-desviación o brecha respecto al diseño.)_
+**2026-12-14: implementado en `issue_d-01` (sin push). Pendiente de revisión del responsable.**
+
+### 13.1 Commits
+
+| Paso §7.1 | Commit | Contenido |
+|---|---|---|
+| 1. Base | no se repite | Los .md de la serie ya estaban en `00829a3`. |
+| d-06 / d-07 / d-08 | `ceccd51` / `64451a4` / `2360928` | Implementados antes, en ese orden. |
+| 2. d-09 | este commit | Solo textos: 38 sustituciones en los 17 archivos de §6, y este §13. |
+
+Cada cadena se localizó por su texto, no por número de línea. Las 37 filas de §5.2 se encontraron todas.
+- Tras d-06, las dos filas de «…de tus ejecuciones y adminístralas.» ya no llevaban «compáralas», tal como preveía la tabla.
+- `ExecutionPage.tsx:263` en la tabla era la línea 255 en el árbol, sin diferencia de contenido.
+- No hubo que omitir ninguna fila.
+
+### 13.2 Build, lint y grep de §7 (salida real)
+
+`npm run lint` → `eslint .` sin avisos ni errores.
+
+`npm run build` → `✓ 797 modules transformed`, `✓ built in 1.40s`. Los chunks varían ±0.02 kB respecto a d-08 (solo textos): index 26.81 / 9.83, history 20.25 / 6.85, generation 29.94 / 9.29.
+
+Grep de §7 sobre `src`:
+
+```
+src/shared/components/StatusChip.tsx:11:    /** Sobrescribe el texto por defecto (p. ej. "Ejecución en curso"). */
+src/shared/components/statusConfig.ts:14:  in_progress: { label: 'En ejecución', tone: 'primary' },
+src/shared/components/statusConfig.ts:39:  { value: 'in_progress', label: 'En ejecución' },
+```
+
+- Las dos etiquetas de estado esperadas (`statusConfig.ts:14,39`) están intactas.
+- La tercera línea es un **comentario JSDoc** de `StatusChip.tsx` (no es texto visible) que el grep de §7 captura porque lleva comillas. `StatusChip.tsx` está en «No se toca», así que se dejó (§13.5).
+- No queda ninguna otra cadena con «ejecución/ejecuciones».
+
+### 13.3 Cómo se verificó
+
+Montaje de d-06 §13.3: Vite 5173, Chrome headless con `playwright-core` y la API simulada con `__fixtures__`. Resultado: 34/34 comprobaciones en verde.
+- **«Iniciando generación…»:** se retrasó `POST /documents` 1.5 s.
+- **Backend caído:** se abortó `GET /generations?…`.
+- **Pipeline, «La generación falló.»:** se usó una fallida sin etapa fallida ni `error_message`.
+- **Pipeline, «…en esta generación.»:** se usó una etapa `skipped` sin datos, con clustering activo.
+- **Regresión:** la suite de d-07 se volvió a correr sobre el árbol final: 97/97.
+
+### 13.4 Checklist §7
+
+- [x] 1. **Inicio (`/`):**
+  - cabecera «…configura la generación… «Generaciones recientes»…»;
+  - aviso «Hay una generación en curso («…»)…» con el botón «Ver generación»;
+  - tarjeta «Generaciones recientes» y vacío «Todavía no hay generaciones…»;
+  - «Iniciando generación…» mientras envía;
+  - con el backend caído, «No se pudieron cargar las generaciones recientes.».
+- [x] 2. **Historial (`/generations`):** sin «ejecución» visible fuera de la etiqueta de estado. La navegación y las acciones no cambian (suite d-07 en verde).
+- [x] 3. **Pipeline (`/generations/:id`):**
+  - subtítulo «Generación · creada …»;
+  - inexistente → «Generación no disponible» / «La generación ya no existe.»;
+  - enlace inválido (400) → «El enlace de la generación no es válido.»;
+  - error de carga → «No se pudo cargar la generación»;
+  - etapa omitida → «La etapa se omitió en esta generación.»;
+  - fallo sin etapa → «La generación falló.»;
+  - cancelar con 409 → «La generación ya no está en curso.».
+- [x] 4. **Resultados (`/results`):**
+  - la tarjeta y el `aria-label` de la tabla dicen «Generaciones»;
+  - el subtítulo y la descripción dicen «Consulta los resultados de tus generaciones y adminístralas.»;
+  - «Filtros de generaciones»;
+  - vacío con filtros: «No se encontraron generaciones…»;
+  - tooltip con 2+: «Disponible solo con una generación a la vez»;
+  - aria «Eliminar las 2 generaciones seleccionadas»;
+  - diálogos «Eliminar generación» / «¿Deseas eliminar la generación del documento…?» y «Eliminar generaciones» / «2 generaciones».
+- [x] 5. **Descarga simulada:** el `.txt` de 1 dice `Generación: <id>` y el de lote se llama `generaciones_2_documentos.txt` (O-2).
+- [x] 6. **Ficha (`/results/:id`):** en blanco con el H1 «Trazabilidad de los resultados». Un id inexistente muestra «Generación no encontrada» / «La generación ya no existe.».
+- [x] 7. **Estados:** los chips siguen diciendo «En espera», «En ejecución», «Completada», «Fallida» y «Cancelada», y el filtro conserva «En ejecución». Sin cambios de color, layout ni lógica (diff de 38+/38−, solo literales).
+- [x] 8. **Grep y build:** ver §13.2. Lint y build verdes.
+
+### 13.5 Desviaciones y decisiones (consultables)
+
+- **O-1:** «generación/generaciones». **O-2:** se cambió también la descarga simulada. **O-3:** no se tocaron comentarios internos (no es requisito).
+- **Grep de §7 frente al objetivo 3.1:** además de `statusConfig.ts:14,39` devuelve `StatusChip.tsx:11`. Es un comentario de código con el ejemplo `"Ejecución en curso"`, no un texto visible. `StatusChip.tsx` está en «No se toca». Para que el grep quede exactamente en dos líneas habría que editar ese comentario; se deja a decisión del responsable.
+- **Textos fuera de la tabla que se mantienen a propósito:** «Descargar los N documentos seleccionados» (Resultados) nombra documentos, no la entidad. Los nombres de documento del seed como `en-ejecucion.txt` son datos.
+- **«No se toca»:** intacto (`git show --stat`: los 17 archivos de §6; nada en `app/`, `shared/` ni el backend).

@@ -124,7 +124,7 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                         Resultados
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Consulta los resultados de tus ejecuciones y adminístralas.
+                        Consulta los resultados de tus generaciones y adminístralas.
                     </Typography>
                 </Box>
             </Box>

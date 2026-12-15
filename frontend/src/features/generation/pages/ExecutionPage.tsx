@@ -252,7 +252,7 @@ function ProgressBand({
                         {failedStage
                             ? `Falló en «${failedStage.title}»`
                             : // Caída sin etapa fallida (p. ej. reinicio del servidor): el motivo solo está aquí.
-                              (generation.errorMessage ?? "La ejecución falló.")}
+                              (generation.errorMessage ?? "La generación falló.")}
                     </Typography>
                     {failedStage && (
                         <Button size="small" onClick={() => onOpenStage(failedStage.id, "error")}>
@@ -304,7 +304,7 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
             <Container maxWidth="xl" sx={PAGE_SX}>
                 <EmptyState
                     icon={<LinkOffRoundedIcon aria-hidden />}
-                    title="Ejecución no disponible"
+                    title="Generación no disponible"
                     message={goneMessage}
                     action={
                         <Button variant="contained" startIcon={<ArrowBackRoundedIcon />} onClick={onBack}>
@@ -324,7 +324,7 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
                 </Box>
                 <EmptyState
                     icon={<CloudOffRoundedIcon aria-hidden />}
-                    title="No se pudo cargar la ejecución"
+                    title="No se pudo cargar la generación"
                     message={progress.error}
                     action={
                         <Button variant="contained" startIcon={<RefreshRoundedIcon />} onClick={progress.reload}>
@@ -359,14 +359,14 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
                                 {generation.documentName}
                             </Typography>
                             <Typography variant="body2" color="text.secondary" noWrap>
-                                Ejecución · creada {formatDateTime(generation.createdAt)}
+                                Generación · creada {formatDateTime(generation.createdAt)}
                                 {generation.semanticGrouping ? " · con agrupación semántica" : " · sin agrupación semántica"}
                             </Typography>
                         </>
                     ) : (
                         <>
                             <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-                                {isFirstLoad ? <Skeleton width="40%" /> : "Ejecución"}
+                                {isFirstLoad ? <Skeleton width="40%" /> : "Generación"}
                             </Typography>
                             {isFirstLoad && <Skeleton width="25%" />}
                         </>

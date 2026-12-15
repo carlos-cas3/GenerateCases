@@ -114,7 +114,7 @@ function SummarySection({ summary }: { summary?: GenerationSummary }) {
                     color="text.secondary"
                     sx={{ mt: 1 }}
                 >
-                    La ejecución no publicó resumen.
+                    La generación no publicó resumen.
                 </Typography>
             )}
         </Box>

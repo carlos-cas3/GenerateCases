@@ -216,12 +216,12 @@ export function ExecutionHistoryTableCard({
 }: ExecutionHistoryTableCardProps) {
     // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
-    const singleOnlyReason = "Disponible solo con una ejecución a la vez";
+    const singleOnlyReason = "Disponible solo con una generación a la vez";
 
     return (
         <BaseCard
-            title="Ejecuciones"
-            description="Consulta los resultados de tus ejecuciones y adminístralas."
+            title="Generaciones"
+            description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
                 selected.length > 0 ? (
                     <Box
@@ -269,7 +269,7 @@ export function ExecutionHistoryTableCard({
                     <TableContainer sx={{ overflowX: "auto" }}>
                         <Table
                             size="medium"
-                            aria-label="Ejecuciones"
+                            aria-label="Generaciones"
                             sx={{ minWidth: 960 }}
                         >
                             <TableHead>
@@ -367,8 +367,8 @@ export function ExecutionHistoryTableCard({
                                                 />
                                                 <Typography variant="body2">
                                                     {hasActiveFilters
-                                                        ? "No se encontraron ejecuciones con los filtros aplicados."
-                                                        : "Aún no hay ejecuciones registradas."}
+                                                        ? "No se encontraron generaciones con los filtros aplicados."
+                                                        : "Aún no hay generaciones registradas."}
                                                 </Typography>
                                                 {hasActiveFilters && (
                                                     <Button
@@ -545,7 +545,7 @@ export function ExecutionHistoryTableCard({
                                                             ariaLabel={
                                                                 actionTargets.length >
                                                                 1
-                                                                    ? `Eliminar las ${actionTargets.length} ejecuciones seleccionadas`
+                                                                    ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
                                                                     : `Eliminar ${rowLabel}`
                                                             }
                                                             icon={

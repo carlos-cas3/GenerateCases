@@ -9,7 +9,7 @@ import { splitFileName } from "../utils/fileName";
 const describe = (r: ExecutionRecord) =>
     [
         `Documento: ${r.documentName}`,
-        `Ejecución: ${r.id}`,
+        `Generación: ${r.id}`,
         `Estado: ${HISTORY_STATUS_LABEL[r.status]}`,
         `Clustering: ${r.clustering ? "Sí" : "No"}`,
         `HU: ${r.huCount ?? "—"} · RF: ${r.rfCount ?? "—"} · CP: ${r.cpCount ?? "—"}`,
@@ -20,7 +20,7 @@ export function buildMockDownload(records: ExecutionRecord[]): DownloadedFile {
     const fileName =
         records.length === 1
             ? `${splitFileName(records[0].documentName).base}_resultado.txt`
-            : `ejecuciones_${records.length}_documentos.txt`;
+            : `generaciones_${records.length}_documentos.txt`;
 
     return {
         blob: new Blob([body], { type: "text/plain;charset=utf-8" }),

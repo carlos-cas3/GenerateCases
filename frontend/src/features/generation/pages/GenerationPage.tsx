@@ -58,8 +58,8 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           Generación de casos de prueba
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Carga un documento y configura la ejecución. La nueva generación aparecerá en
-          «Ejecuciones recientes»; abre su detalle desde ahí.
+          Carga un documento y configura la generación. La nueva generación aparecerá en
+          «Generaciones recientes»; abre su detalle desde ahí.
         </Typography>
       </Box>
 
@@ -70,11 +70,11 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           sx={{ mb: 3 }}
           action={
             <Button color="inherit" size="small" onClick={() => onOpenExecution(runningExecution.id)}>
-              Ver ejecución
+              Ver generación
             </Button>
           }
         >
-          Hay una ejecución en curso («{runningExecution.documentName}»). Podrás iniciar otra cuando
+          Hay una generación en curso («{runningExecution.documentName}»). Podrás iniciar otra cuando
           termine.
         </Alert>
       )}

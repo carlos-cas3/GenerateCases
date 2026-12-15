@@ -63,14 +63,14 @@ export function ConfirmDeleteDialog({
         >
           <WarningAmberRoundedIcon />
         </Box>
-        {isSingle ? 'Eliminar ejecución' : 'Eliminar ejecuciones'}
+        {isSingle ? 'Eliminar generación' : 'Eliminar generaciones'}
       </DialogTitle>
 
       <DialogContent>
         <DialogContentText id={descriptionId} component="div" sx={{ color: 'text.secondary' }}>
           {isSingle ? (
             <>
-              ¿Deseas eliminar la ejecución del documento{' '}
+              ¿Deseas eliminar la generación del documento{' '}
               <Box component="strong" sx={{ color: 'text.primary', wordBreak: 'break-all' }}>
                 «{items[0]?.documentName}»
               </Box>
@@ -80,7 +80,7 @@ export function ConfirmDeleteDialog({
             <>
               ¿Deseas eliminar{' '}
               <Box component="strong" sx={{ color: 'text.primary' }}>
-                {items.length} ejecuciones
+                {items.length} generaciones
               </Box>{' '}
               seleccionadas?
             </>

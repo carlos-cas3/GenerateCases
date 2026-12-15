@@ -40,7 +40,7 @@ export const historyService = {
             ids.includes(record.id),
         );
         if (records.length === 0)
-            throw new Error("No se encontraron ejecuciones para descargar.");
+            throw new Error("No se encontraron generaciones para descargar.");
         return buildMockDownload(records);
     },
 };

@@ -63,7 +63,7 @@ function ConfirmForm({
             });
         } catch (error) {
             if (isNoLongerActive(error))
-                onSettled({ severity: "warning", message: "La generación ya no está en ejecución." });
+                onSettled({ severity: "warning", message: "La generación ya no está en curso." });
             else setHasError(true);
         } finally {
             onCancellingChange(false);

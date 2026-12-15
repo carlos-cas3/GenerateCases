@@ -418,7 +418,7 @@ export function emptyStageText(stage: ExecutionStage, semanticGrouping: boolean)
         case "skipped":
             return !semanticGrouping && (stage.id === "p3" || stage.id === "p4")
                 ? "Se ejecutó sin agrupación semántica."
-                : "La etapa se omitió en esta ejecución.";
+                : "La etapa se omitió en esta generación.";
         case "failed":
             return "La etapa falló antes de publicar resultados.";
         case "cancelled":

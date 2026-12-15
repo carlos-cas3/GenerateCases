@@ -72,11 +72,11 @@ export function TraceabilityPage({
                         component="h2"
                         sx={{ fontWeight: 700 }}
                     >
-                        Ejecución no encontrada
+                        Generación no encontrada
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                         {goneMessage ??
-                            `No existe una ejecución con el identificador «${executionId}».`}
+                            `No existe una generación con el identificador «${executionId}».`}
                     </Typography>
                 </Box>
             )}
