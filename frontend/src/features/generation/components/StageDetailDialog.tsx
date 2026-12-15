@@ -10,7 +10,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import LinearProgress from "@mui/material/LinearProgress";
 import Tab from "@mui/material/Tab";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -27,20 +26,27 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
-import type { ExecutionStage, LlmRun } from "../types";
+import type { ExecutionStage } from "../types";
 import {
     emptyStageText,
     formatNumber,
     formatPrimitive,
     isRecord,
+    llmRunsDetail,
     llmTotals,
     stageBlocks,
-    stageConfig,
-    stageModel,
+    stageModelDetail,
+    stageParameters,
     stageResults,
     toFields,
 } from "../utils/stageDetail";
-import type { DetailField, ResultSection, StageBlockId } from "../utils/stageDetail";
+import type {
+    DetailField,
+    DistributionHelp,
+    LlmRunsDetail,
+    ResultSection,
+    StageBlockId,
+} from "../utils/stageDetail";
 
 export interface StageDetailDialogProps {
     open: boolean;
@@ -48,7 +54,7 @@ export interface StageDetailDialogProps {
     stage: ExecutionStage | undefined;
     /** Posición de la etapa en el pipeline (1, 2, …). */
     position: number;
-    /** Cantidad de etapas visibles. */
+    /** Cantidad de etapas visibles (hoy sin uso en el diálogo: el título ya numera la etapa). */
     total: number;
     /** La generación se lanzó con agrupación semántica (explica por qué se omitieron P3 y P4). */
     semanticGrouping: boolean;
@@ -80,6 +86,23 @@ function EmptyText({ children }: { children: ReactNode }) {
         <Typography variant="body2" color="text.secondary">
             {children}
         </Typography>
+    );
+}
+
+/** Desplegable cerrado por defecto para el detalle opcional de un bloque. */
+function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
+    return (
+        <Accordion
+            variant="outlined"
+            disableGutters
+            slotProps={{ transition: { unmountOnExit: true } }}
+            sx={{ mt: 2, borderRadius: 1.5, "&::before": { display: "none" } }}
+        >
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+                <Typography variant="body2">{summary}</Typography>
+            </AccordionSummary>
+            <AccordionDetails>{children}</AccordionDetails>
+        </Accordion>
     );
 }
 
@@ -271,33 +294,40 @@ function MetricGrid({ items }: { items: { key: string; label: ReactNode; value: 
 
 /* ------------------------------------------------------------------ bloques */
 
-function SummaryBlock({
-    stage,
-    position,
-    total,
-}: {
-    stage: ExecutionStage;
-    position: number;
-    total: number;
-}) {
+function SummaryBlock({ stage }: { stage: ExecutionStage }) {
     const date = (value?: string) => (value ? formatDateTime(value) : "—");
+    // La descripción y la posición ya están en la cabecera del diálogo.
     return (
-        <>
-            {stage.summary && (
-                <Typography variant="body2" sx={{ mb: 2 }}>
-                    {stage.summary}
-                </Typography>
-            )}
-            <MetricGrid
-                items={[
-                    { key: "status", label: "Estado", value: <StatusChip status={stage.status} /> },
-                    { key: "position", label: "Posición", value: `Etapa ${position} de ${total}` },
-                    { key: "start", label: "Inicio", value: date(stage.startedAt) },
-                    { key: "end", label: "Fin", value: date(stage.completedAt) },
-                    { key: "duration", label: "Duración", value: stage.durationLabel ?? "—" },
-                ]}
-            />
-        </>
+        <MetricGrid
+            items={[
+                { key: "status", label: "Estado", value: <StatusChip status={stage.status} /> },
+                { key: "duration", label: "Duración", value: stage.durationLabel ?? "—" },
+                { key: "start", label: "Inicio", value: date(stage.startedAt) },
+                { key: "end", label: "Fin", value: date(stage.completedAt) },
+            ]}
+        />
+    );
+}
+
+function DistributionHelpView({ help }: { help: DistributionHelp }) {
+    return (
+        <Disclosure summary={help.summary}>
+            <Box
+                component="dl"
+                sx={{ m: 0, display: "flex", flexDirection: "column", gap: 1, fontSize: "0.875rem" }}
+            >
+                {help.items.map(({ key, label, text }) => (
+                    <Box key={key}>
+                        <Box component="dt" sx={{ fontWeight: 600 }}>
+                            {label}
+                        </Box>
+                        <Box component="dd" sx={{ m: 0, color: "text.secondary" }}>
+                            {text}
+                        </Box>
+                    </Box>
+                ))}
+            </Box>
+        </Disclosure>
     );
 }
 
@@ -331,34 +361,26 @@ function ResultSectionView({ section }: { section: ResultSection }) {
                     ) : (
                         <EmptyText>Ninguno.</EmptyText>
                     )}
+                    {section.help && <DistributionHelpView help={section.help} />}
                 </Section>
             );
         case "bars":
             return (
                 <Section title={section.title}>
                     {section.rows.length > 0 ? (
-                        <TableContainer sx={TABLE_FRAME_SX}>
+                        <TableContainer sx={{ ...TABLE_FRAME_SX, maxWidth: 360 }}>
                             <Table size="small" aria-label={section.title}>
                                 <TableHead>
                                     <TableRow>
                                         <TableCell>{section.nameHeader}</TableCell>
                                         <TableCell align="right">{section.countHeader}</TableCell>
-                                        <TableCell aria-hidden sx={{ width: "50%" }} />
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
-                                    {section.rows.map(({ key, count, ratio }) => (
+                                    {section.rows.map(({ key, count }) => (
                                         <TableRow key={key}>
                                             <TableCell>{key}</TableCell>
                                             <TableCell align="right">{formatNumber(count)}</TableCell>
-                                            {/* Decorativa: el dato ya está en la columna anterior. */}
-                                            <TableCell aria-hidden>
-                                                <LinearProgress
-                                                    variant="determinate"
-                                                    value={ratio}
-                                                    sx={{ height: 6, borderRadius: 3, bgcolor: "divider" }}
-                                                />
-                                            </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -435,16 +457,14 @@ function ErrorBlock({ stage }: { stage: ExecutionStage }) {
     );
 }
 
-function LlmRunsTable({ runs }: { runs: LlmRun[] }) {
+/** Una fila por lote (P2) o unidad (P6); proveedor, modelo y prompt ya están arriba. */
+function LlmRunsTable({ detail }: { detail: LlmRunsDetail }) {
     return (
-        <TableContainer sx={{ ...TABLE_FRAME_SX, maxHeight: 260 }}>
-            <Table size="small" stickyHeader aria-label="Llamadas al modelo" sx={{ minWidth: 760 }}>
+        <TableContainer sx={TABLE_FRAME_SX}>
+            <Table size="small" aria-label="Llamadas al modelo" sx={{ minWidth: 480 }}>
                 <TableHead>
                     <TableRow>
-                        <TableCell>Unidad</TableCell>
-                        <TableCell>Proveedor</TableCell>
-                        <TableCell>Modelo</TableCell>
-                        <TableCell>Prompt</TableCell>
+                        <TableCell>{detail.unitHeader}</TableCell>
                         <TableCell align="right">Tokens entrada</TableCell>
                         <TableCell align="right">Tokens salida</TableCell>
                         <TableCell align="right">Intentos</TableCell>
@@ -452,12 +472,9 @@ function LlmRunsTable({ runs }: { runs: LlmRun[] }) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {runs.map((run, i) => (
+                    {detail.rows.map((run, i) => (
                         <TableRow key={i}>
-                            <TableCell sx={MONO_SX}>{run.unitId ?? "—"}</TableCell>
-                            <TableCell>{run.provider}</TableCell>
-                            <TableCell>{run.model}</TableCell>
-                            <TableCell>{run.promptVersion}</TableCell>
+                            <TableCell sx={MONO_SX}>{run.label}</TableCell>
                             <TableCell align="right">{formatNumber(run.inputTokens)}</TableCell>
                             <TableCell align="right">{formatNumber(run.outputTokens)}</TableCell>
                             <TableCell align="right">{formatNumber(run.attempts)}</TableCell>
@@ -473,9 +490,10 @@ function LlmRunsTable({ runs }: { runs: LlmRun[] }) {
 }
 
 function ModelBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: string }) {
-    const groups = stageModel(stage);
+    const { groups, note } = stageModelDetail(stage);
     const runs = stage.llmRuns ?? [];
-    if (groups.length === 0 && runs.length === 0) return <EmptyText>{emptyText}</EmptyText>;
+    const detail = llmRunsDetail(stage);
+    if (groups.length === 0 && !detail) return <EmptyText>{emptyText}</EmptyText>;
 
     const totals = llmTotals(runs);
     return (
@@ -485,7 +503,12 @@ function ModelBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: st
                     <FieldList fields={group.fields} />
                 </Section>
             ))}
-            {runs.length > 0 && (
+            {note && (
+                <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
+                    {note}
+                </Typography>
+            )}
+            {detail && (
                 <Section title="Llamadas al modelo">
                     <MetricGrid
                         items={[
@@ -508,57 +531,39 @@ function ModelBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: st
                             },
                         ]}
                     />
-                    <Box sx={{ mt: 2 }}>
-                        <LlmRunsTable runs={runs} />
-                    </Box>
+                    <Disclosure summary={detail.summary}>
+                        <LlmRunsTable detail={detail} />
+                    </Disclosure>
                 </Section>
             )}
         </>
     );
 }
 
+function ParametersBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: string }) {
+    if (!stage.runtimeInfo) return <EmptyText>{emptyText}</EmptyText>;
+    const fields = stageParameters(stage);
+    if (fields.length === 0) return <EmptyText>Esta etapa no publica parámetros.</EmptyText>;
+    return <FieldList fields={fields} />;
+}
+
+/** Solo el JSON de `runtime_info`: lo legible ya está en Resultados, Modelo y Parámetros. */
 function ConfigBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: string }) {
     if (!stage.runtimeInfo) return <EmptyText>{emptyText}</EmptyText>;
-    const { known, unknown } = stageConfig(stage);
     return (
-        <>
-            <Section>
-                {known.length > 0 ? (
-                    <FieldList fields={known} />
-                ) : (
-                    <EmptyText>Esta etapa no publica parámetros de configuración.</EmptyText>
-                )}
-            </Section>
-            {unknown.length > 0 && (
-                <Section title="Otros datos">
-                    <FieldList fields={unknown} />
-                </Section>
-            )}
-            <Accordion
-                variant="outlined"
-                disableGutters
-                slotProps={{ transition: { unmountOnExit: true } }}
-                sx={{ mt: 3, borderRadius: 1.5, "&::before": { display: "none" } }}
-            >
-                <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
-                    <Typography variant="body2">Ver JSON de runtime_info</Typography>
-                </AccordionSummary>
-                <AccordionDetails>
-                    <Box
-                        component="pre"
-                        sx={{
-                            ...MONO_SX,
-                            m: 0,
-                            fontSize: "0.8125rem",
-                            whiteSpace: "pre-wrap",
-                            overflowWrap: "anywhere",
-                        }}
-                    >
-                        {JSON.stringify(stage.runtimeInfo, null, 2)}
-                    </Box>
-                </AccordionDetails>
-            </Accordion>
-        </>
+        <Box
+            component="pre"
+            aria-label="JSON de runtime_info"
+            sx={{
+                ...MONO_SX,
+                m: 0,
+                fontSize: "0.8125rem",
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
+            }}
+        >
+            {JSON.stringify(stage.runtimeInfo, null, 2)}
+        </Box>
     );
 }
 
@@ -573,7 +578,6 @@ interface StageDetailContentProps extends Omit<StageDetailDialogProps, "open" | 
 function StageDetailContent({
     stage,
     position,
-    total,
     semanticGrouping,
     initialTab = "resumen",
     onClose,
@@ -594,7 +598,7 @@ function StageDetailContent({
     const renderBlock = () => {
         switch (active) {
             case "resumen":
-                return <SummaryBlock stage={stage} position={position} total={total} />;
+                return <SummaryBlock stage={stage} />;
             case "resultados":
                 return <ResultsBlock stage={stage} emptyText={emptyText} />;
             case "advertencias":
@@ -603,6 +607,8 @@ function StageDetailContent({
                 return <ErrorBlock stage={stage} />;
             case "modelo":
                 return <ModelBlock stage={stage} emptyText={emptyText} />;
+            case "parametros":
+                return <ParametersBlock stage={stage} emptyText={emptyText} />;
             case "configuracion":
                 return <ConfigBlock stage={stage} emptyText={emptyText} />;
         }

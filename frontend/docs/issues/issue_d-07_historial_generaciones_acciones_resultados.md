@@ -1,6 +1,6 @@
 # Issue d-07 — Historial de generaciones: acciones, selección, descarga hasta la etapa alcanzada y eliminar como Resultados
 
-> **Estado:** 🟡 implementado (2026-12-14, `issue_d-01`, sin push); pendiente de revisión visual del responsable. Ver §13.
+> **Estado:** ✅ cerrado (2026-12-14; revisión de cierre del agente + revisión manual del responsable). Ver §13.
 > **Rama:** escrito sobre `issue_d-01` (HEAD `feb0d3f`), junto a d-06 y d-08/d-09; implementar
 > en esta misma rama (un solo `git pull` para la serie). La rama no se asume: confirmar con
 > `git branch -r --contains <commit>`.

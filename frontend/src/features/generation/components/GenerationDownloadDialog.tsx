@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -16,7 +16,7 @@ import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogS
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { useGenerationDownload } from "../hooks/useGenerationDownload";
 import type { Generation } from "../types";
-import { exportSections, hasMixedReach } from "../utils/generationExport";
+import { CONFIG_SECTION, exportSectionCounts, exportSections, hasMixedReach } from "../utils/generationExport";
 
 const MAX_LISTED = 5;
 
@@ -48,6 +48,11 @@ function DownloadForm({
     isDownloading,
 }: DownloadFormProps) {
     const sections = exportSections(generations);
+    // Cobertura por sección: «X/Y» solo en las etapas que no tienen todas las seleccionadas.
+    const counts = useMemo(() => exportSectionCounts(generations), [generations]);
+    const total = generations.length;
+    const coverage = (id: string) =>
+        id !== CONFIG_SECTION && counts[id] < total ? `${counts[id]}/${total}` : undefined;
     const [excludedIds, setExcludedIds] = useState<string[]>([]);
     const [hasError, setHasError] = useState(false);
 
@@ -125,20 +130,41 @@ function DownloadForm({
                         }
                     />
                     <Box sx={{ display: "flex", flexDirection: "column", pl: 3 }}>
-                        {sections.map(({ id, label }) => (
-                            <FormControlLabel
-                                key={id}
-                                label={<Typography variant="body2">{label}</Typography>}
-                                disabled={isDownloading}
-                                control={
-                                    <Checkbox
-                                        size="small"
-                                        checked={includedIds.includes(id)}
-                                        onChange={() => toggleSection(id)}
-                                    />
-                                }
-                            />
-                        ))}
+                        {sections.map(({ id, label }) => {
+                            const count = coverage(id);
+                            return (
+                                <FormControlLabel
+                                    key={id}
+                                    label={
+                                        <Typography variant="body2">
+                                            {label}
+                                            {count && (
+                                                <Typography
+                                                    component="span"
+                                                    title={`Incluida en ${counts[id]} de ${total} generaciones`}
+                                                    sx={{
+                                                        ml: 1,
+                                                        fontSize: 12,
+                                                        color: "text.secondary",
+                                                        fontVariantNumeric: "tabular-nums",
+                                                    }}
+                                                >
+                                                    {count}
+                                                </Typography>
+                                            )}
+                                        </Typography>
+                                    }
+                                    disabled={isDownloading}
+                                    control={
+                                        <Checkbox
+                                            size="small"
+                                            checked={includedIds.includes(id)}
+                                            onChange={() => toggleSection(id)}
+                                        />
+                                    }
+                                />
+                            );
+                        })}
                     </Box>
                 </Box>
 
@@ -146,7 +172,8 @@ function DownloadForm({
                     Solo se ofrecen las etapas hasta donde llegó cada generación; las etapas en espera quedan fuera
                     del ZIP.
                     {hasMixedReach(generations) &&
-                        " Las generaciones elegidas llegaron a etapas distintas: cada carpeta incluye solo las suyas."}
+                        " Las generaciones elegidas llegaron a etapas distintas: cada carpeta incluye solo las suyas." +
+                            " Junto a una etapa, X/Y indica cuántas generaciones de la selección la incluyen."}
                 </Typography>
                 <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 0.5 }}>
                     Incluye el resumen y los datos agregados de cada etapa; no las listas de historias, requisitos,
