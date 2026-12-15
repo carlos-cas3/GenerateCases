@@ -1,11 +1,13 @@
 # Issue d-02 — Cancelar el arranque de una generación («Iniciando generación…»)
 
-> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-02`, commit `2f5bca7`;
-> redactado 2026-12-13)
-> **Rama:** vive en `main` (integrado por PR #93, 2026-12-15). Implementar en una rama nueva
-> desde `main` (p. ej. `issue_d-02`); el documento no depende de la rama.
+> **Estado:** ✅ cerrado (2026-12-15; implementado en la rama `issue_d-02`, commit `2f5bca7`;
+> revisado y probado en vivo; redactado 2026-12-13)
+> **Rama:** implementado en `issue_d-02` (desde `main`, `aafa4d1`); el documento viaja con la
+> rama y no depende de ella.
 > **Revisión 2026-12-15:** refs re-verificadas sobre `main` (`e45d5c4`); rótulo visible
 > actualizado a «Iniciando generación…» (d-09) y contexto de d-05/F9-05 ya cerrados.
+> **Cierre 2026-12-15:** revisión de código y vivos con mock (detalle en §13, «Revisión y
+> cierre»); prueba manual del responsable con backend real conforme.
 > **Prioridad:** media · **Depende de:** nada · **Tipo:** UX + cancelación de peticiones
 > (AbortController) + limpieza del documento subido
 
@@ -262,20 +264,21 @@ Ninguna bloqueante. Quedan como preferencia de implementación, con recomendaci�
 
 ## 10. Criterios de cierre
 
-Leyenda: [x] verificado; en los ítems de navegador se indica que la verificación es por revisión
-de código y queda la prueba manual de §7 para la revisión (no hay runner en el frontend).
+Leyenda: [x] verificado; la evidencia de navegador es la prueba en vivo con mock offline (§13,
+«Revisión y cierre») y la prueba manual del responsable con backend real.
 
-- [x] `npm run build` y `npm run lint` verdes (salida real en §13).
-- [x] «Cancelar» visible en `uploading` y `creating`; actuando de inmediato. _(código; manual §7.1-7.2 pendiente)_
+- [x] `npm run build` y `npm run lint` verdes (re-ejecutados en la revisión: 812 módulos y misma
+      tabla de chunks que §13).
+- [x] «Cancelar» visible en `uploading` y `creating`; actuando de inmediato. _(vivo: aparece en «Subiendo documento…» / «Creando ejecución…»; el formulario se libera en ~55 ms)_
 - [x] Cancelar durante la subida: sin `POST /generations`, formulario desbloqueado, archivo
-      conservado, aviso neutro. _(código; manual §7.2 pendiente)_
-- [x] Rama limpia: `GET` por `document_id` vacío + `DELETE /documents` 204. _(código; manual §7.4 pendiente)_
-- [x] Rama 3: sin `DELETE`, aviso de ejecución registrada y fila en Recientes. _(código; manual §7.3 pendiente)_
-- [x] Sin `Alert` de error por `AbortError`. _(código; manual §7.7 pendiente)_
-- [x] Doble clic y doble cancelación sin efectos duplicados. _(código; manual §7.5-7.6 pendiente)_
+      conservado, aviso neutro. _(vivo: log del mock solo con `POST /documents`; aviso «Carga cancelada.»; sin Alert de error)_
+- [x] Rama limpia: `GET` por `document_id` vacío + `DELETE /documents` 204. _(vivo: aviso «Cancelada. No se guardó nada.»; orden GET→DELETE en el log)_
+- [x] Rama 3: sin `DELETE`, aviso de ejecución registrada y fila en Recientes. _(vivo con mock; incluye el fallback 409 `DOCUMENT_IN_USE`)_
+- [x] Sin `Alert` de error por `AbortError`. _(vivo con mock)_
+- [x] Doble clic y doble cancelación sin efectos duplicados. _(vivo: un solo `POST /documents`; una sola limpieza)_
 - [x] Historial de generaciones, resultados, detalle y polling intactos (no se tocaron sus
-      archivos; build verde). _(manual §7.8 pendiente)_
-- [x] §13 con fecha, archivos tocados y salida real de build/lint.
+      archivos; build verde).
+- [x] §13 con fecha, archivos tocados, salida real de build/lint y cierre de la revisión.
 
 ## 11. Referencias
 
@@ -385,3 +388,23 @@ dist/assets/traceability-DIaJnQPV.js          483.65 kB │ gzip: 153.48 kB
 rama 3 con el segundo POST ralentizado, servidor caído) no se ejecutó en esta sesión: no hubo
 navegador ni backend levantados. Los criterios de §10 marcados como «código» se verificaron por
 lectura del flujo, no en red real.
+
+### Revisión y cierre (2026-12-15)
+
+- **Alcance:** `git show --stat` de `2f5bca7` = los 5 archivos de §6; «No se toca» intacto; los
+  dos commits de docs solo tocan este issue. Rama `issue_d-02` empujada en `279b8fe`, base
+  `aafa4d1` (merge-base con `main`).
+- **Build y lint:** re-ejecutados en la revisión; verdes, con 812 módulos y la misma tabla de
+  chunks declarada arriba.
+- **Vivo con mock offline** (`dist` + servidor Node en el mismo origen, puerto 4311; sin tocar
+  backend ni Supabase): «Cancelar» visible en `uploading`/`creating` con `aria-busy="true"`;
+  cancelar en subida libera el formulario en ~55 ms con «Carga cancelada.», sin Alert de error,
+  archivo conservado y foco en el botón principal, log solo con `POST /documents`; cancelar en
+  creación emite `GET …?document_id=…` vacío → `DELETE /documents/{id}` 204 → «Cancelada. No se
+  guardó nada.»; rama 3 (generación ya registrada) muestra el aviso `warning`, no borra y
+  recarga Recientes; el 409 `DOCUMENT_IN_USE` cae en la rama 3; doble clic en «Generar» = un
+  solo `POST /documents`; doble «Cancelar» = una sola limpieza.
+- **Manual del responsable** (Vite 5173 + backend local): confirmó en vivo que la cancelación
+  funciona; da el visto bueno para el PR.
+- **Límites declarados, sin documentación nueva:** huérfano si el abort cae con la escritura ya
+  hecha en el servidor (§9) y pendientes de la serie (§12).
