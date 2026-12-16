@@ -90,7 +90,10 @@ export function useDocumentPreview(document: DocumentRecord | null, open: boolea
                         : { status: "error", message: "No se pudo mostrar la vista previa.", retryable: false },
                 );
             }
-        })();
+        })().catch(() => {
+            // Red de seguridad: un fallo fuera de los try/catch dejaría la vista previa cargando.
+            settle({ status: "error", message: "No se pudo mostrar la vista previa.", retryable: false });
+        });
 
         return () => {
             controller.abort();

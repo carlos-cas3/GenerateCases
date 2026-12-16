@@ -60,7 +60,8 @@ export function AppShell() {
 
     const handleNavigate = (key: string) => {
         const target = NAV_ITEMS.find((item) => item.key === key)?.href;
-        if (target) navigate(target);
+        // createBrowserRouter: navigate devuelve una promesa; se ignora a propósito.
+        if (target) void navigate(target);
     };
 
     let content;
