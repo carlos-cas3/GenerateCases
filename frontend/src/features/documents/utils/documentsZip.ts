@@ -15,6 +15,8 @@ const safeEntryName = (filename: string) => filename.replace(/[\\/]+/g, "_").tri
  * Nombres de entrada únicos dentro del ZIP, en el mismo orden: `nombre.txt`, `nombre (2).txt`,
  * `nombre (3).txt`… (el sufijo va antes de la extensión). Se compara sin distinguir mayúsculas
  * para que no se pisen al descomprimir en Windows.
+ * Límite conocido (issue d-12 §9 y §12): si un original ya ocupa el sufijo que tocaría
+ * (`a.txt`, `a.txt`, `a (2).txt`), el tercero queda `a (2) (2).txt` en vez de `a (3).txt`.
  */
 export function uniqueEntryNames(filenames: string[]): string[] {
     const used = new Set<string>();
@@ -24,8 +26,10 @@ export function uniqueEntryNames(filenames: string[]): string[] {
         const stem = dot > 0 ? name.slice(0, dot) : name;
         const extension = dot > 0 ? name.slice(dot) : "";
         let candidate = name;
-        for (let n = 2; used.has(candidate.toLowerCase()); n += 1) {
-            candidate = `${stem} (${n})${extension}`;
+        let suffix = 2;
+        while (used.has(candidate.toLowerCase())) {
+            candidate = `${stem} (${suffix})${extension}`;
+            suffix += 1;
         }
         used.add(candidate.toLowerCase());
         return candidate;

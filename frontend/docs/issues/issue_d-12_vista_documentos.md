@@ -527,6 +527,14 @@ despliegue; anotar resultados en §13):
   avisa; backend `q` queda como pendiente).
 - **Nombres duplicados:** la clave es `id` (keys de React por `id`); en el ZIP desambiguar; en
   el diálogo de eliminar por nombre puede haber ambigüedad (añadir tamaño/fecha si hace falta).
+- **Desambiguación de nombres del ZIP — límite conocido (anotado 2026-12-16):**
+  `uniqueEntryNames` (`frontend/src/features/documents/utils/documentsZip.ts:19`) sufija con
+  ` (n)` antes de la última extensión y da por usado el nombre elegido, sin reservar los
+  sufijos frente a nombres originales. Si un documento ya se llamaba como el sufijo que
+  tocaría (`a.txt`, `a.txt`, `a (2).txt`), el tercero queda `a (2) (2).txt` en vez de
+  `a (3).txt` (se ve en la prueba con Node de §13, salida `nombre (2) (2).txt`). El ZIP sigue
+  siendo válido —los nombres son únicos— y la descarga funciona; es un defecto de nombre
+  visible al descomprimir, pendiente de corregir en issue aparte (§12).
 - **Carreras:** 404 al borrar (otra pestaña ya lo borró) se trata como eliminado; 409 al
   borrar (se creó una generación entre listar y borrar) se muestra el mensaje.
 - **Purga best-effort:** si Storage falla tras borrar la fila, el objeto queda huérfano (204);
@@ -601,6 +609,9 @@ sin marcar o con la nota correspondiente.
   relación con este issue.
 - Vista previa/miniaturas de PDF/DOCX si se pide.
 - Limitar o trocear la selección múltiple si el ZIP en memoria se vuelve pesado.
+- Corregir la desambiguación de nombres dentro del ZIP cuando un nombre original ya ocupa el
+  sufijo que tocaría (`a.txt`, `a.txt`, `a (2).txt` → hoy `a (2) (2).txt`; debería ser
+  `a (3).txt`). Límite documentado en §9; no bloquea la descarga (nombres únicos).
 
 ## 13. Estado de implementación
 
