@@ -182,8 +182,15 @@ def summarize(report: StartupReport) -> str:
 
 def secret_values(settings: Settings) -> tuple[str, ...]:
     """Valores secretos de la configuración que nunca deben salir en logs ni en respuestas."""
-    secrets = (settings.supabase_service_role_key, settings.llm_api_key, settings.embeddings_api_key)
-    return tuple(value for secret in secrets if secret is not None and (value := secret.get_secret_value()))
+    secrets = (
+        settings.supabase_service_role_key, settings.llm_api_key, settings.embeddings_api_key,
+        settings.access_token,
+    )
+    values = [value for secret in secrets if secret is not None and (value := secret.get_secret_value())]
+    # Cabeceras de sesión de los gateways LLM/embeddings (F13-01 §4.5).
+    for headers in (settings.llm_extra_headers, settings.embeddings_extra_headers):
+        values.extend(value for value in headers.values() if value)
+    return tuple(values)
 
 
 def describe_error(exc: BaseException, secrets: Sequence[str]) -> str:

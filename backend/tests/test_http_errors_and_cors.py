@@ -88,3 +88,22 @@ def test_origins_reject_wildcard() -> None:
 def test_origins_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FRONTEND_ORIGINS", "https://a.example.com,https://b.example.com")
     assert make_settings().frontend_origins == ["https://a.example.com", "https://b.example.com"]
+
+
+# F13-01: el token viaja en `Authorization`; el preflight debe permitirla y no exigir token.
+
+
+@pytest.mark.parametrize("access_token", [None, "test-access-token-123"])
+def test_preflight_allows_authorization_header(client_factory: ClientFactory, access_token: str | None) -> None:
+    client = client_factory(access_token=access_token)
+    response = client.options(
+        "/api/v1/documents",
+        headers={
+            "Origin": ALLOWED_ORIGIN,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()

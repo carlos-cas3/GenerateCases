@@ -6,12 +6,13 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from types import TracebackType
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 from ai_service.api.errors import register_exception_handlers
 from ai_service.api.routes import documents, generations, health, results
+from ai_service.api.security import make_require_access_token
 from ai_service.clients.clustering import ClusteringClient  # puerto
 from ai_service.clients.embeddings import EmbeddingsClient  # puerto
 from ai_service.clients.extractor import DocumentTextExtractor  # puerto
@@ -366,19 +367,27 @@ def create_app(
             )
             yield
 
-    app = FastAPI(title="TestGen API", version="2.0.0", lifespan=lifespan)
+    # Con `ACCESS_TOKEN` definido no se publican /docs, /redoc ni /openapi.json (F13-01 D-3).
+    auth_enabled = app_settings.access_token is not None
+    docs_kwargs: dict[str, None] = (
+        {"docs_url": None, "redoc_url": None, "openapi_url": None} if auth_enabled else {}
+    )
+    app = FastAPI(title="TestGen API", version="2.0.0", lifespan=lifespan, **docs_kwargs)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.frontend_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization"],
     )
     register_exception_handlers(app)
+    # Dependencia por router, no middleware: el preflight OPTIONS (sin Authorization) lo
+    # responde CORSMiddleware antes de enrutar. Health queda público (F13-01 D-2).
+    protected = [Depends(make_require_access_token(app_settings))]
     app.include_router(health.router, prefix=API_PREFIX)
-    app.include_router(documents.router, prefix=API_PREFIX)
-    app.include_router(generations.router, prefix=API_PREFIX)
-    app.include_router(results.router, prefix=API_PREFIX)
+    app.include_router(documents.router, prefix=API_PREFIX, dependencies=protected)
+    app.include_router(generations.router, prefix=API_PREFIX, dependencies=protected)
+    app.include_router(results.router, prefix=API_PREFIX, dependencies=protected)
     return app
 
 

@@ -241,7 +241,7 @@ No se necesita crear un endpoint por cada tabla. Una ruta puede consultar varias
 - **Resultados parciales:** las rutas de resultados devuelven lo que esté persistido. Si la generación no ha terminado o el clustering está deshabilitado, las listas pueden venir vacías; no es un error.
 - **Paginación:** los endpoints de listado deben admitir parámetros como `limit` y `offset`.
 - **Validación:** solicitudes y respuestas deben ajustarse a los esquemas Pydantic y al contrato OpenAPI.
-- **Autorización:** cuando se incorpore autenticación, debe verificarse que el usuario tenga permiso para acceder al documento o a la generación solicitada.
+- **Acceso con token (F13-01):** si el servidor define `ACCESS_TOKEN`, todas las rutas salvo `GET /api/v1/health` y `GET /api/v1/health/components` exigen `Authorization: Bearer <token>` y responden `401 UNAUTHORIZED` sin él o con un token distinto; además no se publican `/docs`, `/redoc` ni `/openapi.json`. Sin `ACCESS_TOKEN` (o vacío) la autenticación queda desactivada. Es un único token compartido por entorno, no hay usuarios: la autorización por usuario sobre documentos y generaciones queda fuera de alcance.
 
 ### 4.4. Flujo de uso
 
@@ -313,6 +313,7 @@ Cualquier otro error HTTP del framework sin código propio se devuelve con su st
 | HTTP | Código | Uso |
 |---|---|---|
 | `400` | `VALIDATION_ERROR` | Parámetros o cuerpo de solicitud inválidos, si este es el contrato adoptado. |
+| `401` | `UNAUTHORIZED` | Falta `Authorization: Bearer <token>` o no coincide con `ACCESS_TOKEN` (solo con la variable definida). |
 | `404` | `DOCUMENT_NOT_FOUND` | El documento solicitado no existe. |
 | `404` | `GENERATION_NOT_FOUND` | La generación solicitada no existe. |
 | `404` | `TEST_CASE_NOT_FOUND` | El caso de prueba no existe en la generación indicada. |
@@ -399,6 +400,15 @@ Añade las variables necesarias para el proveedor LLM y el modelo de embeddings 
 - `MAX_UPLOAD_SIZE_BYTES=20971520` equivale a 20 MiB.
 - Los secretos deben almacenarse en variables de entorno o en el gestor de secretos de la plataforma de despliegue.
 
+**Acceso a la API (`ACCESS_TOKEN`, F13-01).**
+
+- `ACCESS_TOKEN`: token Bearer compartido. Con valor, el cliente debe enviar `Authorization: Bearer <token>` en todas las rutas de documentos, generaciones y resultados (17 operaciones); Health sigue público. Ausente o vacío = autenticación desactivada (desarrollo local y tests).
+- Generación: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+- Vive solo en el servidor (dashboard de Render). **Nunca** en una variable `VITE_*` ni en el repositorio: el usuario la escribe en la vista Configuración del SPA, que la guarda en `localStorage` del navegador.
+- Rotación: cambiar el valor en Render (el servicio se reinicia) y compartir la clave nueva; los navegadores con la anterior reciben `401`, el SPA la borra y vuelve a pedirla. No requiere redeploy del SPA.
+- Orden de despliegue al activarla por primera vez: publicar antes el backend y el SPA con soporte de token y **después** definir la variable; si no, el SPA viejo recibe `401` en todo.
+- El token no se reenvía al proveedor LLM: `LLM_API_KEY`, `LLM_EXTRA_HEADERS`, `EMBEDDINGS_API_KEY` y `EMBEDDINGS_EXTRA_HEADERS` siguen siendo tráfico backend → proveedor. Sus valores (y el del token) se tachan en el pre-flight, los logs y `/health/components`.
+
 ## 9. Ejecución local
 
 Desde el directorio `backend/`, crea y activa el entorno virtual, instala las dependencias declaradas por el proyecto y ejecuta FastAPI.
@@ -443,7 +453,7 @@ Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igua
 **Dos archivos de dependencias (Fase 9, `issue_f9-03_embeddings_render.md`).** Los embeddings siguen la misma dualidad por entorno que el LLM:
 
 - **Local / experimento**: `pip install -r requirements.txt` — conjunto completo, incluye `sentence-transformers` (torch) para `EMBEDDINGS_PROVIDER=local` con `all-mpnet-base-v2`, y las deps de tests.
-- **Render (demo desplegada)**: build command `pip install -r requirements-render.txt` — mismo núcleo runtime **sin** torch ni deps de tests (el plan gratuito tiene 512 MB y el modelo local no cabe). Requiere en el dashboard `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `FRONTEND_ORIGINS` con el origen exacto del SPA y `STARTUP_CHECKS=soft`. Con el build liviano y `EMBEDDINGS_PROVIDER=local` el servicio arranca `degraded` y las generaciones fallan en P3.
+- **Render (demo desplegada)**: build command `pip install -r requirements-render.txt` — mismo núcleo runtime **sin** torch ni deps de tests (el plan gratuito tiene 512 MB y el modelo local no cabe). Requiere en el dashboard `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (ver §8, acceso a la API). Con el build liviano y `EMBEDDINGS_PROVIDER=local` el servicio arranca `degraded` y las generaciones fallan en P3.
 
 Los vectores de ambos proveedores (768 vs 1536 dimensiones) no son comparables: corridas de la demo y del experimento local no se comparan entre sí. `tests/test_requirements_render.py` evita que el archivo liviano derive (núcleo completo, sin torch, sin deps de tests).
 

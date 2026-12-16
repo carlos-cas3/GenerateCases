@@ -171,3 +171,33 @@ def test_results_error_contracts(client: TestClient, store, validate) -> None:
     assert [r.status_code for r in responses] == [404, 404, 400, 400]
     for response in responses:
         validate(response.json(), "Error")
+
+
+def test_unauthorized_contract(client_factory: ClientFactory, validate) -> None:
+    """F13-01: el 401 cumple el esquema `Error` del contrato."""
+    client = client_factory(access_token="test-access-token-123")
+    for response in (client.get(URL), client.get(DOCUMENTS_URL), client.get(f"{URL}/{uuid4()}/traceability")):
+        assert response.status_code == 401
+        validate(response.json(), "Error")
+        assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_security_scheme_in_spec(client: TestClient) -> None:
+    spec = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
+    assert spec["components"]["securitySchemes"]["bearerAuth"] == {
+        **spec["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"
+    }
+    assert spec["security"] == [{"bearerAuth": []}]
+    assert spec["paths"]["/api/v1/health"]["get"]["security"] == []
+    assert spec["paths"]["/api/v1/health/components"]["get"]["security"] == []
+
+    # Operaciones con handler (las del app real), salvo Health: las 17 protegidas llevan 401.
+    implemented = {
+        (path, method)
+        for path, item in client.app.openapi()["paths"].items()
+        for method in item
+    }
+    protected = {op for op in implemented if not op[0].startswith("/api/v1/health")}
+    assert len(protected) == 17
+    assert [op for op in sorted(protected) if "401" not in spec["paths"][op[0]][op[1]]["responses"]] == []
+    assert all("security" not in spec["paths"][path][method] for path, method in protected)

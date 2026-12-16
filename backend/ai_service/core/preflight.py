@@ -19,7 +19,11 @@ from ai_service.pipeline.stages.p1_statement import SUPPORTED_RULES_VERSIONS
 ProblemKind = Literal["config_falta", "config_invalida", "config_info"]
 
 # Campos cuyo valor nunca se escribe en el reporte (F9-01 §2.5).
-_SECRET_FIELDS = frozenset({"supabase_service_role_key", "llm_api_key", "embeddings_api_key"})
+_SECRET_FIELDS = frozenset({
+    "supabase_service_role_key", "llm_api_key", "embeddings_api_key", "access_token",
+    # Cabeceras de sesión de gateways (backend → proveedor): su valor es una credencial (F13-01).
+    "llm_extra_headers", "embeddings_extra_headers",
+})
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _MAX_VALUE_CHARS = 60
 # Ejemplo de `LLM_MODEL` según el proveedor configurado (orientativo, no una recomendación).

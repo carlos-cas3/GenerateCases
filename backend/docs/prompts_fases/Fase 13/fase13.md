@@ -50,7 +50,7 @@ F13-01 (control de acceso + vista de Configuración).
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 17 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | 🔲 pendiente | 2026-12-15 | — |
+| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 17 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | ✅ cerrado (2026-12-15: revisión de cierre del agente — 949 passed/15 deselected, build y lint verdes, prueba viva con token — + revisión manual del responsable; merge y definición de `ACCESS_TOKEN` en Render quedan como pasos operativos posteriores) | 2026-12-15 | 2026-12-15 |
 
 ## 4. Decisiones de la fase
 
@@ -109,3 +109,11 @@ protegidas (+`GET /documents/{id}/download` de d-12-v2), `requestBlob()` y
 `embeddings_extra_headers` cubiertos. `evidencias_fase13.md` diferido a la primera afirmación citable (F13-01 es control de
 acceso, no una afirmación medible de calidad). Los pasos manuales de Render (definir
 `ACCESS_TOKEN`) los aplica el responsable al desplegar (§11 del issue).
+
+2026-12-15: F13-01 implementado en la rama `seguridad/f13-01-autenticacion-api-token` y
+cerrado (✅): revisión de cierre del agente (suite 949 passed, 15 deselected; `npm run build`
+y `npm run lint` verdes; prueba viva con `ACCESS_TOKEN`: 401 en las 17 sin cabecera, salud
+pública, docs en 404 y preflight con `Authorization`) y revisión manual del responsable en
+local. Queda para el responsable mergear la rama a `main` y, después de que desplieguen
+Render y el workflow `Frontend CI/CD`, definir `ACCESS_TOKEN` en Render (orden de §11 del
+issue). La fase sigue abierta (sin `cierre_documental_fase13.md`).

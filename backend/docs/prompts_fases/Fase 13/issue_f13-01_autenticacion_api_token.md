@@ -1,6 +1,8 @@
 # Issue F13-01 — Acceso a la API con token Bearer compartido y vista de Configuración en el SPA
 
-> **Estado:** 🔲 pendiente de implementación.
+> **Estado:** ✅ revisado y cerrado (2026-12-15, rama
+> `seguridad/f13-01-autenticacion-api-token`): revisión de cierre del agente + revisión
+> manual y confirmación del responsable — ver §11.
 > **Prioridad:** alta — la API desplegada en Render hoy es pública sin autenticación:
 > cualquiera con la URL puede leer/borrar documentos y resultados y gastar los tokens de la
 > api-key del LLM. La api-key en sí no está expuesta (ver §1.1); el hueco es el acceso.
@@ -561,27 +563,27 @@ No bloqueantes (fuera de este issue; semillero F13 §5):
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] `Settings.access_token` (`SecretStr | None`, vacío ≡ ausente) y documentación en
+- [x] `Settings.access_token` (`SecretStr | None`, vacío ≡ ausente) y documentación en
       `.env.example` y `README.md` (generación y rotación incluidas).
-- [ ] `require_access_token` (Bearer, `compare_digest` en bytes, sin log del header);
+- [x] `require_access_token` (Bearer, `compare_digest` en bytes, sin log del header);
       `Unauthorized` mapeado a 401 con el formato común.
-- [ ] 17 operaciones protegidas vía dependencia en `include_router`; `health` y
+- [x] 17 operaciones protegidas vía dependencia en `include_router`; `health` y
       `health/components` públicos (D-2); CORS `allow_headers` con `Authorization`.
-- [ ] `/docs`, `/redoc`, `/openapi.json` ocultos solo cuando `ACCESS_TOKEN` está definido.
-- [ ] `access_token`, `llm_extra_headers` y `embeddings_extra_headers` redactados en logs,
+- [x] `/docs`, `/redoc`, `/openapi.json` ocultos solo cuando `ACCESS_TOKEN` está definido.
+- [x] `access_token`, `llm_extra_headers` y `embeddings_extra_headers` redactados en logs,
       pre-flight y `/health/components`; tests que lo verifican.
-- [ ] `docs/openapi.yaml` con `bearerAuth`, seguridad global, `security: []` en Health y
+- [x] `docs/openapi.yaml` con `bearerAuth`, seguridad global, `security: []` en Health y
       `401` en las operaciones protegidas; contrato valida el 401.
-- [ ] Frontend: token en `localStorage`, `Authorization` en todas las peticiones (incluida
+- [x] Frontend: token en `localStorage`, `Authorization` en todas las peticiones (incluida
       `requestBlob()` para descarga/vista previa de Documentos), estado global con sondeo,
       vista Configuración con «Guardar y probar»/«Salir», engranaje en el topbar, redirección
       a `/settings` sin clave válida y limpieza ante 401.
-- [ ] `tests/test_auth.py` verde, tests de CORS/health/contrato ampliados, suite completa
+- [x] `tests/test_auth.py` verde, tests de CORS/health/contrato ampliados, suite completa
       verde; `npm run build` y `npm run lint` verdes; checklist manual de §6 ejecutado.
-- [ ] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`,
+- [x] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`,
       `ai_service/pipeline/**`, `config_snapshot` ni clientes del proveedor.
-- [ ] Fila F13-01 de `fase13.md` §3 actualizada a 🟡 y §11 con fecha, archivos tocados,
-      output real de pytest/build/lint y desviaciones.
+- [x] Fila F13-01 de `fase13.md` §3 actualizada a 🟡 y luego a ✅ al cierre, y §11 con fecha,
+      archivos tocados, output real de pytest/build/lint, desviaciones y «Revisión y cierre».
 
 ---
 
@@ -626,7 +628,174 @@ No bloqueantes (fuera de este issue; semillero F13 §5):
 
 ## 11. Estado de implementación
 
-Pendiente — la llena quien implementa: fecha, archivos tocados (contraste con §5), output
-real de `pytest` (comandos de §6), resultado de `npm run build` y `npm run lint`, checklist
-manual ejecutado y desviaciones. Dejar explícito que no se tocaron `schema.sql`,
-`ai_service/pipeline/**`, `config_snapshot` ni las llamadas al proveedor LLM.
+**2026-12-15 — 🟡 implementado, pendiente de revisión.** Rama
+`seguridad/f13-01-autenticacion-api-token` desde `main` (`d679e67`). Dos commits de código:
+backend propio (`feat(backend): f13-01 …`) y frontend (`feat(frontend): f13-01 …`); este
+documento va en un tercer commit `docs`.
+
+**Contraste previo de refs (§1/§4).** Verificadas contra `main` antes de tocar código:
+`main.py:369,375,378`, `config.py:175` (validador; el issue decía `:173-179`, dentro del
+rango), `preflight.py:22`, `startup_checks.py:183`, `api/errors.py:29`, `http.ts:50,94,124`,
+`openapi.yaml:878,936,998`. Coinciden. Única discrepancia: §1.2 dice que los 4 paths
+propuestos llevan `x-status: proposed`; en el YAML solo lo tiene el `PATCH` (`:783`);
+`/metrics`, `/metrics/{metric_name}` y `/findings` no tienen la marca. No cambia el diseño
+(heredan la seguridad global); sí el test de contrato (ver desviación 6).
+
+### Archivos tocados (contraste con §5)
+
+| # §5 | Archivo | Estado |
+|---|---|---|
+| 1 | `backend/ai_service/config.py` | ✅ `access_token: SecretStr \| None`; añadido a `_empty_secret_as_none` |
+| 2 | `backend/ai_service/api/security.py` | ✅ NUEVO: `make_require_access_token(settings)` |
+| 3 | `backend/ai_service/core/errors.py` | ✅ `Unauthorized` (`UNAUTHORIZED`, «Se requiere una clave de acceso válida.») |
+| 4 | `backend/ai_service/api/errors.py` | ✅ `Unauthorized: 401` |
+| 5 | `backend/ai_service/main.py` | ✅ dependencia en los 3 routers, `allow_headers` + `Authorization`, docs condicionadas |
+| 6 | `backend/ai_service/core/preflight.py` | ✅ `_SECRET_FIELDS` += `access_token`, `llm_extra_headers`, `embeddings_extra_headers` |
+| 7 | `backend/ai_service/core/startup_checks.py` | ✅ `secret_values()` incluye token y valores de ambas cabeceras |
+| 8 | `backend/docs/openapi.yaml` | ✅ `bearerAuth`, `security` global, `security: []` en Health, `responses.Unauthorized`, `401` en las 17, sección «Acceso» en la descripción |
+| 9 | `backend/.env.example` | ✅ bloque `ACCESS_TOKEN=` (vacío) |
+| 10 | `backend/README.md` | ✅ §4.3 (acceso con token), §6 (fila `401 UNAUTHORIZED`), §8 (variable, generación, rotación, orden de despliegue), línea de Render en §9 |
+| 11 | `backend/tests/test_auth.py` | ✅ NUEVO (72 casos) |
+| 12 | `backend/tests/test_http_errors_and_cors.py` | ✅ preflight con `authorization`, con y sin token (casos añadidos) |
+| 13 | `backend/tests/test_health_components.py` | ✅ test nuevo de token + cabeceras de gateway tachados |
+| 14 | `backend/tests/test_contract.py` | ✅ 401 contra `Error`; `securitySchemes`/`security`/`401` en las 17 |
+| 15 | `frontend/src/shared/api/accessToken.ts` | ✅ NUEVO |
+| 16 | `frontend/src/shared/api/http.ts` | ✅ helper común `fetchApi()` (cabeceras + 401 global) usado por `send()` y `requestBlob()`; `setUnauthorizedHandler()`; `probeAccess()` |
+| 17 | `frontend/src/shared/api/index.ts` | ✅ exporta token, `probeAccess`, `setUnauthorizedHandler` |
+| 18 | `frontend/src/app/providers/AuthProvider.tsx` | ✅ NUEVO |
+| 19 | `frontend/src/app/providers/AppProviders.tsx` | ✅ monta `AuthProvider` dentro de `ThemeProvider` |
+| 20 | `frontend/src/features/settings/pages/SettingsPage.tsx` | ✅ NUEVO |
+| 21 | `frontend/src/app/SettingsRoute.tsx` | ✅ NUEVO |
+| 22 | `frontend/src/app/lazyRoutes.tsx` | ✅ `SettingsRoute` con `lazy()` |
+| 23 | `frontend/src/app/paths.ts` | ✅ `ROUTES.settings = "/settings"` |
+| 24 | `frontend/src/app/routes.tsx` | ✅ ruta de Configuración dentro de `AppShell` (el guard vive en `AppShell`, desviación 2) |
+| 25 | `frontend/src/app/AppShell.tsx` | ✅ engranaje en `actions`; pantalla «Comprobando acceso…»/«Reintentar» y redirección a `/settings` |
+| — | `frontend/src/app/providers/authContext.ts` | ➕ fuera de §5 (desviación 1) |
+| — | `frontend/src/features/settings/index.ts` | ➕ fuera de §5 (desviación 1) |
+
+**No se tocó** (comprobado con `git diff --stat origin/main -- backend/supabase
+backend/ai_service/pipeline backend/ai_service/clients backend/ai_service/services
+backend/ai_service/schemas backend/ai_service/repositories backend/requirements*.txt
+vercel.json .github frontend/.env.example frontend/vite.config.ts` → vacío): `schema.sql`,
+`ai_service/pipeline/**`, `config_snapshot` (`services/generations.py`), los clientes y las
+llamadas al proveedor LLM/embeddings, `requirements*.txt` (sin dependencias nuevas),
+`vercel.json` y el CI. Los tests existentes no se modificaron: solo se añadieron casos.
+
+### Output real
+
+```text
+$ venv/Scripts/python.exe -m pytest tests/test_auth.py tests/test_http_errors_and_cors.py tests/test_health_components.py tests/test_contract.py -q
+........................................................................ [ 71%]
+.............................                                            [100%]
+101 passed in 19.31s
+
+$ venv/Scripts/python.exe -m pytest -q
+...
+949 passed, 15 deselected in 69.70s (0:01:09)
+
+$ cd ../frontend && npm run build
+> tsc -b && vite build
+vite v8.3.4 building client environment for production...
+✓ 844 modules transformed.
+dist/assets/SettingsRoute-DUeJzXjk.js           2.31 kB │ gzip:   1.18 kB
+...
+✓ built in 2.23s
+
+$ npm run lint
+> generatecases@0.0.0 lint
+> eslint .
+(sin salida; exit 0)
+```
+
+### Checklist manual de §6 (ejecutado el 2026-12-15)
+
+Entorno: backend local con repositorios **en memoria** y pipeline stub (script de apoyo
+fuera del repo que llama a `create_app` con los mismos fakes que `conftest.py`, un documento
+TXT sembrado y `ACCESS_TOKEN` desde el entorno), reiniciado con distintos tokens; Vite dev
+(`/api` por el proxy); Edge headless manejado por CDP (clics, escritura, `localStorage` y
+Network reales). No se usó el `.env` del responsable para no tocar Supabase (desviación 7).
+
+| # | Resultado |
+|---|---|
+| 1 | ✅ Sin `ACCESS_TOKEN`: entra directo a «/»; peticiones `GET /documents?limit=1` (sondeo) y `GET /generations?limit=3` sin `Authorization`; engranaje → Configuración con «El acceso con clave está desactivado en este entorno.» y sin formulario. |
+| 2 | ✅ Con `ACCESS_TOKEN`, abriendo `/documents`: redirige a `/settings` con el aviso inicial; en Network solo el sondeo `GET /api/v1/documents?limit=1` → 401; ninguna vista de datos pidió nada. |
+| 3 | ✅ Clave errónea: «Clave de acceso incorrecta.», `testgen.access_token` = `null`, sigue en `/settings` (la petición de prueba llevó `Authorization: Bearer clave-mala` → 401). Con clave ya guardada (`ready`), una clave errónea tampoco reemplaza la guardada. |
+| 4 | ✅ Clave correcta: redirige a «/»; `localStorage` con la clave; F5 sigue en «/»; navegación a Generaciones, Resultados y Documentos sin perder acceso, todas las peticiones con `Authorization: Bearer <TOKEN>` y 200; pestaña nueva en `/generations` entra sin pedir clave. |
+| 5 | ✅ «Salir»: `testgen.access_token` → `null`; al recargar redirige a `/settings`. |
+| 6 | ✅ Rotación en caliente (backend reiniciado con otro token): la siguiente petición (`GET /generations?limit=100`) → 401, el SPA borra la clave y redirige a `/settings` con «La clave de acceso ya no es válida. Introdúcela de nuevo.»; con la nueva clave vuelve a entrar. |
+| 7 | ✅ Backend apagado: «No se pudo conectar con el servidor. Puede estar arrancando; reintenta en unos segundos.» + «Reintentar» (no «clave incorrecta», sin bucle); backend levantado → «Reintentar» entra a «/». |
+| 8 | ✅ `button[aria-label="Configuración"]` presente; campo `type=password` con label «Clave de acceso»; foco visible (`Mui-focused`); consola sin el token (solo mensajes de Vite/React DevTools); build y lint verdes. |
+| 9 | ✅ Con clave: vista previa (muestra el TXT) y descarga → `GET /documents/{id}/download` 200 con `Authorization: Bearer <TOKEN>`. Rotando el token con la tabla cargada: la primera descarga → 401, borra la clave y redirige a `/settings` (aviso «ya no es válida»); lo mismo repitiendo con la vista previa. |
+
+Extra en vivo contra uvicorn con token: preflight `OPTIONS /api/v1/documents` con
+`Access-Control-Request-Headers: authorization` → 200 y `access-control-allow-headers: …,
+Authorization, …`; `GET /documents` sin cabecera → 401 con el cuerpo común; `/docs` → 404;
+`/api/v1/health` → 200.
+
+### Desviaciones
+
+1. **Dos archivos fuera de §5.** `app/providers/authContext.ts` (contexto, tipos y hook
+   `useAuth`) separado de `AuthProvider.tsx` porque la regla
+   `react-refresh/only-export-components` del lint no admite exportar hook y componente en el
+   mismo archivo; `features/settings/index.ts` como API pública de la feature (patrón del resto
+   de features: la capa app importa solo desde el `index`).
+2. **Guard en `AppShell`, no en `routes.tsx`.** §5 fila 25 lo admite («si el guard no vive
+   aparte»): `AppShell` muestra «Comprobando acceso…» en `checking` y redirige a `/settings`
+   en `needs_token`; `routes.tsx` solo registra la ruta. El topbar (con el engranaje) sigue
+   visible en todos los estados.
+3. **5xx en el sondeo = problema de conexión.** Además del fallo de red, un 5xx (proxy de
+   Vite sin backend → 500; Render despertando → 502/503) se muestra con el mensaje de
+   conexión + «Reintentar», nunca como clave incorrecta. Un 401 es lo único que pasa a
+   `needs_token`.
+4. **401 viejo no borra una clave nueva.** El manejador global solo actúa si la clave
+   guardada es la misma con la que salió la petición (evita que un 401 en vuelo de la clave
+   anterior borre la recién guardada).
+5. **Formato Bearer estricto.** «Un espacio» se aplica literal: `Bearer  <token>` (dos
+   espacios), espacios al final o el token sin esquema → 401. Esquema sin distinguir
+   mayúsculas (`bearer` vale). Cubierto en `test_auth.py`.
+6. **Recuento de las 17 en el test de contrato.** Como solo el `PATCH` lleva `x-status`, el
+   test no puede filtrar los propuestos por esa marca: deriva las 17 operaciones del OpenAPI
+   que genera la propia app (rutas con handler, sin Health) y comprueba que cada una tiene
+   `401` en el YAML y no redefine `security`.
+7. **Checklist manual con backend en memoria** en vez del `.env` real (puntos 1–2 hablan de
+   «backend con `.env` actual»): mismo `create_app` y mismo código de auth, sin tocar
+   Supabase. Queda para el responsable repetir en el entorno desplegado tras definir
+   `ACCESS_TOKEN` en Render.
+8. **README**: además de §8/§9, se añadió la fila `401 UNAUTHORIZED` a la tabla de errores
+   (§6) y se reemplazó el párrafo genérico de «Autorización» de §4.3.
+
+### Pendiente manual del responsable (no ejecutado)
+
+Orden de §6: desplegar backend y SPA de esta rama (sin `ACCESS_TOKEN` todo sigue igual),
+**después** definir `ACCESS_TOKEN` en Render
+(`python -c "import secrets; print(secrets.token_urlsafe(32))"`), confirmar que
+`FRONTEND_ORIGINS` tiene el origen exacto de Vercel y compartir la clave. Nada en Vercel:
+no hay variables `VITE_*` nuevas.
+
+### Revisión y cierre (2026-12-15)
+
+Revisión de cierre del agente en sesión nueva sobre la rama (commits `d42c805` backend,
+`a721bfe` frontend, `770649a` docs; base `main` `d679e67`, fast-forward sin conflictos contra
+`main` verificado con `git merge-tree`):
+
+- Suite re-ejecutada: focalizada (§6) 101 passed; completa 949 passed, 15 deselected.
+- Frontend: `npm run build` y `npm run lint` verdes (exit 0).
+- Diff auditado: solo archivos de §5 más los 2 extras declarados en la desviación 1; «No
+  tocar» con diff vacío; tests existentes solo con casos añadidos.
+- Prueba viva con uvicorn y `ACCESS_TOKEN` (Supabase dummy): `/api/v1/health` → 200;
+  `/api/v1/health/components` → 200 sin cabecera y sin filtrar el token; `documents`,
+  `generations` y `results` sin cabecera, con esquema distinto o token sin esquema → 401 con
+  el cuerpo común; `/docs`, `/redoc`, `/openapi.json` → 404; preflight `OPTIONS` con
+  `Access-Control-Request-Headers: authorization` → 200 y `Authorization` en
+  `access-control-allow-headers`; `Bearer` válido supera la autenticación.
+- Prosa de §11 cotejada contra el árbol vivo: sin contradicciones. Las desviaciones 1–8
+  quedan registradas; sin observaciones bloqueantes.
+- Revisión manual del responsable en local (2026-12-15): confirmó en chat que funciona
+  («ya está, ya funciona») sobre esta rama con Vite y backend local.
+- Pendiente operativo posterior al merge (manual del responsable, no ejecutado a la fecha de
+  cierre): mergear la rama a `main`, esperar los despliegues de Render y del workflow
+  `Frontend CI/CD`, y **después** definir `ACCESS_TOKEN` en Render (generar con
+  `python -c "import secrets; print(secrets.token_urlsafe(32))"`), confirmar que
+  `FRONTEND_ORIGINS` tiene el origen exacto de Vercel y comprobar en producción
+  `/api/v1/documents` → 401 y `/api/v1/health` → 200. Rotación: cambiar el valor en Render
+  (reinicia el servicio) y compartir la clave nueva; el SPA la pide de nuevo sin redeploy.

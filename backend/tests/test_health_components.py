@@ -99,3 +99,24 @@ def test_payload_has_no_secrets(monkeypatch: pytest.MonkeyPatch, validate: Any) 
     assert SERVICE_KEY not in raw
     assert LLM_KEY not in raw
     assert "***" in raw
+
+
+def test_payload_has_no_access_token_nor_gateway_headers(monkeypatch: pytest.MonkeyPatch, validate: Any) -> None:  # noqa: F811
+    """F13-01 §6.6: `ACCESS_TOKEN` y las cabeceras de sesión de los gateways se tachan igual."""
+    token, llm_session, emb_session = "test-access-token-123", "sess_secreta", "sess_emb_secreta"
+    supabase = FakeSupabaseClient(db_error=RuntimeError(f"fallo {token} {llm_session} {emb_session}"))
+    app = _app_building_supabase_and_llm(
+        monkeypatch, supabase, access_token=token,
+        llm_extra_headers={"x-opencode-session": llm_session},
+        embeddings_extra_headers={"x-opencode-session": emb_session},
+    )
+    with TestClient(app) as client:
+        response = client.get(URL)  # público también con ACCESS_TOKEN definido (D-2)
+
+    assert response.status_code == 200
+    body = response.json()
+    validate(body, "StartupReport")
+    raw = json.dumps(body)
+    for secret in (token, llm_session, emb_session):
+        assert secret not in raw
+    assert "***" in raw

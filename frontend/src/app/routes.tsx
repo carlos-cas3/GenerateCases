@@ -11,6 +11,7 @@ import {
     ExecutionRoute,
     GenerationsRoute,
     HistoryRoute,
+    SettingsRoute,
 } from "./lazyRoutes";
 import { LegacyExecutionRedirect, LegacyResultRedirect } from "./LegacyRedirects";
 import { LEGACY_ROUTES, ROUTES } from "./paths";
@@ -42,6 +43,9 @@ export const routes: RouteObject[] = [
                 element: withSuspense(<ExecutionDetailRoute />),
             },
             { path: ROUTES.documents, element: withSuspense(<DocumentsRoute />) },
+            // Configuración (clave de acceso, F13-01). El guard de `AppShell` redirige aquí
+            // mientras falta una clave válida.
+            { path: ROUTES.settings, element: withSuspense(<SettingsRoute />) },
             // URLs anteriores: redirigen a su equivalente, antes del comodín.
             {
                 path: LEGACY_ROUTES.generationList,
