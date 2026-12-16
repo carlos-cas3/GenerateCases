@@ -22,3 +22,6 @@ export const FILE_TYPE_FILTER_OPTIONS: { value: DocumentTypeFilter; label: strin
         label: FILE_TYPE_LABEL[value],
     })),
 ];
+
+/** Tope de caracteres mostrados en la vista previa de TXT y DOCX (O-2): corta lo mostrado, no el archivo. */
+export const PREVIEW_TEXT_LIMIT = 200_000;

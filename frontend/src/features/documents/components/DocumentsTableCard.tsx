@@ -21,13 +21,14 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { formatFileSize } from "@/shared/utils/formatFileSize";
 import { FILE_TYPE_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { DocumentRecord } from "../types";
-import { getActionTargets } from "../utils/selection";
+import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { DocumentTypeIcon } from "./DocumentTypeIcon";
 
 export interface DocumentsTableCardProps {
@@ -59,6 +60,8 @@ export interface DocumentsTableCardProps {
     onDownloadRequest: (targets: DocumentRecord[]) => void;
     /** Pide confirmar la eliminación de los documentos indicados (destinos de la fila). */
     onDeleteRequest: (targets: DocumentRecord[]) => void;
+    /** Abre la vista previa de un documento (de a uno; se bloquea con 2+ seleccionados). */
+    onPreviewRequest: (document: DocumentRecord) => void;
     /** Documentos de la descarga en curso: solo sus filas muestran spinner y se deshabilitan. */
     downloadingIds?: readonly string[];
 
@@ -139,6 +142,7 @@ export function DocumentsTableCard({
     onClearSelection,
     onDownloadRequest,
     onDeleteRequest,
+    onPreviewRequest,
     downloadingIds = [],
     isLoading = false,
     errorMessage,
@@ -149,6 +153,7 @@ export function DocumentsTableCard({
     const isSelected = (document: DocumentRecord) => selected.some((item) => item.id === document.id);
     const pageSelectedCount = rows.filter(isSelected).length;
     const allPageSelected = rows.length > 0 && pageSelectedCount === rows.length;
+    const multiSelection = isMultiSelection(selected);
 
     return (
         <BaseCard
@@ -317,6 +322,15 @@ export function DocumentsTableCard({
                                                         aria-label={`Acciones de ${document.filename}`}
                                                         sx={{ display: "inline-flex", gap: 0.5 }}
                                                     >
+                                                        <ActionButton
+                                                            label="Vista previa"
+                                                            ariaLabel={`Ver vista previa de ${document.filename}`}
+                                                            icon={<VisibilityOutlinedIcon fontSize="small" />}
+                                                            color="success"
+                                                            disabled={multiSelection}
+                                                            disabledReason="Disponible solo con un documento a la vez"
+                                                            onClick={() => onPreviewRequest(document)}
+                                                        />
                                                         <ActionButton
                                                             label={
                                                                 downloading

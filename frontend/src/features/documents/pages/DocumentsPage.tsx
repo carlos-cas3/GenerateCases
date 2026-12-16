@@ -9,6 +9,7 @@ import { ConfirmDeleteDocumentDialog } from "../components/ConfirmDeleteDocument
 import type { DeleteDialogError } from "../components/ConfirmDeleteDocumentDialog";
 import { ConfirmDownloadDocumentsDialog } from "../components/ConfirmDownloadDocumentsDialog";
 import { DocumentFiltersCard } from "../components/DocumentFiltersCard";
+import { DocumentPreviewDialog } from "../components/DocumentPreviewDialog";
 import { DocumentsTableCard } from "../components/DocumentsTableCard";
 import { DEFAULT_DOCUMENT_FILTERS, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
@@ -144,6 +145,14 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
         setDownloadOpen(false);
     };
 
+    // ---- Vista previa: de a un documento; el documento se conserva al cerrar (animación de salida) ----
+    const [previewDocument, setPreviewDocument] = useState<DocumentRecord | null>(null);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const requestPreview = (document: DocumentRecord) => {
+        setPreviewDocument(document);
+        setPreviewOpen(true);
+    };
+
     // ---- Eliminar: allSettled; 409 visible dentro del diálogo ----
     const [deleteTargets, setDeleteTargets] = useState<DocumentRecord[]>([]);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -218,6 +227,7 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                     onClearSelection={() => setSelectedIds([])}
                     onDownloadRequest={requestDownload}
                     onDeleteRequest={requestDelete}
+                    onPreviewRequest={requestPreview}
                     downloadingIds={downloads.activeIds}
                     isLoading={isLoading}
                     errorMessage={error}
@@ -225,6 +235,15 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                     onCreateGeneration={onCreateGeneration}
                 />
             </Box>
+
+            <DocumentPreviewDialog
+                open={previewOpen}
+                document={previewDocument}
+                onClose={() => setPreviewOpen(false)}
+                onDownload={(document) => requestDownload([document])}
+                onDocumentGone={reload}
+                isDownloading={!!previewDocument && downloads.activeIds.includes(previewDocument.id)}
+            />
 
             <ConfirmDeleteDocumentDialog
                 open={deleteOpen}
