@@ -1,0 +1,71 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api'
+import type { ExecutionRecord } from '../types'
+
+const { listExecutionsMock, deleteExecutionsMock } = vi.hoisted(() => ({
+    listExecutionsMock: vi.fn(),
+    deleteExecutionsMock: vi.fn(),
+}))
+vi.mock('../services/historyService', () => ({
+    historyService: {
+        listExecutions: listExecutionsMock,
+        deleteExecutions: deleteExecutionsMock,
+    },
+}))
+
+import { useExecutions } from './useExecutions'
+
+const record = (id: string): ExecutionRecord => ({
+    id,
+    documentName: `${id}.pdf`,
+    uploadedAt: '2026-01-01T00:00:00Z',
+    completedAt: null,
+    status: 'completed',
+    huCount: null,
+    rfCount: null,
+    cpCount: null,
+    clustering: true,
+})
+
+describe('useExecutions', () => {
+    beforeEach(() => {
+        listExecutionsMock.mockReset()
+        deleteExecutionsMock.mockReset()
+    })
+
+    it('carga las ejecuciones y elimina en servicio y en memoria', async () => {
+        listExecutionsMock.mockResolvedValue([record('a'), record('b'), record('c')])
+        const { result } = renderHook(() => useExecutions())
+        await waitFor(() => expect(result.current.records).toHaveLength(3))
+        expect(listExecutionsMock).toHaveBeenCalledTimes(1)
+
+        deleteExecutionsMock.mockResolvedValue(undefined)
+        await act(async () => {
+            await result.current.remove([record('a'), record('c')])
+        })
+        expect(deleteExecutionsMock).toHaveBeenCalledWith(['a', 'c'])
+        expect(result.current.records.map((r) => r.id)).toEqual(['b'])
+    })
+
+    it('propaga el fallo al eliminar sin tocar la lista local', async () => {
+        listExecutionsMock.mockResolvedValue([record('a')])
+        const { result } = renderHook(() => useExecutions())
+        await waitFor(() => expect(result.current.records).toHaveLength(1))
+        deleteExecutionsMock.mockRejectedValue(new Error('boom'))
+        await act(async () => {
+            await expect(result.current.remove([record('a')])).rejects.toThrow('boom')
+        })
+        expect(result.current.records.map((r) => r.id)).toEqual(['a'])
+    })
+
+    it('expone el mensaje de error de carga', async () => {
+        listExecutionsMock.mockRejectedValue(new ApiError(500, 'E', 'x'))
+        const { result } = renderHook(() => useExecutions())
+        await waitFor(() =>
+            expect(result.current.error).toBe(
+                'No se pudieron cargar los resultados. Inténtalo nuevamente.',
+            ),
+        )
+    })
+})
