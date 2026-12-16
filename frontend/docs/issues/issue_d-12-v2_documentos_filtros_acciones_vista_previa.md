@@ -1,6 +1,6 @@
 # Issue d-12-v2 — Documentos: filtros arriba, acciones como las otras tablas, vista previa y descarga por fila
 
-> **Estado:** 🔲 pendiente de implementar (redactado 2026-12-15)
+> **Estado:** 🟡 implementado, pendiente de revisión (redactado e implementado el 2026-12-15; detalle en §13)
 > **Rama:** este `.md` vive en `issue_d-12`, junto a `issue_d-12_vista_documentos.md` (base
 > `81d1482`, con `main` ya integrado en `4d8f571`). d-12 aún no está fusionado a `main`:
 > implementar en una rama nueva desde `issue_d-12` (p. ej. `issue_d-12-v2`); si d-12 se
@@ -496,21 +496,21 @@ revisión; anotar resultados en §13):
 
 Leyenda: [x] verificado con la evidencia de §13.
 
-- [ ] Filtros arriba (búsqueda + Tipo + Limpiar filtros) en card propia; buscador fuera de la
+- [x] Filtros arriba (búsqueda + Tipo + Limpiar filtros) en card propia; buscador fuera de la
       tarjeta de la tabla; filtro por tipo combinado con nombre (AND), página a 0 y vacío de
       filtros con «Limpiar filtros».
-- [ ] Contador «N documentos»/«X de N» eliminado; la paginación es el único conteo; aviso de
+- [x] Contador «N documentos»/«X de N» eliminado; la paginación es el único conteo; aviso de
       `>100` conservado.
-- [ ] Acciones de fila con `actionTargets`: sin «Descargar (N)»/«Eliminar (N)»; lote desde la
+- [x] Acciones de fila con `actionTargets`: sin «Descargar (N)»/«Eliminar (N)»; lote desde la
       fila marcada, fila sola si no está marcada; tooltips/aria-labels de lote; «Ver»
       single-only deshabilitado con 2+ seleccionadas.
-- [ ] Descarga individual: solo la fila activa muestra spinner/deshabilitado; demás iconos
+- [x] Descarga individual: solo la fila activa muestra spinner/deshabilitado; demás iconos
       iguales; guarda de doble clic y estado del diálogo de lote intactos.
-- [ ] Vista previa TXT/PDF/DOCX (o error claro en DOCX inválido) con modal, estados
+- [x] Vista previa TXT/PDF/DOCX (o error claro en DOCX inválido) con modal, estados
       carga/error/reintentar, 404/502, aborto y limpieza de object URL, sin dependencias nuevas.
-- [ ] `npm run lint` y `npm run build` verdes; checklist manual §7 ejecutado y anotado en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
-- [ ] Cabecera a 🟡 y §13 lleno por quien implementa, con rama/commits entregados para
+- [x] `npm run lint` y `npm run build` verdes; checklist manual §7 ejecutado y anotado en §13.
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
+- [x] Cabecera a 🟡 y §13 lleno por quien implementa, con rama/commits entregados para
       revisión (commit y push antes de devolver si trabaja en otra máquina).
 - [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
 
@@ -547,6 +547,172 @@ Leyenda: [x] verificado con la evidencia de §13.
 
 ## 13. Estado de implementación
 
-_(La llena quien implementa: fecha, rama, commits, archivos tocados, decisiones O-x adoptadas,
-salida real de `npm run lint` y `npm run build`, checklist manual §7 y pendientes para la
-revisión. Actualizar la cabecera a 🟡.)_
+**Fecha:** 2026-12-15 · **Rama:** `issue_d-12-v2` (desde `issue_d-12`, `1ffeec5`) ·
+**Commits:** `ada0389` filtros arriba, acciones de fila y descarga por fila · `c4c99da` vista
+previa (TXT/PDF/DOCX). Sin commit de backend; cada commit compila por sí solo (lint y build
+verdes después de cada uno).
+
+**Decisiones §8 (todas con la recomendación):** O-1 vista previa solo en frontend con
+`GET /documents/{id}/download` (TXT como texto, PDF en `<iframe>`, DOCX con texto de
+`word/document.xml` vía `fflate` con import dinámico). O-2 tope de 200 000 caracteres en TXT y
+DOCX con el aviso «Vista previa truncada a los primeros 200.000 caracteres; descarga el archivo
+para verlo completo.». O-3 `label="Tipo"` con Todos/PDF/DOCX/TXT (el orden de
+`FILE_TYPE_LABEL`). O-4 `VisibilityOutlinedIcon` verde, tooltip «Vista previa» y `aria-label`
+«Ver vista previa de <archivo>». O-5 «Descargar» en el pie del modal (reutiliza la descarga
+individual y cierra el modal).
+
+### Contraste de §2 con el árbol vivo (`1ffeec5`)
+
+Coincide con lo descrito: buscador, contador y botones de lote dentro de `DocumentsTableCard`,
+acciones de fila siempre sobre `[document]`, `disabled={isDownloading}` global en todas las
+filas, filtro solo por nombre en `DocumentsPage`, `isDownloading` único en
+`useDocumentDownload` con la guarda `busy`, y `downloadDocument` reutilizable. Sin
+discrepancias que consultar.
+
+### Archivos tocados
+
+| Archivo | Commit | Cambio |
+|---|---|---|
+| `components/DocumentFiltersCard.tsx` (nueva) | `ada0389` | Card con búsqueda (lupa + limpiar), select «Tipo» y «Limpiar filtros» deshabilitado sin filtros; `role="search"`, sin contador. |
+| `components/DocumentsTableCard.tsx` | ambos | Fuera buscador, contador y «Descargar (N)»/«Eliminar (N)»; `hasActiveFilters`/`onClearFilters` y vacío «No se encontraron documentos con los filtros aplicados.»; `getActionTargets` por fila con tooltips/aria-labels de lote; `role="group"` por fila; spinner solo en la fila de `downloadingIds`; acción «Ver» con `disabledReason` (`c4c99da`). |
+| `pages/DocumentsPage.tsx` | ambos | `filters` (nombre AND tipo), `changeFilters`/`clearFilters` con página 0, card de filtros arriba (`Box` flex column gap 3); `downloadingIds`; estado `previewDocument`/`previewOpen` y `DocumentPreviewDialog` (`c4c99da`). |
+| `hooks/useDocumentDownload.ts` | `ada0389` | `activeIds` (ids de la descarga en curso), limpiados en el `finally`; se conservan `isDownloading` (diálogo ZIP) y la guarda `busy`. |
+| `utils/selection.ts` (nueva) | `ada0389` | `getActionTargets` e `isMultiSelection` locales (sin importar de `features/history`). |
+| `types.ts` · `constants.ts` | ambos | `DocumentTypeFilter`, `DocumentFilters`; `DEFAULT_DOCUMENT_FILTERS`, `FILE_TYPE_FILTER_OPTIONS`, `PREVIEW_TEXT_LIMIT` (`c4c99da`). |
+| `components/DocumentPreviewDialog.tsx` (nueva) | `c4c99da` | Modal `md`/`fullWidth`/`scroll="paper"`, alto `{ xs: "88dvh", sm: 640 }`, título con icono, nombre (tooltip) y `TIPO · tamaño · fecha`; carga, error con «Reintentar», cuerpo según tipo; pie Cerrar/Descargar. |
+| `hooks/useDocumentPreview.ts` (nueva) | `c4c99da` | Carga con `AbortController`, aborto al cerrar/cambiar de documento, `URL.revokeObjectURL` en el cleanup, `onGone` ante 404, `retry` y `reset` (al terminar la animación de cierre). |
+| `utils/documentPreview.ts` (nueva) | `c4c99da` | `readTextPreview` (UTF-8 con reemplazo) y `extractDocxText` (`fflate` dinámico, solo `word/document.xml`, `DOMParser`); tope O-2. |
+| `utils/messages.ts` | `c4c99da` | `previewErrorMessage` (404/502/genérico) y el mensaje de DOCX ilegible. |
+
+Todas bajo `frontend/src/features/documents/`. «No se toca» intacto:
+`git diff --name-only issue_d-12..HEAD` sobre `backend/`, `frontend/src/shared`, `app`,
+`history`, `generation`, `package*.json`, `documentsService.ts`, `documentsZip.ts`, los dos
+diálogos `Confirm*` y `DocumentTypeIcon.tsx` → 0 archivos.
+
+### Desviaciones y detalles respecto al diseño
+
+- **API del hook de vista previa**: devuelve `{ state, retry, reset }`, con `state` =
+  `loading | ready (content) | error (message, retryable)`, en lugar de `{ status, blob, error,
+  retry }`. El blob no sale del hook; se entrega ya procesado (texto o URL del PDF), así la
+  revocación queda en un solo sitio.
+- **Cada apertura es una carga nueva**: reabrir el mismo documento vuelve a pedirlo (la URL
+  anterior ya se revocó al cerrar); no se cachean blobs entre aperturas ni filas.
+- **PDF**: el blob se reenvuelve como `application/pdf` antes de crear la URL, para que el
+  `iframe` use siempre el visor de PDF y nunca interprete otro contenido.
+- **DOCX**: solo los párrafos hijos directos de `w:body`, el mismo alcance que
+  `docx.Document().paragraphs` del extractor de backend; el texto de las tablas no aparece
+  (coherente con la nota del modal). `w:tab` → tabulación y `w:br`/`w:cr` → salto de línea.
+- **DOCX ilegible**: muestra el mensaje de §5.5 sin «Reintentar» (reintentar traería el mismo
+  archivo); «Reintentar» sale solo cuando falla la petición (404/502/red).
+- **Vacíos de contenido** (no pedidos): «El archivo está vacío.» (TXT) y «El documento no
+  tiene texto en sus párrafos.» (DOCX).
+- **«Descargar» del pie**: se deshabilita mientras ese documento se descarga.
+- **Sin spinner en «Ver»**: la carga se ve dentro del modal (§5.4 lo dejaba como opcional).
+- **Descarga en curso y otra fila**: los demás iconos siguen habilitados (D-5); si se pulsa otro
+  mientras hay una descarga en curso, la guarda `busy` lo ignora en silencio (igual que antes
+  ignoraba el doble clic). A considerar en la revisión si se quiere un aviso.
+- **«Ver» con selección oculta por el filtro**: cuenta toda la selección (`selected.length >= 2`),
+  igual que Resultados/Historial.
+- El aviso `> 100` se dejó tal cual («La búsqueda solo cubre los mostrados.»), como pedía §5.1.
+
+### Frontend — `npm run lint` (sobre `c4c99da`)
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+```
+
+(exit 0, sin avisos ni errores).
+
+### Frontend — `npm run build` (sobre `c4c99da`)
+
+```
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 834 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.81 kB │ gzip:   0.38 kB
+dist/assets/traceability-2lQ3D9LQ.css          17.41 kB │ gzip:   3.67 kB
+dist/assets/textSearch-DH7MpOtE.js              0.21 kB │ gzip:   0.18 kB
+dist/assets/HistoryRoute-C8QDcZQF.js            0.23 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-DnhKZaT_.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-CaIG8114.js          0.32 kB │ gzip:   0.23 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js        0.59 kB │ gzip:   0.36 kB
+dist/assets/statusConfig-DaxwMeqJ.js            0.71 kB │ gzip:   0.31 kB
+dist/assets/useAsyncData-CljwpTTY.js            3.87 kB │ gzip:   1.75 kB
+dist/assets/stageProgress-DjZQ1x01.js           8.70 kB │ gzip:   3.63 kB
+dist/assets/browser-DJEEF3iU.js                13.20 kB │ gzip:   6.47 kB
+dist/assets/GenerationsRoute-C2Sd1EUg.js       14.52 kB │ gzip:   5.38 kB
+dist/assets/history-B9tu1XYK.js                21.33 kB │ gzip:   7.24 kB
+dist/assets/DocumentsRoute--yArYnQc.js         24.66 kB │ gzip:   8.38 kB
+dist/assets/index-lff5udMC.js                  25.78 kB │ gzip:   9.22 kB
+dist/assets/generation-DM0nTKVV.js             31.49 kB │ gzip:   9.86 kB
+dist/assets/vendor-react-BHoNP8NK.js          312.54 kB │ gzip:  98.70 kB
+dist/assets/vendor-mui-BmgHtcmJ.js            369.33 kB │ gzip: 113.76 kB
+dist/assets/traceability-DmWeUp_i.js          483.69 kB │ gzip: 153.50 kB
+
+✓ built in 1.76s
+```
+
+830 → 834 módulos (las 4 piezas nuevas que entran al grafo). La vista sigue en su chunk lazy
+`DocumentsRoute-*.js` (17.30 → 24.66 kB). `fflate` sigue fuera de ese chunk (`browser-*.js`,
+9.29 → 13.20 kB por `unzipSync`/`strFromU8`, cargado solo al exportar el ZIP o al previsualizar
+un DOCX). Con solo `ada0389`: 831 módulos y `DocumentsRoute` de 18.32 kB, también verde.
+
+### Checklist manual §7 (2026-12-15)
+
+Ejecutado en **Chrome headless** (CDP) contra el `dist` de `c4c99da` servido junto a un mock de
+`/api/v1/documents` en el mismo origen. El mock tenía 9 documentos: TXT UTF-8 con tildes, PDF
+mínimo válido, DOCX con párrafos/tab/salto y una tabla, DOCX corrupto, DOCX sin
+`word/document.xml`, TXT de 250 000 caracteres, TXT con respuesta lenta (2,5 s), PDF con 404 y
+TXT con 502; las peticiones se contaron en el mock. Resultado: **38/38 OK**, sin excepciones ni
+`console.error`.
+
+1. ✅ Card de filtros antes de la tabla; la tarjeta de la tabla no contiene campo de texto;
+   «Tipo» ofrece Todos/PDF/DOCX/TXT; «Limpiar filtros» deshabilitado sin filtros y habilitado con
+   tipo ≠ Todos.
+2. ✅ PDF → `1–2 de 2` solo PDF; DOCX → `1–3 de 3`; «hist» + DOCX → `1–1 de 1`; «zzz» → «No se
+   encontraron documentos con los filtros aplicados.» + «Limpiar filtros», que restaura `1–5 de
+   9`, búsqueda vacía y Tipo «Todos»; en la página 2 (`6–9 de 9`), cambiar a TXT → `1–4 de 4`.
+3. ✅ Ningún «N documentos»/«X de N» fuera de la paginación. El aviso `> 100` no se probó en este
+   mock (total = cargados); el código del aviso no cambió.
+4. ✅ Con 2 marcadas: solo «2 seleccionados» + «Limpiar selección», 0 botones «Descargar (N)» /
+   «Eliminar (N)»; fila marcada → «Descargar los 2 documentos seleccionados» / «Eliminar los 2
+   documentos seleccionados», y sus diálogos listan los 2 (ZIP y eliminar); fila no marcada →
+   «Descargar historias.docx» / «Eliminar historias.docx», y el diálogo solo la nombra a ella. El
+   borrado mixto/409 no se confirmó en este humo (el flujo de `confirmDelete` y el diálogo no
+   cambiaron desde d-12).
+5. ✅ «Ver» primero y verde; deshabilitado con 2 marcadas, con tooltip «Disponible solo con un
+   documento a la vez». TXT: `<pre>` monoespaciado con el texto exacto (tildes, ñ, tab). Título
+   con «Vista previa», nombre y `TXT · 1 KB · fecha`. Escape cierra. DOCX: los 3 párrafos con tab
+   y salto, sin el texto de la tabla, con la nota. DOCX corrupto y DOCX sin `document.xml`:
+   mensaje de §5.5, sin romper. PDF: `iframe` con URL `blob:` de tipo `application/pdf` y más de
+   300 px de alto; tras cerrar, `fetch` de esa URL falla (revocada); reabrir crea otra URL. TXT de
+   250 000 caracteres: muestra 200 000 con el aviso y sin la cola. 404: «El documento
+   «borrado.pdf» ya no existe.» + «Reintentar» y la lista se vuelve a pedir; «Reintentar» hace
+   una petición nueva. 502: «El archivo «caido.txt» no está disponible en el almacenamiento.».
+   «Descargar» del pie: 1 petición más y el modal se cierra; «Cerrar» no descarga.
+6. ✅ Al descargar `lento.txt` con doble clic: solo esa fila tiene spinner y está deshabilitada
+   (`aria-label` «Descargando lento.txt»), las demás no cambian; el mock contó **1** petición.
+   Pulsar otra fila durante la descarga no generó petición (guarda `busy`). Al terminar vuelve el
+   icono y aparece «Descarga iniciada: lento.txt».
+7. ✅ (parcial) ZIP de 2 desde el diálogo: se guarda `documentos_2_<fecha>.zip`, el diálogo se
+   cierra y solo las filas destino pueden mostrar estado. No se repitieron en este humo los
+   nombres duplicados, el fallo parcial O-3, el borrado 204/404/409 ni la topbar (sin cambios en
+   `documentsZip.ts`, los diálogos ni `app/`).
+8. ✅ Diff acotado a §6 (ver «Archivos tocados»).
+9. ✅ Lint y build arriba.
+
+### Pendiente para la revisión
+
+- Revisión visual del responsable (colores, espaciados y aspecto del modal) y paso a ✅; el humo
+  verificó DOM, estados y peticiones, no la apariencia.
+- No ejecutado: contra el backend real; con teclado/lector de pantalla; en móvil (PDF embebido);
+  borrado mixto/409 y regresiones de ZIP del punto 7.
+- Decidir si hace falta un aviso al pulsar otra descarga mientras una está en curso (hoy se
+  ignora en silencio).
