@@ -10,7 +10,8 @@
 > (`issue_d-10_trazabilidad_radial.md:545`) para el issue de limpieza de
 > `ExecutionDetailHeader.tsx`, `ExecutionFailureCard.tsx` y `TraceabilityResults.tsx`.
 > Comprobado el 2026-12-14 en todas las ramas remotas (`git ls-tree` de cada `origin/*`) y en
-> GitHub (`gh issue list`): no existe ningún `issue_d-11` ni `issue_d-12`. Relacionados en
+> GitHub (`gh issue list`): en ese momento no existía ningún `issue_d-11` ni `issue_d-12`; d-11
+> se integró y cerró después (PR #96, 2026-12-15) y este issue no lo consume. Relacionados en
 > GitHub: **#23** (CLOSED, «Descarga individual y múltiple de documentos», de la interfaz
 > anterior al retiro de Comparación; no cubre esta vista real), **#46** (OPEN, «Reutilizar
 > documento subido con otra configuración»: fuera de alcance), **#27** y **#92** (descargas de
@@ -544,16 +545,19 @@ Leyenda: [x] verificado con la evidencia de §13. Lo que no se pudo verificar en
 sin marcar o con la nota correspondiente.
 
 - [x] Objetivos §3 (1-8) verificados; evidencia real en §13. _1-2 por pytest + humo HTTP; 3-7 por
-      build/lint, revisión de código, humo HTTP y prueba del ZIP con Node; 8: lint/build sí, el
-      checklist manual en navegador queda pendiente (ver abajo)._
+      build/lint, revisión de código, humo HTTP y prueba del ZIP con Node; 8: lint/build y
+      checklist manual con mock en navegador en la revisión (ver §13)._
 - [x] Backend: tests nuevos + suite completa verdes; salida real de pytest en §13.
 - [x] `openapi.yaml` con el path de descarga y `DOCUMENT_UNREADABLE`; tests de contrato
       verdes.
 - [x] Frontend: `npm run lint` y `npm run build` verdes; salida en §13.
-- [ ] Checklist manual §7 ejecutado (incl. 409, lote mixto, ZIP con duplicados, archivo con
-      acentos, fallo de descarga). _Parcial: la parte HTTP (5, 8, 9, 404/400/502) y el ZIP con
-      duplicados y acentos se verificaron fuera del navegador (§13); la UI (1-4, 6, 7, 10-13)
-      no se abrió en un navegador en esta sesión._
+- [x] Checklist manual §7 ejecutado (incl. 409, lote mixto, ZIP con duplicados, archivo con
+      acentos, fallo de descarga). _Verificado en la revisión (§13): UI (1-4, 6, 7, 10-13) en
+      navegador con el dist real y un mock de la API en el mismo origen; 404/409/lote mixto/ZIP
+      con duplicados y acentos por mock + Node; la parte HTTP (5, 8, 9, 404/400/502) por pytest
+      y humo del implementador; 13 por aria-labels y revisión de código, el recorrido con tabulador
+      queda para la revisión visual. La prueba contra el backend real queda en la revisión visual
+      del responsable._
 - [x] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
 - [x] Commits separados según §7.1 (docs base si aplica, backend, frontend).
 - [x] Cabecera a 🟡 y §13 lleno por quien implementa, con el commit/rama entregado para
@@ -586,8 +590,8 @@ sin marcar o con la nota correspondiente.
 
 ## 12. Pendientes para la serie (d-13+; NO en este issue)
 
-- d-11 sigue reservado (limpieza de componentes muertos tras d-10,
-  `issue_d-10_trazabilidad_radial.md:545`): este issue no lo consume.
+- d-11 (limpieza de componentes muertos tras d-10) ya está integrado y cerrado (PR #96,
+  2026-12-15); este issue no lo consume.
 - Auth/usuarios/JWT/Supabase Auth + ownership y RLS: pospuesto (D-6); si se retoma, va en
   issue propio y afecta también a generaciones.
 - Reutilizar un documento subido para una nueva generación (GitHub #46).
@@ -779,14 +783,50 @@ repositorios en memoria y el Storage falso de la suite, puerto 8765):
 
 **ZIP** (`utils/documentsZip.ts` ejecutado con Node 22 y el `fflate` del proyecto):
 `uniqueEntryNames(["nombre.txt","nombre.txt","Nombre.TXT","nombre (2).txt","a/b\\c.pdf","sin_ext","sin_ext",".env"])`
-→ `nombre.txt, nombre (2).txt, Nombre (3).TXT, nombre (2) (2).txt, a_b_c.pdf, sin_ext, sin_ext (2), .env`;
+→ `nombre.txt, nombre (2).txt, Nombre (3).TXT, nombre (2) (2).txt, a_bc.pdf, sin_ext, sin_ext (2), .env`
+(el regex `/[\\/]+/g` colapsa separadores consecutivos en un solo `_`);
 `documentsZipName(3, 2026-12-15 09:05)` → `documentos_3_20261215-0905.zip`; un ZIP con dos
 `Requisitos_versión_ñ.pdf` se descomprime como `Requisitos_versión_ñ.pdf` y
 `Requisitos_versión_ñ (2).pdf` con su contenido respectivo.
 
+### Revisión en sesión nueva (2026-12-15)
+
+Re-ejecutado en la rama `issue_d-12` (`a8b0270`), sin tocar el código:
+
+- Backend: `venv/Scripts/python.exe -m pytest tests/test_documents_api.py tests/test_contract.py
+  tests/test_contracts.py -q` → `209 passed`; suite completa `venv/Scripts/python.exe -m pytest
+  -q` → `869 passed, 15 deselected`. Coincide con lo declarado arriba.
+- Frontend: `npm run lint` sin errores; `npm run build` con 830 módulos y los mismos chunks
+  (incluido `DocumentsRoute-CQiWRcGu.js`, 17.30 kB).
+- Diff acotado a §6; «No se toca» intacto salvo `DocumentUploadCard.tsx` por O-2; sin cambios en
+  `package.json` ni dependencias nuevas.
+- Checklist manual §7 (ítems 1-4, 6, 7, 10-13) verificado en navegador con el `dist` real y un
+  mock de la API en el mismo origen, sin tocar Supabase: 4.º ítem «Documentos» y activo;
+  `/documents` directa y `/no-existe` → `/`; listado con iconos, tipo, tamaño y fecha; buscador
+  («1 de 8», vacío y limpiar); paginación 1–5 / 6–8; vacío con «Ir a Nueva generación» → `/`;
+  descarga individual 200 y 502 con mensaje comprensible; descarga múltiple con diálogo y ZIP
+  `documentos_2_AAAA...zip`; eliminar 204; 404 tratado como ya eliminado; 409 con el mensaje
+  del backend y la ayuda de Resultados dentro del diálogo; lote mixto (2 borrados de 3, queda
+  solo el bloqueado); doble clic = una sola petición; error + «Reintentar»; aviso de total
+  `> 100` («5 de 150»). El recorrido con tabulador (ítem 13) no se automatizó: queda para la
+  revisión visual.
+- ZIP con duplicados/acentos re-verificado con Node: mismos nombres que arriba (corregido
+  `a_bc.pdf`).
+
+### Integración pendiente con main
+
+La rama nace de `aafa4d1`; `origin/main` ya está en `cd67e9b` (PR #95 d-02 y PR #96 d-11).
+`git merge-tree HEAD origin/main` reporta conflicto en
+`frontend/src/features/generation/components/DocumentUploadCard.tsx`: `main` lo reescribió para
+el arranque cancelable (d-02) y esta rama solo añadió `formatFileSize` (O-2). Resolución:
+conservar la versión de `main`, mantener `import { formatFileSize }` y reemplazar `formatSize`
+por `formatFileSize` en la línea del tamaño; luego repetir `npm run lint` y `npm run build`.
+d-11 no rompe nada que use la vista `documents` (retiró `DifferenceValue` y `metricFormat`, sin
+consumidores en la feature).
+
 ### Pendiente para la revisión
 
-Checklist manual §7 en navegador (`npm run dev` + backend en :8000): ítems 1-4, 6, 7, 10-13
-(topbar y ruta, listado/iconos/contador, buscador y aviso `> 100`, vacío, descarga múltiple
-desde la UI, fallo de descarga visible, lote mixto, doble clic, error/reintentar, teclado y
-lectores). No se ejecutaron en esta sesión: no hubo navegador disponible.
+- Revisión visual del responsable y paso a ✅ (solo él cierra el issue); la prueba contra el
+  backend real queda en esa revisión.
+- Antes del merge: integrar `main` y resolver el conflicto de `DocumentUploadCard.tsx` descrito
+  arriba; repetir lint y build sobre el árbol fusionado.
