@@ -42,7 +42,8 @@ export function formatDuration(startedAt: string | null, completedAt: string | n
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds} s`;
   const rest = seconds % 60;
-  return `${Math.floor(seconds / 60)} min${rest ? ` ${rest} s` : ''}`;
+  const restLabel = rest ? ` ${rest} s` : '';
+  return `${Math.floor(seconds / 60)} min${restLabel}`;
 }
 
 function mapSummary(dto: GenerationSummaryDto): GenerationSummary {

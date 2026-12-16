@@ -25,6 +25,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { formatFileSize } from "@/shared/utils/formatFileSize";
+import { placeholderKeys } from "@/shared/utils/listKeys";
 import { FILE_TYPE_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { DocumentRecord } from "../types";
@@ -231,13 +232,15 @@ export function DocumentsTableCard({
 
                             <TableBody>
                                 {isLoading &&
-                                    Array.from({ length: pageSize }).map((_, i) => (
-                                        <TableRow key={i} aria-busy="true">
-                                            {Array.from({ length: COLUMN_COUNT }).map((__, j) => (
-                                                <TableCell key={j}>
-                                                    <Skeleton width={j === 0 ? 24 : "80%"} />
-                                                </TableCell>
-                                            ))}
+                                    placeholderKeys(pageSize, "document-row").map((rowKey) => (
+                                        <TableRow key={rowKey} aria-busy="true">
+                                            {placeholderKeys(COLUMN_COUNT, "document-col").map(
+                                                (colKey, j) => (
+                                                    <TableCell key={colKey}>
+                                                        <Skeleton width={j === 0 ? 24 : "80%"} />
+                                                    </TableCell>
+                                                ),
+                                            )}
                                         </TableRow>
                                     ))}
 

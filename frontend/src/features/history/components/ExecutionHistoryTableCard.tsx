@@ -24,6 +24,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
+import { placeholderKeys } from "@/shared/utils/listKeys";
 import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
@@ -135,7 +136,7 @@ function SortableHeader({
     );
 }
 
-const count = (value: number | null) => (value === null ? "—" : value);
+const count = (value: number | null) => value ?? "—";
 
 interface ActionButtonProps {
     label: string;
@@ -324,13 +325,14 @@ export function ExecutionHistoryTableCard({
 
                             <TableBody>
                                 {isLoading &&
-                                    Array.from({ length: pageSize }).map(
-                                        (_, i) => (
-                                            <TableRow key={i} aria-busy="true">
-                                                {Array.from({
-                                                    length: COLUMN_COUNT,
-                                                }).map((__, j) => (
-                                                    <TableCell key={j}>
+                                    placeholderKeys(pageSize, "history-row").map(
+                                        (rowKey) => (
+                                            <TableRow key={rowKey} aria-busy="true">
+                                                {placeholderKeys(
+                                                    COLUMN_COUNT,
+                                                    "history-col",
+                                                ).map((colKey, j) => (
+                                                    <TableCell key={colKey}>
                                                         <Skeleton
                                                             width={
                                                                 j === 0

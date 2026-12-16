@@ -9,7 +9,7 @@ const STORAGE_KEY = "testgen.access_token";
 export function getAccessToken(): string | null {
     try {
         const value = window.localStorage.getItem(STORAGE_KEY);
-        return value ? value : null;
+        return value || null;
     } catch {
         return null;
     }

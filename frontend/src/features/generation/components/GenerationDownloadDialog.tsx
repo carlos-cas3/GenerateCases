@@ -36,8 +36,8 @@ type DownloadFormProps = Omit<GenerationDownloadDialogProps, "open"> & {
 };
 
 /**
- * Contenido del modal. Se desmonta al cerrarlo: cada apertura empieza con «Todo» marcado sobre las
- * secciones disponibles (configuración + etapas alcanzadas).
+ * Contenido del modal. Se desmonta al cerrarlo: cada apertura empieza con las secciones
+ * disponibles marcadas (configuración + etapas alcanzadas).
  */
 function DownloadForm({
     generations,

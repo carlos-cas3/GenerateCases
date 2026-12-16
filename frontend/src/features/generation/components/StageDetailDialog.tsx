@@ -26,6 +26,7 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
+import { withListKeys } from "@/shared/utils/listKeys";
 import type { ExecutionStage } from "../types";
 import {
     emptyStageText,
@@ -109,8 +110,8 @@ function Disclosure({ summary, children }: { summary: string; children: ReactNod
 function ChipList({ items }: { items: unknown[] }) {
     return (
         <Box component="ul" sx={{ m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-            {items.map((item, i) => (
-                <Box component="li" key={i} sx={{ listStyle: "none", minWidth: 0 }}>
+            {withListKeys(items, "chip").map(({ key, item }) => (
+                <Box component="li" key={key} sx={{ listStyle: "none", minWidth: 0 }}>
                     <Chip
                         size="small"
                         variant="outlined"
@@ -149,8 +150,8 @@ function RecordsTable({ records }: { records: Record<string, unknown>[] }) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {records.map((record, i) => (
-                        <TableRow key={i}>
+                    {withListKeys(records, "record").map(({ key: rowKey, item: record }) => (
+                        <TableRow key={rowKey}>
                             {columns.map(({ key }) => (
                                 <TableCell key={key}>
                                     <DetailValue value={record[key]} />
@@ -172,8 +173,8 @@ function DetailValue({ value }: { value: unknown }) {
         if (value.some((item) => typeof item === "object" && item !== null)) {
             return (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                    {value.map((item, i) => (
-                        <Box key={i}>
+                    {withListKeys(value, "item").map(({ key, item }) => (
+                        <Box key={key}>
                             <DetailValue value={item} />
                         </Box>
                     ))}
@@ -415,9 +416,9 @@ function WarningsBlock({ stage }: { stage: ExecutionStage }) {
     if (warnings.length === 0) return <EmptyText>Sin advertencias.</EmptyText>;
     return (
         <Box component="ul" sx={{ m: 0, p: 0, display: "flex", flexDirection: "column", gap: 2.5 }}>
-            {warnings.map((warning, i) => (
+            {withListKeys(warnings, "warning").map(({ key, item: warning }) => (
                 // El código se repite (p. ej. una `UNIT_EXCEEDS_TOKEN_LIMIT` por unidad): no sirve de clave.
-                <Box component="li" key={i} sx={{ listStyle: "none", display: "flex", gap: 1 }}>
+                <Box component="li" key={key} sx={{ listStyle: "none", display: "flex", gap: 1 }}>
                     <WarningAmberRoundedIcon
                         aria-hidden
                         sx={{ fontSize: 18, color: "warning.main", mt: "2px" }}
@@ -472,8 +473,8 @@ function LlmRunsTable({ detail }: { detail: LlmRunsDetail }) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {detail.rows.map((run, i) => (
-                        <TableRow key={i}>
+                    {withListKeys(detail.rows, "run").map(({ key, item: run }) => (
+                        <TableRow key={key}>
                             <TableCell sx={MONO_SX}>{run.label}</TableCell>
                             <TableCell align="right">{formatNumber(run.inputTokens)}</TableCell>
                             <TableCell align="right">{formatNumber(run.outputTokens)}</TableCell>
@@ -498,8 +499,8 @@ function ModelBlock({ stage, emptyText }: { stage: ExecutionStage; emptyText: st
     const totals = llmTotals(runs);
     return (
         <>
-            {groups.map((group, i) => (
-                <Section key={i} title={group.title}>
+            {withListKeys(groups, "group").map(({ key, item: group }) => (
+                <Section key={key} title={group.title}>
                     <FieldList fields={group.fields} />
                 </Section>
             ))}

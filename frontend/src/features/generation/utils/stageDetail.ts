@@ -312,12 +312,14 @@ export const isRecord = (value: unknown): value is Info =>
 export const formatNumber = (value: number | undefined, suffix = "") =>
     value === undefined ? "—" : `${numberFormat.format(value)}${suffix}`;
 
-/** Texto de un valor primitivo; vacío o ausente = «—». */
+/** Texto de un valor primitivo; vacío o ausente = «—». Los objetos no se stringifican. */
 export function formatPrimitive(value: unknown): string {
     if (value === null || value === undefined || value === "") return "—";
     if (typeof value === "boolean") return value ? "Sí" : "No";
     if (typeof value === "number") return numberFormat.format(value);
-    return String(value);
+    if (typeof value === "string") return value;
+    if (typeof value === "bigint" || typeof value === "symbol") return String(value);
+    return "—";
 }
 
 /** Campos de un objeto anidado, con etiqueta cuando la clave es conocida. */

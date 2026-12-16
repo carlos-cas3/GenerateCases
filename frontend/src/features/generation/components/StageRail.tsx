@@ -9,6 +9,7 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { StatusIcon } from "@/shared/components/StatusIcon";
+import { placeholderKeys } from "@/shared/utils/listKeys";
 import type { ExecutionStage } from "../types";
 import { formatStageCounts } from "../utils/stageRuntimeInfo";
 
@@ -246,8 +247,8 @@ export function StageRail({ stages, isLoading = false, onSelectStage, sx }: Stag
             ]}
         >
             {isLoading
-                ? Array.from({ length: SKELETON_COLUMNS }).map((_, i) => (
-                      <Box component="li" key={i} sx={{ listStyle: "none" }}>
+                ? placeholderKeys(SKELETON_COLUMNS, "stage-column").map((key) => (
+                      <Box component="li" key={key} sx={{ listStyle: "none" }}>
                           <Skeleton variant="rounded" sx={{ height: { xs: 96, lg: 220 }, borderRadius: "14px" }} />
                       </Box>
                   ))

@@ -65,8 +65,9 @@ function Info({ label, children, wide = false }: { label: string; children: Reac
 }
 
 function Block({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+    const classes = className ? `drawer-block ${className}` : "drawer-block";
     return (
-        <div className={`drawer-block${className ? ` ${className}` : ""}`}>
+        <div className={classes}>
             <h3>{title}</h3>
             {children}
         </div>

@@ -1,8 +1,7 @@
-import { STATUS_LABEL } from '@/shared/components/statusConfig';
 import type { HistoryFilters, SortDirection, SortKey, SortState } from './types';
 
 /** Alias de las etiquetas compartidas: lo consume la descarga simulada. */
-export const HISTORY_STATUS_LABEL = STATUS_LABEL;
+export { STATUS_LABEL as HISTORY_STATUS_LABEL } from '@/shared/components/statusConfig';
 
 /** Título de la ficha de resultados (`/results/:id`): se renombra solo aquí. */
 export const TRACEABILITY_LABEL = 'Trazabilidad de los resultados';
