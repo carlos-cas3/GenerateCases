@@ -1,4 +1,4 @@
-import type { DocumentFileType } from "./types";
+import type { DocumentFileType, DocumentFilters, DocumentTypeFilter } from "./types";
 
 /** El backend pagina con `limit ≤ 100`: la vista pide una sola página y filtra en cliente. */
 export const DOCUMENTS_LIMIT = 100;
@@ -11,3 +11,14 @@ export const FILE_TYPE_LABEL: Record<DocumentFileType, string> = {
     docx: "DOCX",
     txt: "TXT",
 };
+
+export const DEFAULT_DOCUMENT_FILTERS: DocumentFilters = { query: "", type: "all" };
+
+/** Opciones del filtro «Tipo» (O-3): Todos y luego el orden de `FILE_TYPE_LABEL`. */
+export const FILE_TYPE_FILTER_OPTIONS: { value: DocumentTypeFilter; label: string }[] = [
+    { value: "all", label: "Todos" },
+    ...(Object.keys(FILE_TYPE_LABEL) as DocumentFileType[]).map((value) => ({
+        value,
+        label: FILE_TYPE_LABEL[value],
+    })),
+];

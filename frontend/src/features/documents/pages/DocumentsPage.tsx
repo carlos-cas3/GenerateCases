@@ -8,14 +8,15 @@ import { normalize } from "@/shared/utils/textSearch";
 import { ConfirmDeleteDocumentDialog } from "../components/ConfirmDeleteDocumentDialog";
 import type { DeleteDialogError } from "../components/ConfirmDeleteDocumentDialog";
 import { ConfirmDownloadDocumentsDialog } from "../components/ConfirmDownloadDocumentsDialog";
+import { DocumentFiltersCard } from "../components/DocumentFiltersCard";
 import { DocumentsTableCard } from "../components/DocumentsTableCard";
-import { PAGE_SIZE_OPTIONS } from "../constants";
+import { DEFAULT_DOCUMENT_FILTERS, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import { useDocumentDownload } from "../hooks/useDocumentDownload";
 import type { DownloadFailure } from "../hooks/useDocumentDownload";
 import { useDocuments } from "../hooks/useDocuments";
 import type { DeleteFailure } from "../hooks/useDocuments";
-import type { DocumentRecord } from "../types";
+import type { DocumentFilters, DocumentRecord } from "../types";
 import { deleteErrorReason, downloadErrorMessage, isDocumentGone, isDocumentInUse } from "../utils/messages";
 
 export interface DocumentsPageProps {
@@ -56,29 +57,36 @@ function downloadFailureNotice(failed: DownloadFailure[], saved: boolean): Notic
         : { severity: "error", message: `No se pudo descargar ningún archivo (${names}). Inténtalo nuevamente.` };
 }
 
-/** Vista «Documentos»: listar, buscar, descargar el original (o un ZIP) y eliminar. */
+/** Vista «Documentos»: listar, filtrar, descargar el original (o un ZIP) y eliminar. */
 export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
     const { documents, total, isLoading, error, reload, removeDocuments } = useDocuments();
 
-    // ---- Búsqueda y paginación en cliente sobre lo cargado (limit=100) ----
-    const [query, setQuery] = useState("");
+    // ---- Filtros (nombre AND tipo) y paginación en cliente sobre lo cargado (limit=100) ----
+    const [filters, setFilters] = useState<DocumentFilters>(DEFAULT_DOCUMENT_FILTERS);
     const [page, setPage] = useState(0);
     const [pageSize, setPageSize] = useState<PageSize>(PAGE_SIZE_OPTIONS[0]);
+    const hasActiveFilters = filters.query.trim() !== "" || filters.type !== "all";
     const filtered = useMemo(() => {
-        const needle = normalize(query);
-        return needle ? documents.filter((d) => normalize(d.filename).includes(needle)) : documents;
-    }, [documents, query]);
+        const needle = normalize(filters.query);
+        return documents.filter(
+            (d) =>
+                (filters.type === "all" || d.fileType === filters.type) &&
+                (!needle || normalize(d.filename).includes(needle)),
+        );
+    }, [documents, filters]);
     // Al eliminar puede quedar una página vacía: se muestra la última que tenga filas.
     const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
     const currentPage = Math.min(page, lastPage);
     const rows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
-    const changeQuery = (value: string) => {
-        setQuery(value);
+    // Cambiar un filtro vuelve a la página 1; la selección se conserva (como en Resultados/Historial).
+    const changeFilters = (next: DocumentFilters) => {
+        setFilters(next);
         setPage(0);
     };
+    const clearFilters = () => changeFilters(DEFAULT_DOCUMENT_FILTERS);
 
-    // ---- Selección por ids (sobrevive a búsqueda y página; se deriva de la lista vigente) ----
+    // ---- Selección por ids (sobrevive a filtros y página; se deriva de la lista vigente) ----
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const selected = useMemo(
         () => documents.filter((d) => selectedIds.includes(d.id)),
@@ -183,32 +191,40 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                 </Typography>
             </Box>
 
-            <DocumentsTableCard
-                rows={rows}
-                filteredCount={filtered.length}
-                loadedCount={documents.length}
-                serverTotal={total}
-                query={query}
-                onQueryChange={changeQuery}
-                page={currentPage}
-                pageSize={pageSize}
-                onPageChange={setPage}
-                onPageSizeChange={(size) => {
-                    setPageSize(size);
-                    setPage(0);
-                }}
-                selected={selected}
-                onToggleSelect={toggleSelect}
-                onTogglePage={togglePage}
-                onClearSelection={() => setSelectedIds([])}
-                onDownloadRequest={requestDownload}
-                onDeleteRequest={requestDelete}
-                isDownloading={downloads.isDownloading}
-                isLoading={isLoading}
-                errorMessage={error}
-                onRetry={reload}
-                onCreateGeneration={onCreateGeneration}
-            />
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <DocumentFiltersCard
+                    filters={filters}
+                    onFiltersChange={changeFilters}
+                    onClear={clearFilters}
+                    hasActiveFilters={hasActiveFilters}
+                />
+                <DocumentsTableCard
+                    rows={rows}
+                    filteredCount={filtered.length}
+                    loadedCount={documents.length}
+                    serverTotal={total}
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={clearFilters}
+                    page={currentPage}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setPage(0);
+                    }}
+                    selected={selected}
+                    onToggleSelect={toggleSelect}
+                    onTogglePage={togglePage}
+                    onClearSelection={() => setSelectedIds([])}
+                    onDownloadRequest={requestDownload}
+                    onDeleteRequest={requestDelete}
+                    downloadingIds={downloads.activeIds}
+                    isLoading={isLoading}
+                    errorMessage={error}
+                    onRetry={reload}
+                    onCreateGeneration={onCreateGeneration}
+                />
+            </Box>
 
             <ConfirmDeleteDocumentDialog
                 open={deleteOpen}

@@ -4,8 +4,8 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -14,36 +14,35 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TablePagination from "@mui/material/TablePagination";
 import TableRow from "@mui/material/TableRow";
-import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
-import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { formatFileSize } from "@/shared/utils/formatFileSize";
 import { FILE_TYPE_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { DocumentRecord } from "../types";
+import { getActionTargets } from "../utils/selection";
 import { DocumentTypeIcon } from "./DocumentTypeIcon";
 
 export interface DocumentsTableCardProps {
-    /** Filas de la página actual (ya filtradas por la búsqueda). */
+    /** Filas de la página actual (ya filtradas por búsqueda y tipo). */
     rows: DocumentRecord[];
-    /** Documentos que coinciden con la búsqueda. */
+    /** Documentos que coinciden con los filtros (la paginación es el único conteo visible). */
     filteredCount: number;
     /** Documentos cargados (máx. 100). */
     loadedCount: number;
     /** Total que informa el backend (`pagination.total`). */
     serverTotal: number;
 
-    query: string;
-    onQueryChange: (query: string) => void;
+    /** Hay búsqueda o tipo activos: decide el vacío de filtros. */
+    hasActiveFilters: boolean;
+    onClearFilters: () => void;
 
     page: number;
     pageSize: PageSize;
@@ -56,12 +55,12 @@ export interface DocumentsTableCardProps {
     onTogglePage: (rows: DocumentRecord[], select: boolean) => void;
     onClearSelection: () => void;
 
-    /** Descarga directa (1) o con confirmación y ZIP (varios). */
+    /** Descarga directa (1) o con confirmación y ZIP (varios). Recibe los destinos de la fila. */
     onDownloadRequest: (targets: DocumentRecord[]) => void;
-    /** Pide confirmar la eliminación de los documentos indicados. */
+    /** Pide confirmar la eliminación de los documentos indicados (destinos de la fila). */
     onDeleteRequest: (targets: DocumentRecord[]) => void;
-    /** Hay una descarga en curso: los botones de descarga se bloquean. */
-    isDownloading?: boolean;
+    /** Documentos de la descarga en curso: solo sus filas muestran spinner y se deshabilitan. */
+    downloadingIds?: readonly string[];
 
     isLoading?: boolean;
     errorMessage?: string;
@@ -79,13 +78,16 @@ interface ActionButtonProps {
     icon: ReactNode;
     onClick: () => void;
     disabled?: boolean;
-    color?: "default" | "primary" | "error";
+    /** Tooltip cuando está deshabilitado (si no, se mantiene `label`). */
+    disabledReason?: string;
+    /** Verde = ver, azul = descargar, rojo = eliminar. */
+    color?: "default" | "primary" | "success" | "error";
 }
 
-function ActionButton({ label, ariaLabel, icon, onClick, disabled = false, color }: ActionButtonProps) {
+function ActionButton({ label, ariaLabel, icon, onClick, disabled = false, disabledReason, color }: ActionButtonProps) {
     return (
         // describeChild: el tooltip describe; el nombre accesible es el aria-label (incluye el archivo).
-        <Tooltip title={label} describeChild>
+        <Tooltip title={disabled && disabledReason ? disabledReason : label} describeChild>
             {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
             <span>
                 <IconButton size="small" color={color} aria-label={ariaLabel} disabled={disabled} onClick={onClick}>
@@ -125,8 +127,8 @@ export function DocumentsTableCard({
     filteredCount,
     loadedCount,
     serverTotal,
-    query,
-    onQueryChange,
+    hasActiveFilters,
+    onClearFilters,
     page,
     pageSize,
     onPageChange,
@@ -137,7 +139,7 @@ export function DocumentsTableCard({
     onClearSelection,
     onDownloadRequest,
     onDeleteRequest,
-    isDownloading = false,
+    downloadingIds = [],
     isLoading = false,
     errorMessage,
     onRetry,
@@ -147,10 +149,6 @@ export function DocumentsTableCard({
     const isSelected = (document: DocumentRecord) => selected.some((item) => item.id === document.id);
     const pageSelectedCount = rows.filter(isSelected).length;
     const allPageSelected = rows.length > 0 && pageSelectedCount === rows.length;
-    const hasQuery = query.trim() !== "";
-    const counter = hasQuery
-        ? `${filteredCount} de ${loadedCount}`
-        : `${loadedCount} ${loadedCount === 1 ? "documento" : "documentos"}`;
 
     return (
         <BaseCard
@@ -187,69 +185,6 @@ export function DocumentsTableCard({
                 </Alert>
             ) : (
                 <>
-                    <Box
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1.5,
-                            flexWrap: "wrap",
-                        }}
-                    >
-                        <TextField
-                            size="small"
-                            value={query}
-                            onChange={(e) => onQueryChange(e.target.value)}
-                            placeholder="Buscar por nombre"
-                            sx={{ flex: "1 1 240px", maxWidth: 420 }}
-                            slotProps={{
-                                htmlInput: { "aria-label": "Buscar documentos por nombre" },
-                                input: {
-                                    startAdornment: (
-                                        <InputAdornment position="start">
-                                            <SearchRoundedIcon fontSize="small" aria-hidden />
-                                        </InputAdornment>
-                                    ),
-                                    endAdornment: hasQuery ? (
-                                        <InputAdornment position="end">
-                                            <IconButton
-                                                size="small"
-                                                aria-label="Limpiar búsqueda"
-                                                onClick={() => onQueryChange("")}
-                                            >
-                                                <ClearRoundedIcon fontSize="small" />
-                                            </IconButton>
-                                        </InputAdornment>
-                                    ) : undefined,
-                                },
-                            }}
-                        />
-                        <Typography variant="body2" color="text.secondary" aria-live="polite">
-                            {isLoading ? "Cargando…" : counter}
-                        </Typography>
-                        {selected.length > 0 && (
-                            <Box sx={{ display: "flex", gap: 1, ml: "auto" }}>
-                                <Button
-                                    size="small"
-                                    variant="outlined"
-                                    startIcon={<FileDownloadOutlinedIcon />}
-                                    disabled={isDownloading}
-                                    onClick={() => onDownloadRequest(selected)}
-                                >
-                                    Descargar ({selected.length})
-                                </Button>
-                                <Button
-                                    size="small"
-                                    variant="outlined"
-                                    color="error"
-                                    startIcon={<DeleteOutlineRoundedIcon />}
-                                    onClick={() => onDeleteRequest(selected)}
-                                >
-                                    Eliminar ({selected.length})
-                                </Button>
-                            </Box>
-                        )}
-                    </Box>
-
                     {!isLoading && serverTotal > loadedCount && (
                         <Alert severity="info" variant="outlined">
                             Mostrando los primeros {loadedCount} de {serverTotal} documentos (los más
@@ -315,11 +250,13 @@ export function DocumentsTableCard({
                                 {!isLoading && loadedCount > 0 && filteredCount === 0 && (
                                     <EmptyState
                                         icon={<SearchOffOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />}
-                                        text="Ningún documento coincide con la búsqueda."
+                                        text="No se encontraron documentos con los filtros aplicados."
                                         action={
-                                            <Button size="small" onClick={() => onQueryChange("")}>
-                                                Limpiar búsqueda
-                                            </Button>
+                                            hasActiveFilters && (
+                                                <Button size="small" onClick={onClearFilters}>
+                                                    Limpiar filtros
+                                                </Button>
+                                            )
                                         }
                                     />
                                 )}
@@ -327,6 +264,9 @@ export function DocumentsTableCard({
                                 {!isLoading &&
                                     rows.map((document) => {
                                         const checked = isSelected(document);
+                                        const actionTargets = getActionTargets(document, selected);
+                                        const isBatch = actionTargets.length > 1;
+                                        const downloading = downloadingIds.includes(document.id);
                                         return (
                                             <TableRow key={document.id} hover selected={checked}>
                                                 <TableCell padding="checkbox">
@@ -372,21 +312,49 @@ export function DocumentsTableCard({
                                                     {formatDateTime(document.uploadedAt)}
                                                 </TableCell>
                                                 <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                                                    <ActionButton
-                                                        label="Descargar"
-                                                        ariaLabel={`Descargar ${document.filename}`}
-                                                        icon={<FileDownloadOutlinedIcon fontSize="small" />}
-                                                        color="primary"
-                                                        disabled={isDownloading}
-                                                        onClick={() => onDownloadRequest([document])}
-                                                    />
-                                                    <ActionButton
-                                                        label="Eliminar"
-                                                        ariaLabel={`Eliminar ${document.filename}`}
-                                                        icon={<DeleteOutlineRoundedIcon fontSize="small" />}
-                                                        color="error"
-                                                        onClick={() => onDeleteRequest([document])}
-                                                    />
+                                                    <Box
+                                                        role="group"
+                                                        aria-label={`Acciones de ${document.filename}`}
+                                                        sx={{ display: "inline-flex", gap: 0.5 }}
+                                                    >
+                                                        <ActionButton
+                                                            label={
+                                                                downloading
+                                                                    ? "Descargando…"
+                                                                    : isBatch
+                                                                      ? `Descargar ${actionTargets.length} seleccionados`
+                                                                      : "Descargar"
+                                                            }
+                                                            ariaLabel={
+                                                                downloading
+                                                                    ? `Descargando ${document.filename}`
+                                                                    : isBatch
+                                                                      ? `Descargar los ${actionTargets.length} documentos seleccionados`
+                                                                      : `Descargar ${document.filename}`
+                                                            }
+                                                            icon={
+                                                                downloading ? (
+                                                                    <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
+                                                                ) : (
+                                                                    <FileDownloadOutlinedIcon fontSize="small" />
+                                                                )
+                                                            }
+                                                            color="primary"
+                                                            disabled={downloading}
+                                                            onClick={() => onDownloadRequest(actionTargets)}
+                                                        />
+                                                        <ActionButton
+                                                            label={isBatch ? `Eliminar ${actionTargets.length} seleccionados` : "Eliminar"}
+                                                            ariaLabel={
+                                                                isBatch
+                                                                    ? `Eliminar los ${actionTargets.length} documentos seleccionados`
+                                                                    : `Eliminar ${document.filename}`
+                                                            }
+                                                            icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+                                                            color="error"
+                                                            onClick={() => onDeleteRequest(actionTargets)}
+                                                        />
+                                                    </Box>
                                                 </TableCell>
                                             </TableRow>
                                         );

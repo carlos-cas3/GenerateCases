@@ -24,10 +24,12 @@ export type DownloadOutcome =
 /**
  * Descarga el archivo original de 1 documento (directo) o de varios (ZIP armado en el cliente).
  * Bajadas secuenciales con un `AbortController` que se cancela al desmontar; la ref evita el
- * doble envío por doble clic (el estado de React llega un render después).
+ * doble envío por doble clic (el estado de React llega un render después). `activeIds` son los
+ * documentos de la descarga en curso: solo sus filas muestran el estado (los demás iconos no cambian).
  */
 export function useDocumentDownload() {
     const [isDownloading, setIsDownloading] = useState(false);
+    const [activeIds, setActiveIds] = useState<readonly string[]>([]);
     const busy = useRef(false);
     const controller = useRef<AbortController | null>(null);
 
@@ -37,6 +39,7 @@ export function useDocumentDownload() {
         if (busy.current || targets.length === 0) return { kind: "busy" };
         busy.current = true;
         setIsDownloading(true);
+        setActiveIds(targets.map((document) => document.id));
         const ctrl = new AbortController();
         controller.current = ctrl;
 
@@ -74,8 +77,9 @@ export function useDocumentDownload() {
             busy.current = false;
             if (controller.current === ctrl) controller.current = null;
             setIsDownloading(false);
+            setActiveIds([]);
         }
     }, []);
 
-    return { download, isDownloading };
+    return { download, isDownloading, activeIds };
 }
