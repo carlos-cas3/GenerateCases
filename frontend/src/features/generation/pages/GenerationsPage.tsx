@@ -79,6 +79,20 @@ async function deleteGenerations(targets: Generation[]) {
     return { deletedIds, failures };
 }
 
+/** Motivo legible cuando el borrado en lote falló solo en parte (una línea por fallo). */
+function partialDeleteMessage(
+    total: number,
+    deletedCount: number,
+    failures: { generation: Generation; reason: string }[],
+): string {
+    const removed = deletedCount > 0 ? `Se eliminaron ${deletedCount} de ${total}. ` : "";
+    const failed = failures.length === 1 ? "1 generación" : `${failures.length} generaciones`;
+    return [
+        `${removed}No se pudo eliminar ${failed}:`,
+        ...failures.map(({ generation, reason }) => `• «${generation.documentName}»: ${reason}`),
+    ].join("\n");
+}
+
 export interface GenerationsPageProps {
     /** Abre el pipeline de una generación (la app decide la ruta). */
     onOpenExecution: (executionId: string) => void;
@@ -148,11 +162,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
         setDeleteError(
             total === 1
                 ? failures[0].reason
-                : [
-                      `${deletedIds.length > 0 ? `Se eliminaron ${deletedIds.length} de ${total}. ` : ""}` +
-                          `No se pudo eliminar ${failures.length === 1 ? "1 generación" : `${failures.length} generaciones`}:`,
-                      ...failures.map(({ generation, reason }) => `• «${generation.documentName}»: ${reason}`),
-                  ].join("\n"),
+                : partialDeleteMessage(total, deletedIds.length, failures),
         );
     };
 

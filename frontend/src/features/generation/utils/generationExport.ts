@@ -61,6 +61,15 @@ export function exportSectionCounts(generations: Generation[]): Record<string, n
     return counts;
 }
 
+/** Sin guiones al inicio ni al final. */
+function trimEdgeHyphens(value: string): string {
+    let start = 0;
+    let end = value.length;
+    while (start < end && value[start] === "-") start += 1;
+    while (end > start && value[end - 1] === "-") end -= 1;
+    return value.slice(start, end);
+}
+
 /** Nombre del documento sin extensión, acentos, espacios ni caracteres de ruta. */
 export function documentSlug(documentName: string): string {
     const slug = documentName
@@ -69,9 +78,9 @@ export function documentSlug(documentName: string): string {
         .replace(/\p{Diacritic}/gu, "")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
-        .slice(0, 60)
-        .replace(/^-+|-+$/g, "");
-    return slug || "documento";
+        .slice(0, 60);
+    const trimmed = trimEdgeHyphens(slug);
+    return trimmed || "documento";
 }
 
 const folderName = ({ documentName, id }: Generation) => `${documentSlug(documentName)}_${id.slice(0, 8)}`;

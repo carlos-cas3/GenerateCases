@@ -9,6 +9,7 @@ import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutl
 import { BaseCard } from '@/shared/components/BaseCard';
 import type { RecentExecution } from '../types';
 import { formatDateTime } from '@/shared/utils/formatDateTime';
+import { placeholderKeys } from '@/shared/utils/listKeys';
 import { StatusChip } from '@/shared/components/StatusChip';
 
 export interface RecentExecutionsCardProps {
@@ -43,8 +44,8 @@ export function RecentExecutionsCard({
     >
       {isLoading ? (
         <Box aria-busy="true" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          {Array.from({ length: Math.min(maxItems, 3) }).map((_, i) => (
-            <Skeleton key={i} variant="rounded" height={64} />
+          {placeholderKeys(Math.min(maxItems, 3), 'recent-skeleton').map((key) => (
+            <Skeleton key={key} variant="rounded" height={64} />
           ))}
         </Box>
       ) : errorMessage ? (

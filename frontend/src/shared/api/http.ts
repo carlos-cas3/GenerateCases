@@ -5,7 +5,14 @@
 import { getAccessToken } from "./accessToken";
 import { ApiError, isAbortError } from "./ApiError";
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+/** URL sin barras finales (equivalente a recortar las barras del final con una expresión regular). */
+function trimTrailingSlashes(url: string): string {
+    let end = url.length;
+    while (end > 0 && url[end - 1] === "/") end -= 1;
+    return url.slice(0, end);
+}
+
+const API_BASE_URL = trimTrailingSlashes(import.meta.env.VITE_API_URL ?? "");
 export const API_PREFIX = "/api/v1";
 
 export interface RequestOptions {

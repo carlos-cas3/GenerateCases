@@ -212,9 +212,14 @@
   border-radius: var(--tr-radius);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
   z-index: 60;
-  animation: traceability-pop-in 0.14s ease;
   max-height: min(480px, 70vh);
   overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .traceability-root .search-pop {
+    animation: traceability-pop-in 0.14s ease;
+  }
 }
 
 .traceability-root .search-pop-head {
@@ -548,7 +553,12 @@
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius);
   background: var(--tr-panel);
-  animation: traceability-drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .traceability-root .drawer {
+    animation: traceability-drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 .traceability-root .drawer-scroll {

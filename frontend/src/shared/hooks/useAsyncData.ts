@@ -171,7 +171,7 @@ export function useAsyncData<T>(
     const mutate = useCallback(
         (update: (previous: T) => T) => {
             setResult((prev) => {
-                if (!prev || prev.data === undefined) return prev;
+                if (prev?.data === undefined) return prev;
                 const data = update(prev.data);
                 if (cacheKey) cache.set(cacheKey, data);
                 return { ...prev, data };
