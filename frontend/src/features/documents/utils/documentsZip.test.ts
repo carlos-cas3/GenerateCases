@@ -55,7 +55,7 @@ describe('buildDocumentsZip', () => {
         ])
         expect(blob.type).toBe('application/zip')
         const entries = unzipSync(new Uint8Array(await blob.arrayBuffer()))
-        expect(Object.keys(entries).sort()).toEqual(['informe (2).txt', 'informe.txt'])
+        expect(Object.keys(entries).sort((a, b) => a.localeCompare(b))).toEqual(['informe (2).txt', 'informe.txt'])
         expect(new TextDecoder().decode(entries['informe.txt'])).toBe('primero')
         expect(new TextDecoder().decode(entries['informe (2).txt'])).toBe('segundo')
     })
