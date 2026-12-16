@@ -18,6 +18,13 @@ class AppError(Exception):
         super().__init__(self.message)
 
 
+class Unauthorized(AppError):
+    """Falta la clave de acceso Bearer o no coincide con `ACCESS_TOKEN` (F13-01)."""
+
+    code = "UNAUTHORIZED"
+    default_message = "Se requiere una clave de acceso válida."
+
+
 class DocumentNotFound(AppError):
     code = "DOCUMENT_NOT_FOUND"
     default_message = "El documento indicado no existe."

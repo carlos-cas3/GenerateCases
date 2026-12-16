@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
 
+    # Token Bearer compartido para el acceso SPA → API (F13-01). Ausente o vacío: auth
+    # desactivada. Solo vive en el servidor (dashboard de Render); nunca en `VITE_*` ni en el
+    # repo. No se reenvía al proveedor LLM (eso sigue siendo `LLM_API_KEY`).
+    access_token: SecretStr | None = None
+
     # `real`: P1–P6 reales, P7 stub (Fase 7). `stub`: las 7 simuladas
     # (arranque sin LLM/Supabase de resultados y tests del orquestador).
     pipeline_stages: PipelineStagesLiteral = "real"
@@ -170,10 +175,10 @@ class Settings(BaseSettings):
             raise ValueError(f"P1_STORY_DELIMITER_PATTERN es una regex inválida: {exc}") from exc
         return value
 
-    @field_validator("llm_api_key", "embeddings_api_key", mode="before")
+    @field_validator("llm_api_key", "embeddings_api_key", "access_token", mode="before")
     @classmethod
     def _empty_secret_as_none(cls, value: object) -> object:
-        """`LLM_API_KEY=` o `EMBEDDINGS_API_KEY=` vacías en `.env` equivalen a no tener clave."""
+        """`LLM_API_KEY=`, `EMBEDDINGS_API_KEY=` o `ACCESS_TOKEN=` vacías equivalen a no tener clave."""
         if isinstance(value, str) and not value.strip():
             return None
         return value

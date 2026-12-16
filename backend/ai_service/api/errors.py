@@ -21,6 +21,7 @@ from ai_service.core.errors import (
     PayloadTooLarge,
     StoredDocumentUnavailable,
     TestCaseNotFound,
+    Unauthorized,
     UnsupportedMediaType,
 )
 
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 _STATUS_BY_ERROR: dict[type[AppError], int] = {
     InvalidDocumentUpload: 400,
+    Unauthorized: 401,
     DocumentNotFound: 404,
     DocumentInUse: 409,
     GenerationNotFound: 404,

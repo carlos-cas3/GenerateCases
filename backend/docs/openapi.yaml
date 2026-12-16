@@ -11,6 +11,13 @@ info:
     `/openapi.json` y Swagger UI en `/docs`; este archivo es el contrato versionado en
     `docs/openapi.yaml`.
 
+    ## Acceso
+
+    Si el servidor define `ACCESS_TOKEN`, todas las operaciones salvo las de Health exigen
+    `Authorization: Bearer <token>` y responden `401 UNAUTHORIZED` sin él; además `/docs`,
+    `/redoc` y `/openapi.json` dejan de publicarse. Sin `ACCESS_TOKEN` la autenticación está
+    desactivada (desarrollo local).
+
     ## Alineación con la base de datos (`docs/database.md`)
 
     | Recurso API | Tabla(s) |
@@ -87,11 +94,14 @@ tags:
     description: Relaciones HU–RF–CP y validación de la cobertura.
   - name: Metrics
     description: Métricas de evaluación y hallazgos por generación.
+security:
+  - bearerAuth: []
 paths:
   /api/v1/health:
     get:
       tags: [Health]
       operationId: getHealth
+      security: []
       summary: Comprobar el estado del servicio
       responses:
         "200":
@@ -109,6 +119,7 @@ paths:
     get:
       tags: [Health]
       operationId: getHealthComponents
+      security: []
       summary: Consultar el diagnóstico de componentes del arranque
       description: |
         Devuelve el reporte construido una sola vez durante el arranque (`STARTUP_CHECKS`):
@@ -170,6 +181,8 @@ paths:
                 uploaded_at: "2026-10-25T12:00:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
@@ -193,6 +206,8 @@ paths:
                 $ref: "#/components/schemas/DocumentList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -210,6 +225,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Document"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/DocumentNotFound"
         "500":
@@ -227,6 +244,8 @@ paths:
       responses:
         "204":
           description: Documento eliminado.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/DocumentNotFound"
         "409":
@@ -299,6 +318,8 @@ paths:
                 format: binary
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/DocumentNotFound"
         "502":
@@ -364,6 +385,8 @@ paths:
                 completed_at: null
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/DocumentNotFound"
         "503":
@@ -413,6 +436,8 @@ paths:
                 $ref: "#/components/schemas/GenerationList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -459,6 +484,8 @@ paths:
                 created_at: "2026-10-25T12:05:00Z"
                 started_at: "2026-10-25T12:05:01Z"
                 completed_at: "2026-10-25T12:09:40Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -474,6 +501,8 @@ paths:
       responses:
         "204":
           description: Generación eliminada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "409":
@@ -511,6 +540,8 @@ paths:
                 $ref: "#/components/schemas/Generation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "409":
@@ -538,6 +569,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/GenerationId"
       responses:
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "501":
           description: SSE aún no implementado.
           content:
@@ -571,6 +604,8 @@ paths:
                 $ref: "#/components/schemas/UserStoryList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -595,6 +630,8 @@ paths:
                 $ref: "#/components/schemas/RequirementList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -620,6 +657,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClusterList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -650,6 +689,8 @@ paths:
                 $ref: "#/components/schemas/TestCaseList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -686,6 +727,8 @@ paths:
                   - { id: 6f7a8b9c-0d1e-4f2a-b3c4-d5e6f7a8b9c0, step_number: 2, action: Pulsar "Iniciar sesión", expected_result: Se muestra el panel principal }
                 requirements:
                   - { requirement_id: 3a4b5c6d-7e8f-4a1b-9c2d-3e4f5a6b7c8d, requirement_code: RF-001, relation_status: validated, validation_method: manual, validation_notes: null }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/TestCaseNotFound"
         "500":
@@ -726,6 +769,8 @@ paths:
                 $ref: "#/components/schemas/TraceabilityList"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/GenerationNotFound"
         "500":
@@ -876,6 +921,14 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Token compartido de acceso (`ACCESS_TOKEN` del servidor). Se envía como
+        `Authorization: Bearer <token>`. Si el servidor no define `ACCESS_TOKEN`, la
+        autenticación está desactivada y la cabecera se ignora.
   parameters:
     Limit:
       name: limit
@@ -934,6 +987,14 @@ components:
       example: requirement_coverage
 
   responses:
+    Unauthorized:
+      description: Falta la clave de acceso Bearer o no es válida (solo con `ACCESS_TOKEN` configurado).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: { code: UNAUTHORIZED, message: Se requiere una clave de acceso válida., details: {} }
     BadRequest:
       description: Parámetros, cuerpo o archivo inválidos.
       content:
