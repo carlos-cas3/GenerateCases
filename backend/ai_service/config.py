@@ -87,7 +87,13 @@ class Settings(BaseSettings):
     embeddings_provider: EmbeddingsProviderLiteral = "local"
     embeddings_model: str = Field(default="all-mpnet-base-v2", min_length=1)
     embeddings_api_key: SecretStr | None = None  # obligatoria para openai
+    # Opcional solo con `openai`: base URL de un gateway OpenAI-compatible (p. ej. OpenCode Go,
+    # que expone text-embedding-3-small); vacía = API de OpenAI.
+    embeddings_base_url: str | None = None
     embeddings_timeout_seconds: float = Field(default=60.0, gt=0)  # solo proveedores remotos
+    # Cabeceras HTTP extra del cliente de embeddings (objeto JSON en `EMBEDDINGS_EXTRA_HEADERS`),
+    # análogas a LLM_EXTRA_HEADERS (gateways OpenAI-compatibles que exigen cabecera de sesión).
+    embeddings_extra_headers: dict[str, str] = Field(default_factory=dict)
     clustering_algorithm: ClusteringAlgorithmLiteral = "hdbscan"
 
     # Configuración de P3 (embeddings en lotes). Ver Fase 5 (fase5.md, decisiones 3–5).
@@ -122,7 +128,8 @@ class Settings(BaseSettings):
     p6_max_cases_absolute: int = Field(default=50, gt=0)
 
     @field_validator(
-        "pipeline_stub_fail_at_stage", "pipeline_stop_after_stage", "llm_base_url", "llm_model", mode="before"
+        "pipeline_stub_fail_at_stage", "pipeline_stop_after_stage", "llm_base_url", "llm_model",
+        "embeddings_base_url", mode="before"
     )
     @classmethod
     def _empty_as_none(cls, value: object) -> object:
