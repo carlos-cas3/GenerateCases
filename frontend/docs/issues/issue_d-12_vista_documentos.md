@@ -813,7 +813,7 @@ Re-ejecutado en la rama `issue_d-12` (`a8b0270`), sin tocar el código:
 - ZIP con duplicados/acentos re-verificado con Node: mismos nombres que arriba (corregido
   `a_bc.pdf`).
 
-### Integración pendiente con main
+### Integración con main
 
 La rama nace de `aafa4d1`; `origin/main` ya está en `cd67e9b` (PR #95 d-02 y PR #96 d-11).
 `git merge-tree HEAD origin/main` reporta conflicto en
@@ -824,9 +824,45 @@ por `formatFileSize` en la línea del tamaño; luego repetir `npm run lint` y `n
 d-11 no rompe nada que use la vista `documents` (retiró `DifferenceValue` y `metricFormat`, sin
 consumidores en la feature).
 
+**Hecho (2026-12-15).** `git merge origin/main` (`cd67e9b`) sobre `7f806cb`: el único conflicto
+fue el bloque de imports de `DocumentUploadCard.tsx` (el resto se fusionó solo). Se conservó la
+versión de `main` (d-02) con `import { formatFileSize } from '@/shared/utils/formatFileSize';`
+junto a `BaseCard` y `formatFileSize(file.size)` en la línea del tamaño. `git diff origin/main`
+sobre ese archivo queda en el import, la línea del tamaño y la eliminación del `formatSize` local.
+
+`npm run lint` sobre el árbol fusionado:
+
+```
+> generatecases@0.0.0 lint
+> eslint .
+```
+
+(exit 0, sin avisos ni errores).
+
+`npm run build` sobre el árbol fusionado (exit 0):
+
+```
+✓ 830 modules transformed.
+dist/assets/HistoryRoute-Bw6RNPln.js            0.23 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-BYi18H2A.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-DvkkLQzi.js          0.32 kB │ gzip:   0.23 kB
+dist/assets/stageProgress-BOOAHrnY.js           8.70 kB │ gzip:   3.64 kB
+dist/assets/GenerationsRoute-CocnIqXk.js       14.53 kB │ gzip:   5.37 kB
+dist/assets/DocumentsRoute-G4Qp3qbj.js         17.30 kB │ gzip:   6.07 kB
+dist/assets/history-CxsOwWBZ.js                21.34 kB │ gzip:   7.22 kB
+dist/assets/index-zSlmuNtJ.js                  25.78 kB │ gzip:   9.22 kB
+dist/assets/generation-Dp870Nlr.js             31.49 kB │ gzip:   9.86 kB
+✓ built in 3.20s
+```
+
+(Extracto: el resto de los assets sale con el mismo nombre y tamaño que en el build de arriba.)
+
+Siguen siendo 830 módulos, pero el chunk de la vista se llama `DocumentsRoute-G4Qp3qbj.js` en lugar
+de `DocumentsRoute-CQiWRcGu.js`. Se comprobó que el contenido es el mismo: se reconstruyó `7f806cb`
+en un worktree aparte (vuelve a dar `CQiWRcGu`) y se compararon los dos chunks. La única línea
+distinta es el import de `./index-C7R_RM8b.js` → `./index-zSlmuNtJ.js`; `index` creció
+(23.34 → 25.78 kB) por d-02. El código de la vista no cambia; solo cambia el hash que hereda.
 ### Pendiente para la revisión
 
 - Revisión visual del responsable y paso a ✅ (solo él cierra el issue); la prueba contra el
   backend real queda en esa revisión.
-- Antes del merge: integrar `main` y resolver el conflicto de `DocumentUploadCard.tsx` descrito
-  arriba; repetir lint y build sobre el árbol fusionado.
