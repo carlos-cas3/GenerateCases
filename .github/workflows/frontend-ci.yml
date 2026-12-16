@@ -59,9 +59,9 @@ jobs:
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.sources=src
             -Dsonar.tests=src
-            -Dsonar.test.inclusions=src/**/*.test.{ts,tsx}
+            -Dsonar.test.inclusions=src/**/*.test.ts,src/**/*.test.tsx
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
-            -Dsonar.coverage.exclusions=src/main.tsx,src/**/*.d.ts,src/**/types.ts,src/**/index.ts,src/**/*Dto.ts,src/**/__fixtures__/**,src/**/mocks/**
+            -Dsonar.coverage.exclusions=src/main.tsx,src/**/*.d.ts,src/**/types.ts,src/**/index.ts,src/**/*Dto.ts,src/**/__fixtures__/**,src/**/mocks/**,src/**/*.test.ts,src/**/*.test.tsx,src/test/**
   deploy:
     name: Deploy frontend to Vercel
     needs: ci

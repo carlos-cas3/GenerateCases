@@ -399,7 +399,7 @@ describe('stageDetail: llamadas al modelo', () => {
         expect(p2?.summary).toBe('Ver detalle por lote')
         expect(p2?.unitHeader).toBe('Lote')
         expect(p2?.rows.map((r) => r.label)).toEqual(['Lote A', 'Lote 2'])
-        expect(Object.keys(p2?.rows[0] ?? {}).sort()).toEqual([
+        expect(Object.keys(p2?.rows[0] ?? {}).sort((a, b) => a.localeCompare(b))).toEqual([
             'attempts',
             'inputTokens',
             'label',

@@ -124,7 +124,7 @@ describe('generationExport: nombres y JSON', () => {
         })
         const folder = 'mi-documento_abcdef12'
         const files = generationFiles(gen, [CONFIG_SECTION, 'p1', 'p2'])
-        expect(Object.keys(files).sort()).toEqual([
+        expect(Object.keys(files).sort((a, b) => a.localeCompare(b))).toEqual([
             `${folder}/configuracion.json`,
             `${folder}/manifest.json`,
             `${folder}/p1.json`,
@@ -151,7 +151,7 @@ describe('generationExport: nombres y JSON', () => {
         expect(p1.llmRuns).toBeNull()
 
         const onlyStages = generationFiles(gen, ['p1'])
-        expect(Object.keys(onlyStages).sort()).toEqual([
+        expect(Object.keys(onlyStages).sort((a, b) => a.localeCompare(b))).toEqual([
             `${folder}/manifest.json`,
             `${folder}/p1.json`,
         ])
@@ -166,7 +166,7 @@ describe('generationExport: nombres y JSON', () => {
         const blob = await buildGenerationsZip([gen], [CONFIG_SECTION, 'p1'])
         expect(blob.type).toBe('application/zip')
         const entries = unzipSync(new Uint8Array(await blob.arrayBuffer()))
-        const names = Object.keys(entries).sort()
+        const names = Object.keys(entries).sort((a, b) => a.localeCompare(b))
         expect(names).toEqual([
             'mi-documento_abcdef12/configuracion.json',
             'mi-documento_abcdef12/manifest.json',
@@ -177,6 +177,6 @@ describe('generationExport: nombres y JSON', () => {
             expect(new TextDecoder().decode(entries[name])).toBe(content)
         }
         // El contenido de control también viaja comprimido y legible.
-        expect(strToU8('hola').length).toBe(4)
+        expect(strToU8('hola')).toHaveLength(4)
     })
 })
