@@ -19,10 +19,32 @@ GenerateCases/
 │   ├── src/                 # app, features, shared
 │   ├── docs/                # issues del frontend
 │   └── .env.example         # plantilla de variables de entorno del SPA
-├── docs/prototipos/         # prototipos de interfaz
+├── docs/
+│   ├── img/                 # capturas de la SPA usadas en este README
+│   └── prototipos/          # prototipos de interfaz
 ├── .github/workflows/       # CI del frontend (lint, build, tests, SonarCloud, deploy)
 └── vercel.json              # configuración de la SPA en Vercel (rewrites y cabeceras)
 ```
+
+---
+
+## Capturas de la SPA
+
+![Nueva generación](docs/img/captura-nueva-generacion.png)
+
+*Nueva generación: carga del documento, opción de agrupación semántica y generaciones recientes.*
+
+![Detalle de una generación](docs/img/captura-detalle-generacion.png)
+
+*Detalle de una generación: estado global, métricas del resultado (HU, RF y casos de prueba) y avance de las etapas P1–P6. Aquí P3 y P4 aparecen omitidas porque la generación se lanzó sin agrupación semántica.*
+
+![Resultados](docs/img/captura-resultados.png)
+
+*Resultados: listado paginado de generaciones con filtros por nombre, estado y clustering, y acciones para ver, descargar o eliminar.*
+
+![Documentos](docs/img/captura-documentos.png)
+
+*Documentos: listado paginado de los archivos subidos, con filtros por nombre y tipo, y acciones para ver, descargar o eliminar.*
 
 ---
 
@@ -207,6 +229,10 @@ Detalles que conviene saber si lo activas en local:
 - **Generar un token:** `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 - **Con `curl`** hay que añadir `-H "Authorization: Bearer <token>"` a todas las peticiones salvo las dos de health.
 - **Con el SPA:** al abrir, el SPA sondea `GET /api/v1/documents?limit=1`; si recibe `401` te lleva a **Configuración** y te pide la clave. Escribe el mismo valor que pusiste en `backend/.env`. Se guarda en `localStorage` del navegador (clave `testgen.access_token`), no se compila en el bundle y se puede borrar con «Salir» en Configuración. Un `401` posterior (p. ej. tras rotar el token en el backend) borra la clave y vuelve a pedirla.
+
+  ![Configuración: clave de acceso](docs/img/captura-acceso-clave.png)
+
+  *Vista de Configuración con la clave de acceso: es la pantalla que muestra el SPA cuando la API responde `401` (es decir, con `ACCESS_TOKEN` definido en el backend).*
 - **Si `/docs` te da 404** estando en local, es precisamente porque tienes `ACCESS_TOKEN` definido: vacíala en `backend/.env` y reinicia el backend para recuperar Swagger (la especificación estática sigue en `backend/docs/openapi.yaml`).
 - **Si el SPA se queda en «necesita clave» y no quieres lidiar con el token en local:** deja `ACCESS_TOKEN=` vacío en `backend/.env`, reinicia el backend y recarga el SPA. (Si tenías una clave guardada, pulsa «Salir» o límpiala.)
 - `ACCESS_TOKEN` nunca va en una variable `VITE_*` ni en el repositorio: solo vive en el servidor (`.env` local o dashboard de Render).
