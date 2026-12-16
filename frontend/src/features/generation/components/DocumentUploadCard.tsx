@@ -14,6 +14,7 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import { BaseCard } from '@/shared/components/BaseCard';
+import { formatFileSize } from '@/shared/utils/formatFileSize';
 import type { StartPhase } from '../hooks/useStartGeneration';
 
 const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'txt'] as const;
@@ -64,11 +65,6 @@ function validateFile(file: File, maxSizeMB: number): string | null {
   if (file.size === 0) return 'El archivo está vacío.';
   if (file.size > maxSizeMB * 1024 * 1024) return `El archivo supera el límite de ${maxSizeMB} MB.`;
   return null;
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function DocumentUploadCard({
@@ -203,7 +199,7 @@ export function DocumentUploadCard({
                 {file.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {getExtension(file.name).toUpperCase()} · {formatSize(file.size)}
+                {getExtension(file.name).toUpperCase()} · {formatFileSize(file.size)}
               </Typography>
             </Box>
             <Tooltip title="Reemplazar archivo">

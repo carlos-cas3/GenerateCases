@@ -87,6 +87,37 @@ export async function request<T>(
 }
 
 /**
+ * `GET` de un archivo binario (p. ej. la descarga de un documento). Si la respuesta no es 2xx,
+ * el backend responde JSON con el formato de error común y se lanza `ApiError` igual que en
+ * `request`; un `AbortError` se relanza sin envolver.
+ */
+export async function requestBlob(
+    path: string,
+    { signal }: { signal?: AbortSignal } = {},
+): Promise<Blob> {
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, {
+            method: "GET",
+            signal,
+            headers: { Accept: "*/*" },
+        });
+    } catch (error) {
+        if (isAbortError(error)) throw error;
+        throw new ApiError(0, "NETWORK_ERROR", "No se pudo conectar con el servidor.");
+    }
+
+    if (!response.ok) throw toApiError(response.status, await readJson(response));
+    try {
+        return await response.blob();
+    } catch (error) {
+        // La conexión se cortó a mitad del cuerpo.
+        if (isAbortError(error)) throw error;
+        throw new ApiError(0, "NETWORK_ERROR", "No se pudo conectar con el servidor.");
+    }
+}
+
+/**
  * `POST` multipart a la API. Sin `Content-Type`: el navegador lo fija con su `boundary`.
  * Mismos errores que `request`; aquí no hay reintentos, el llamador muestra el error.
  */

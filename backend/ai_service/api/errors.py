@@ -19,6 +19,7 @@ from ai_service.core.errors import (
     GenerationNotFound,
     InvalidDocumentUpload,
     PayloadTooLarge,
+    StoredDocumentUnavailable,
     TestCaseNotFound,
     UnsupportedMediaType,
 )
@@ -36,6 +37,8 @@ _STATUS_BY_ERROR: dict[type[AppError], int] = {
     PayloadTooLarge: 413,
     UnsupportedMediaType: 415,
     FeatureNotImplemented: 501,
+    # Storage no devolvió el archivo (objeto ausente o proveedor caído): falla aguas arriba.
+    StoredDocumentUnavailable: 502,
 }
 
 # Errores HTTP del framework (rutas inexistentes, métodos no permitidos, etc.).

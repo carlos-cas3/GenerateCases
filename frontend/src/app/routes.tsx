@@ -6,6 +6,7 @@ import type { RouteObject } from "react-router-dom";
 import { AppShell } from "./AppShell";
 import { GenerationRoute } from "./GenerationRoute";
 import {
+    DocumentsRoute,
     ExecutionDetailRoute,
     ExecutionRoute,
     GenerationsRoute,
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
                 path: ROUTES.resultDetail,
                 element: withSuspense(<ExecutionDetailRoute />),
             },
+            { path: ROUTES.documents, element: withSuspense(<DocumentsRoute />) },
             // URLs anteriores: redirigen a su equivalente, antes del comodín.
             {
                 path: LEGACY_ROUTES.generationList,

@@ -1,4 +1,4 @@
-"""Casos de uso de documentos: subir, consultar, listar y eliminar."""
+"""Casos de uso de documentos: subir, consultar, listar, descargar y eliminar."""
 
 import hashlib
 import logging
@@ -116,6 +116,14 @@ class DocumentsService:
         if record is None:
             raise DocumentNotFound()
         return to_document(record)
+
+    async def download(self, document_id: UUID) -> tuple[DocumentRecord, bytes]:
+        """Registro y bytes del archivo original. `StoredDocumentUnavailable` sube al handler (502)."""
+        record = await self._documents.get_by_id(document_id)
+        if record is None:
+            raise DocumentNotFound()
+        data = await self._storage.download(record.storage_path)
+        return record, data
 
     async def delete(self, document_id: UUID) -> None:
         """Elimina el documento solo si ninguna generación (activa o final) depende de él."""

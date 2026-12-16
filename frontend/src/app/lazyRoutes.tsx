@@ -21,3 +21,7 @@ export const HistoryRoute = lazy(() =>
 export const ExecutionDetailRoute = lazy(() =>
     import("./ExecutionDetailRoute").then((m) => ({ default: m.ExecutionDetailRoute })),
 );
+
+export const DocumentsRoute = lazy(() =>
+    import("./DocumentsRoute").then((m) => ({ default: m.DocumentsRoute })),
+);
