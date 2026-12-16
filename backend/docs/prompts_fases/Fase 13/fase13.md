@@ -50,7 +50,7 @@ F13-01 (control de acceso + vista de Configuración).
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 17 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | 🔲 pendiente | 2026-12-15 | — |
+| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 17 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | 🟡 implementado, pendiente de revisión (rama `seguridad/f13-01-autenticacion-api-token`) | 2026-12-15 | — |
 
 ## 4. Decisiones de la fase
 
