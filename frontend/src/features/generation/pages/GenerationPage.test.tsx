@@ -1,0 +1,204 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecentExecution } from '../types'
+
+const mocks = vi.hoisted(() => ({
+    reloadRecent: vi.fn(),
+    start: vi.fn(),
+    cancel: vi.fn(),
+    dismissNotice: vi.fn(),
+    recent: {
+        executions: [] as RecentExecution[],
+        isLoading: false,
+        error: undefined as string | undefined,
+    },
+    startState: {
+        phase: 'idle' as 'idle' | 'uploading' | 'creating' | 'cancelling',
+        error: undefined as string | undefined,
+        notice: undefined as { severity: 'info' | 'warning'; message: string } | undefined,
+    },
+    handlers: {
+        onStarted: undefined as (() => void) | undefined,
+        onRegistered: undefined as (() => void) | undefined,
+    },
+}))
+
+vi.mock('../hooks/useRecentExecutions', () => ({
+    useRecentExecutions: () => ({
+        executions: mocks.recent.executions,
+        isLoading: mocks.recent.isLoading,
+        error: mocks.recent.error,
+        reload: mocks.reloadRecent,
+    }),
+}))
+
+vi.mock('../hooks/useStartGeneration', () => ({
+    useStartGeneration: (
+        onStarted?: () => void,
+        onRegisteredAfterCancel?: () => void,
+    ) => {
+        mocks.handlers.onStarted = onStarted
+        mocks.handlers.onRegistered = onRegisteredAfterCancel
+        return {
+            start: mocks.start,
+            cancel: mocks.cancel,
+            phase: mocks.startState.phase,
+            isCreating: mocks.startState.phase === 'uploading' || mocks.startState.phase === 'creating',
+            error: mocks.startState.error,
+            notice: mocks.startState.notice,
+            dismissNotice: mocks.dismissNotice,
+        }
+    },
+}))
+
+import { GenerationPage } from './GenerationPage'
+
+const makeRecent = (id: string, overrides: Partial<RecentExecution> = {}): RecentExecution => ({
+    id,
+    documentName: `${id}.pdf`,
+    createdAt: '2026-01-15T10:30:00Z',
+    status: 'completed',
+    ...overrides,
+})
+
+const makeFile = (name = 'historia.pdf') => new File(['contenido'], name, { type: 'application/pdf' })
+
+describe('GenerationPage', () => {
+    beforeEach(() => {
+        mocks.reloadRecent.mockReset()
+        mocks.start.mockReset()
+        mocks.start.mockResolvedValue(null)
+        mocks.cancel.mockReset()
+        mocks.dismissNotice.mockReset()
+        mocks.recent.executions = []
+        mocks.recent.isLoading = false
+        mocks.recent.error = undefined
+        mocks.startState.phase = 'idle'
+        mocks.startState.error = undefined
+        mocks.startState.notice = undefined
+        mocks.handlers.onStarted = undefined
+        mocks.handlers.onRegistered = undefined
+    })
+
+    it('renderiza el encabezado, la carga de recientes y el formulario deshabilitado', () => {
+        mocks.recent.isLoading = true
+        const { container } = render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getByRole('heading', { name: 'Generación de casos de prueba' })).toBeInTheDocument()
+        expect(screen.getByText(/La nueva generación aparecerá en/)).toBeInTheDocument()
+        expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(3)
+        expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
+    })
+
+    it('muestra las generaciones recientes y abre su detalle', async () => {
+        const user = userEvent.setup()
+        const onOpenExecution = vi.fn()
+        mocks.recent.executions = [makeRecent('r1'), makeRecent('r2')]
+        render(<GenerationPage onOpenExecution={onOpenExecution} />)
+
+        expect(screen.getByText('r1.pdf')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Ver detalles de r1.pdf' }))
+        expect(onOpenExecution).toHaveBeenCalledWith('r1')
+    })
+
+    it('avisa de una generación en curso, bloquea el envío y permite abrirla', async () => {
+        const user = userEvent.setup()
+        const onOpenExecution = vi.fn()
+        mocks.recent.executions = [
+            makeRecent('r1', { status: 'in_progress', documentName: 'en-curso.pdf' }),
+        ]
+        render(<GenerationPage onOpenExecution={onOpenExecution} />)
+
+        expect(
+            screen.getByText(/Hay una generación en curso \(«en-curso\.pdf»\)/),
+        ).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Ver generación' }))
+        expect(onOpenExecution).toHaveBeenCalledWith('r1')
+
+        await user.upload(screen.getByLabelText('Seleccionar documento'), makeFile())
+        expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
+    })
+
+    it('envía el archivo y la agrupación semántica configurada', async () => {
+        const user = userEvent.setup()
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        const file = makeFile('historia.pdf')
+        await user.upload(screen.getByLabelText('Seleccionar documento'), file)
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit).toBeEnabled()
+        await user.click(submit)
+        expect(mocks.start).toHaveBeenCalledWith({ file, semanticGrouping: true })
+
+        await user.click(screen.getByRole('switch', { name: 'Agrupación semántica' }))
+        await user.click(screen.getByRole('button', { name: 'Generar casos de prueba' }))
+        expect(mocks.start).toHaveBeenLastCalledWith({ file, semanticGrouping: false })
+    })
+
+    it('pasa la fase y la cancelación al formulario', async () => {
+        const user = userEvent.setup()
+        mocks.startState.phase = 'uploading'
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        await user.upload(screen.getByLabelText('Seleccionar documento'), makeFile())
+        expect(screen.getByText('Subiendo documento…')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Cancelar la generación en curso' }))
+        expect(mocks.cancel).toHaveBeenCalledTimes(1)
+    })
+
+    it('muestra el error y el aviso del arranque y descarta el aviso', async () => {
+        const user = userEvent.setup()
+        mocks.startState.error = 'Error del servidor. Inténtalo de nuevo.'
+        mocks.startState.notice = { severity: 'warning', message: 'Aviso de arranque' }
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getByText('Error del servidor. Inténtalo de nuevo.')).toBeInTheDocument()
+        const message = screen.getByText('Aviso de arranque')
+        expect(message).toBeInTheDocument()
+        const alert = message.closest('.MuiAlert-root') as HTMLElement
+        await user.click(within(alert).getByRole('button', { name: 'Close' }))
+        expect(mocks.dismissNotice).toHaveBeenCalledTimes(1)
+    })
+
+    it('muestra el error de recientes y permite reintentar', async () => {
+        const user = userEvent.setup()
+        mocks.recent.error = 'No se pudieron cargar las generaciones recientes.'
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        expect(
+            screen.getByText('No se pudieron cargar las generaciones recientes.'),
+        ).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+        expect(mocks.reloadRecent).toHaveBeenCalledTimes(1)
+    })
+
+    it('recarga recientes al iniciar o registrar y bloquea el envío mientras refresca', async () => {
+        const user = userEvent.setup()
+        mocks.recent.executions = [makeRecent('r1')]
+        const { rerender } = render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        await user.upload(screen.getByLabelText('Seleccionar documento'), makeFile())
+        expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeEnabled()
+
+        act(() => {
+            mocks.handlers.onStarted?.()
+        })
+        expect(mocks.reloadRecent).toHaveBeenCalledTimes(1)
+        await waitFor(() =>
+            expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled(),
+        )
+
+        mocks.recent.executions = [makeRecent('r2'), makeRecent('r1')]
+        rerender(<GenerationPage onOpenExecution={vi.fn()} />)
+        expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeEnabled()
+
+        act(() => {
+            mocks.handlers.onRegistered?.()
+        })
+        expect(mocks.reloadRecent).toHaveBeenCalledTimes(2)
+        await waitFor(() =>
+            expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled(),
+        )
+    })
+})
