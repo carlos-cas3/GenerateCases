@@ -154,6 +154,9 @@ export function DocumentsTableCard({
     const pageSelectedCount = rows.filter(isSelected).length;
     const allPageSelected = rows.length > 0 && pageSelectedCount === rows.length;
     const multiSelection = isMultiSelection(selected);
+    // Mientras hay una descarga en curso, los demás botones Descargar quedan deshabilitados (gris),
+    // igual que la guarda `busy` del hook que ignora un segundo clic: el clic no puede "desaparecer".
+    const downloadInProgress = downloadingIds.length > 0;
 
     return (
         <BaseCard
@@ -354,7 +357,8 @@ export function DocumentsTableCard({
                                                                 )
                                                             }
                                                             color="primary"
-                                                            disabled={downloading}
+                                                            disabled={downloadInProgress}
+                                                            disabledReason={downloading ? undefined : "Hay una descarga en curso"}
                                                             onClick={() => onDownloadRequest(actionTargets)}
                                                         />
                                                         <ActionButton

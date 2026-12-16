@@ -1,18 +1,22 @@
 # Issue d-12-v2 — Documentos: filtros arriba, acciones como las otras tablas, vista previa y descarga por fila
 
-> **Estado:** 🟡 implementado, pendiente de revisión (redactado e implementado el 2026-12-15; detalle en §13)
-> **Rama:** este `.md` vive en `issue_d-12`, junto a `issue_d-12_vista_documentos.md` (base
-> `81d1482`, con `main` ya integrado en `4d8f571`). d-12 aún no está fusionado a `main`:
-> implementar en una rama nueva desde `issue_d-12` (p. ej. `issue_d-12-v2`); si d-12 se
-> fusiona antes, partir de `main`. Quien implementa commitea/empuja antes de devolver (§7.1).
+> **Estado:** 🟡 implementado, pendiente de revisión visual del responsable (redactado e
+> implementado el 2026-12-15; revisión de código y prueba offline con mock sin bloqueantes el
+> 2026-12-15; detalle en §13)
+> **Rama:** el `.md` nació en `issue_d-12`, junto a `issue_d-12_vista_documentos.md` (base
+> `81d1482`, con `main` ya integrado en `4d8f571`), y la implementación y esta versión del
+> `.md` viven en `issue_d-12-v2`, empujada a `origin/issue_d-12-v2` (commits `ada0389`,
+> `c4c99da` y docs `308a40c`). Ni d-12 ni d-12-v2 están fusionados a `main` (`cd67e9b`): el
+> árbol de trabajo se queda en `issue_d-12-v2` para la prueba local del responsable.
 > **Numeración:** d-12-v2 es la segunda iteración de la vista «Documentos» definida en d-12
 > (`issue_d-12_vista_documentos.md`). NO consume d-13 ni ningún número nuevo de la serie.
 > Comprobado el 2026-12-15 en todas las ramas remotas (`git ls-tree` de cada `origin/*`): no
 > existe ningún `issue_d-12-v2`. Relacionados en GitHub: **#46** (OPEN, «Reutilizar documento
 > subido con otra configuración»: fuera de alcance) y **#23** (CLOSED, descargas de la interfaz
 > anterior: fuera de alcance).
-> **Prioridad:** media · **Depende de:** d-12 (implementación en `issue_d-12`, `81d1482`,
-> pendiente de revisión/merge; no bloquea si se trabaja sobre esa rama) · **Tipo:** frontend
+> **Prioridad:** media · **Depende de:** d-12 (implementación en `issue_d-12`, commits
+> `03e77df` backend y `fce876c` frontend, pendiente de revisión/merge; d-12-v2 parte de esa
+> rama) · **Tipo:** frontend
 > (presentación, filtros y lógica de vista; sin backend nuevo ni dependencias nuevas)
 > **Nota de uso:** §2 y §5 son la recolección hecha al redactar, con refs verificadas sobre
 > `issue_d-12` (`81d1482`) el 2026-12-15. Quien implementa contrasta §2 con el árbol vivo antes
@@ -36,8 +40,8 @@ Seis ajustes sobre la vista «Documentos» entregada en d-12, pedidos por el res
    selección y la de una fila no marcada solo sobre esa fila; la vista previa se bloquea con
    2 o más seleccionados.
 5. **Descarga individual con estado solo en la fila activa**: al descargar un archivo, solo su
-   icono muestra spinner/queda deshabilitado; los demás iconos de descarga de la columna no
-   cambian.
+   icono muestra spinner; mientras dura la descarga, los botones Descargar de las demás filas
+   quedan deshabilitados (grises) y no aceptan clic (D-7, pedido del responsable el 2026-12-15).
 6. **Vista previa del contenido** en la columna de acciones (icono «Ver»): modal con el texto
    de TXT, el visor nativo para PDF y texto extraído para DOCX (o un mensaje claro si no se
    puede leer), para verificar lo que se va a descargar. Recomendación técnica en §5.5 y O-1.
@@ -130,9 +134,9 @@ Refs verificadas sobre `issue_d-12` (`81d1482`) el 2026-12-15.
 5. La vista previa se ofrece como icono «Ver» en la columna de acciones, se deshabilita con 2 o
    más seleccionadas (tooltip explicativo) y abre un modal con el contenido de TXT, PDF o DOCX,
    con estados de carga y error.
-6. Al descargar un solo archivo, solo el botón de esa fila muestra spinner y queda
-   deshabilitado; los demás iconos de descarga de la columna permanecen iguales y la guarda de
-   doble clic sigue activa.
+6. Al descargar un solo archivo, solo el botón de esa fila muestra spinner; los demás iconos de
+   descarga de la columna quedan deshabilitados en gris mientras dura la descarga y la guarda
+   de doble clic sigue activa.
 7. `npm run lint` y `npm run build` verdes; checklist manual §7 ejecutado (o anotado lo que no
    se pudo ejecutar en navegador) en §13.
 8. Sin cambios en backend, contrato ni dependencias; diff acotado a §6.
@@ -266,18 +270,19 @@ Refs verificadas sobre `issue_d-12` (`81d1482`) el 2026-12-15.
   - al terminar (en `finally`): limpiar `activeIds` y `isDownloading` como hoy (`:73-77`);
   - conservar la ref `busy` como guarda de doble clic (`:31`, `:37`) y devolver
     `activeIds`/`isDownloading` en el hook (`:80`).
-- `DocumentsPage` pasa a `DocumentsTableCard` los ids activos (o una función
-  `isDownloading(document.id)`), no el booleano global. En cada fila, el `ActionButton` de
-  Descargar:
-  - recibe `disabled={isDownloading(document.id)}` (solo su id);
+- `DocumentsPage` pasa a `DocumentsTableCard` los ids activos, no el booleano global. En cada
+  fila, el `ActionButton` de Descargar:
+  - queda deshabilitado mientras haya una descarga en curso (`downloadingIds.length > 0`): la
+    fila activa lo está por ser la que descarga y las demás se ven en gris con tooltip «Hay una
+    descarga en curso» (D-7), para que el clic no se ignore en silencio;
   - mientras es la activa muestra `<CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />`
     en lugar del `FileDownloadOutlinedIcon` (patrón `GenerationListCard.tsx:150-154`), con
     tooltip «Descargando…» y `aria-label` `Descargando ${document.filename}`;
-  - las demás filas conservan el icono normal y no cambian de estado.
-- En descarga múltiple (2+ destinos), solo los ids de los targets quedan activos mientras se
-  arma el ZIP; el botón del diálogo sigue usando `isDownloading` para mostrar «Descargando…»
-  (`ConfirmDownloadDocumentsDialog.tsx`, sin cambios). Con un solo archivo, solo esa fila
-  cambia. No se deshabilita toda la columna.
+  - las demás filas conservan su icono normal (no cambian el `aria-label` ni muestran spinner).
+- En descarga múltiple (2+ destinos), los ids de los targets son los que muestran spinner
+  mientras se arma el ZIP y el resto de filas queda en gris (D-7); el botón del diálogo sigue
+  usando `isDownloading` para mostrar «Descargando…» (`ConfirmDownloadDocumentsDialog.tsx`, sin
+  cambios).
 - El estado de vista previa (si se muestra spinner en el botón Ver) es independiente del de
   descarga; no debe afectar a los iconos de las demás filas.
 
@@ -338,8 +343,9 @@ Refs verificadas sobre `issue_d-12` (`81d1482`) el 2026-12-15.
 | D-2 | Quitar el contador «N documentos»/«X de N» junto al buscador; la paginación es el único conteo visible. |
 | D-3 | Acciones de fila como Resultados/Historial: sin botones «Descargar (N)» ni «Eliminar (N)»; la acción de fila hereda la selección si la fila está marcada; vista previa bloqueada con 2+ seleccionadas. |
 | D-4 | Buscador y filtros en una tarjeta propia arriba de la tabla, armonizados con las otras vistas. |
-| D-5 | Descarga individual: solo el icono de la fila activa muestra spinner/deshabilitado; los demás no cambian. |
+| D-5 | Descarga individual: solo el icono de la fila activa muestra spinner; los demás no muestran spinner (su deshabilitado en gris se rige por D-7). |
 | D-6 | Añadir acción «Ver»/vista previa en la columna de acciones para revisar el contenido antes de descargar. |
+| D-7 | Durante una descarga en curso, los botones Descargar de las demás filas quedan deshabilitados (grises) con tooltip «Hay una descarga en curso»; solo la fila activa muestra spinner. Pedido del responsable el 2026-12-15 tras la revisión de d-12-v2. |
 
 ## 6. Archivos que cambian
 
@@ -423,9 +429,10 @@ revisión; anotar resultados en §13):
      lista; «Cerrar» funciona.
    - «Descargar» del pie (O-5) descarga el original y cierra; «Cerrar» no descarga.
 6. **Descarga individual**: al pulsar Descargar en una fila, SOLO ese icono muestra el spinner
-   y queda deshabilitado; los demás iconos de descarga de la columna siguen iguales y
-   habilitados; el doble clic no lanza dos peticiones (contar en Network/mock); al terminar
-   vuelve el icono y se ve el snackbar de siempre; el 404/502 se comporta como en d-12.
+   y queda deshabilitado; mientras dura la descarga, los botones Descargar de las demás filas
+   se ven deshabilitados (grises) con tooltip «Hay una descarga en curso» y no aceptan clic
+   (D-7); el doble clic no lanza dos peticiones (contar en Network/mock); al terminar vuelve el
+   icono y se ve el snackbar de siempre; el 404/502 se comporta como en d-12.
 7. **Descarga múltiple/regresión**: con 2+ seleccionadas el ZIP sigue funcionando (diálogo,
    nombres duplicados, fallo parcial O-3); durante el ZIP solo los targets muestran estado y
    el diálogo muestra «Descargando…»; carga/vacío/error+Reintentar, aviso >100, borrado
@@ -504,8 +511,8 @@ Leyenda: [x] verificado con la evidencia de §13.
 - [x] Acciones de fila con `actionTargets`: sin «Descargar (N)»/«Eliminar (N)»; lote desde la
       fila marcada, fila sola si no está marcada; tooltips/aria-labels de lote; «Ver»
       single-only deshabilitado con 2+ seleccionadas.
-- [x] Descarga individual: solo la fila activa muestra spinner/deshabilitado; demás iconos
-      iguales; guarda de doble clic y estado del diálogo de lote intactos.
+- [x] Descarga individual: solo la fila activa muestra spinner; demás iconos deshabilitados en
+      gris durante la descarga (D-7); guarda de doble clic y estado del diálogo de lote intactos.
 - [x] Vista previa TXT/PDF/DOCX (o error claro en DOCX inválido) con modal, estados
       carga/error/reintentar, 404/502, aborto y limpieza de object URL, sin dependencias nuevas.
 - [x] `npm run lint` y `npm run build` verdes; checklist manual §7 ejecutado y anotado en §13.
@@ -608,9 +615,10 @@ diálogos `Confirm*` y `DocumentTypeIcon.tsx` → 0 archivos.
   tiene texto en sus párrafos.» (DOCX).
 - **«Descargar» del pie**: se deshabilita mientras ese documento se descarga.
 - **Sin spinner en «Ver»**: la carga se ve dentro del modal (§5.4 lo dejaba como opcional).
-- **Descarga en curso y otra fila**: los demás iconos siguen habilitados (D-5); si se pulsa otro
-  mientras hay una descarga en curso, la guarda `busy` lo ignora en silencio (igual que antes
-  ignoraba el doble clic). A considerar en la revisión si se quiere un aviso.
+- **Descarga en curso y otra fila**: tras la revisión se aplicó D-7: los demás botones Descargar
+  quedan deshabilitados (grises) con tooltip «Hay una descarga en curso» mientras
+  `downloadingIds.length > 0`; la guarda `busy` del hook se conserva como última red ante el
+  doble clic. Ver «Revisión del agente y ajuste posterior».
 - **«Ver» con selección oculta por el filtro**: cuenta toda la selección (`selected.length >= 2`),
   igual que Resultados/Historial.
 - El aviso `> 100` se dejó tal cual («La búsqueda solo cubre los mostrados.»), como pedía §5.1.
@@ -700,7 +708,8 @@ TXT con 502; las peticiones se contaron en el mock. Resultado: **38/38 OK**, sin
 6. ✅ Al descargar `lento.txt` con doble clic: solo esa fila tiene spinner y está deshabilitada
    (`aria-label` «Descargando lento.txt»), las demás no cambian; el mock contó **1** petición.
    Pulsar otra fila durante la descarga no generó petición (guarda `busy`). Al terminar vuelve el
-   icono y aparece «Descarga iniciada: lento.txt».
+   icono y aparece «Descarga iniciada: lento.txt». (Con el ajuste D-7, las demás filas quedan
+   deshabilitadas en gris durante la descarga; ver «Revisión del agente y ajuste posterior».)
 7. ✅ (parcial) ZIP de 2 desde el diálogo: se guarda `documentos_2_<fecha>.zip`, el diálogo se
    cierra y solo las filas destino pueden mostrar estado. No se repitieron en este humo los
    nombres duplicados, el fallo parcial O-3, el borrado 204/404/409 ni la topbar (sin cambios en
@@ -708,11 +717,24 @@ TXT con 502; las peticiones se contaron en el mock. Resultado: **38/38 OK**, sin
 8. ✅ Diff acotado a §6 (ver «Archivos tocados»).
 9. ✅ Lint y build arriba.
 
+### Revisión del agente y ajuste posterior (2026-12-15)
+
+Revisión de código y prueba offline con mock (dist real de la rama `issue_d-12-v2`, mismo origen,
+Chrome headless): sin bloqueantes en §7; único ajuste pedido por el responsable: deshabilitar en
+gris los demás botones Descargar mientras hay una descarga en curso (D-7). Implementado en
+`DocumentsTableCard.tsx` (`downloadInProgress = downloadingIds.length > 0` +
+`disabledReason` «Hay una descarga en curso»). `npm run lint` y `npm run build` verdes
+(834 módulos; `DocumentsRoute-BU2tkCHu.js` 24.73 kB, `index-Cjh2xEnX.js` 25.78 kB). Verificado
+con el mock: con `lento.txt` en curso todas las filas quedan deshabilitadas (color
+`rgba(0, 0, 0, 0.26)`), la activa con spinner («Descargando lento.txt») y las demás con tooltip
+«Hay una descarga en curso»; el clic en una deshabilitada no genera petición; al terminar
+vuelven a `rgb(52, 89, 184)` y habilitadas; en lote ZIP solo los destinos muestran spinner y el
+resto queda en gris. En la revisión offline también se verificaron borrado mixto 204/409 y ZIP
+con fallo parcial. Cambios sin commit: quedan en el árbol de `issue_d-12-v2` para la prueba
+local del responsable.
+
 ### Pendiente para la revisión
 
-- Revisión visual del responsable (colores, espaciados y aspecto del modal) y paso a ✅; el humo
-  verificó DOM, estados y peticiones, no la apariencia.
-- No ejecutado: contra el backend real; con teclado/lector de pantalla; en móvil (PDF embebido);
-  borrado mixto/409 y regresiones de ZIP del punto 7.
-- Decidir si hace falta un aviso al pulsar otra descarga mientras una está en curso (hoy se
-  ignora en silencio).
+- Revisión visual del responsable (colores, espaciados y aspecto del modal) y paso a ✅; las
+  pruebas de este documento verificaron DOM, estados y peticiones, no la apariencia.
+- No ejecutado: contra el backend real; con teclado/lector de pantalla; en móvil (PDF embebido).
