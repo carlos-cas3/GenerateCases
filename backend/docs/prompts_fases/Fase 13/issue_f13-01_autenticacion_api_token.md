@@ -1,7 +1,8 @@
 # Issue F13-01 — Acceso a la API con token Bearer compartido y vista de Configuración en el SPA
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-15, rama
-> `seguridad/f13-01-autenticacion-api-token`; ver §11).
+> **Estado:** ✅ revisado y cerrado (2026-12-15, rama
+> `seguridad/f13-01-autenticacion-api-token`): revisión de cierre del agente + revisión
+> manual y confirmación del responsable — ver §11.
 > **Prioridad:** alta — la API desplegada en Render hoy es pública sin autenticación:
 > cualquiera con la URL puede leer/borrar documentos y resultados y gastar los tokens de la
 > api-key del LLM. La api-key en sí no está expuesta (ver §1.1); el hueco es el acceso.
@@ -581,8 +582,8 @@ No bloqueantes (fuera de este issue; semillero F13 §5):
       verde; `npm run build` y `npm run lint` verdes; checklist manual de §6 ejecutado.
 - [x] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`,
       `ai_service/pipeline/**`, `config_snapshot` ni clientes del proveedor.
-- [x] Fila F13-01 de `fase13.md` §3 actualizada a 🟡 y §11 con fecha, archivos tocados,
-      output real de pytest/build/lint y desviaciones.
+- [x] Fila F13-01 de `fase13.md` §3 actualizada a 🟡 y luego a ✅ al cierre, y §11 con fecha,
+      archivos tocados, output real de pytest/build/lint, desviaciones y «Revisión y cierre».
 
 ---
 
@@ -770,3 +771,31 @@ Orden de §6: desplegar backend y SPA de esta rama (sin `ACCESS_TOKEN` todo sigu
 (`python -c "import secrets; print(secrets.token_urlsafe(32))"`), confirmar que
 `FRONTEND_ORIGINS` tiene el origen exacto de Vercel y compartir la clave. Nada en Vercel:
 no hay variables `VITE_*` nuevas.
+
+### Revisión y cierre (2026-12-15)
+
+Revisión de cierre del agente en sesión nueva sobre la rama (commits `d42c805` backend,
+`a721bfe` frontend, `770649a` docs; base `main` `d679e67`, fast-forward sin conflictos contra
+`main` verificado con `git merge-tree`):
+
+- Suite re-ejecutada: focalizada (§6) 101 passed; completa 949 passed, 15 deselected.
+- Frontend: `npm run build` y `npm run lint` verdes (exit 0).
+- Diff auditado: solo archivos de §5 más los 2 extras declarados en la desviación 1; «No
+  tocar» con diff vacío; tests existentes solo con casos añadidos.
+- Prueba viva con uvicorn y `ACCESS_TOKEN` (Supabase dummy): `/api/v1/health` → 200;
+  `/api/v1/health/components` → 200 sin cabecera y sin filtrar el token; `documents`,
+  `generations` y `results` sin cabecera, con esquema distinto o token sin esquema → 401 con
+  el cuerpo común; `/docs`, `/redoc`, `/openapi.json` → 404; preflight `OPTIONS` con
+  `Access-Control-Request-Headers: authorization` → 200 y `Authorization` en
+  `access-control-allow-headers`; `Bearer` válido supera la autenticación.
+- Prosa de §11 cotejada contra el árbol vivo: sin contradicciones. Las desviaciones 1–8
+  quedan registradas; sin observaciones bloqueantes.
+- Revisión manual del responsable en local (2026-12-15): confirmó en chat que funciona
+  («ya está, ya funciona») sobre esta rama con Vite y backend local.
+- Pendiente operativo posterior al merge (manual del responsable, no ejecutado a la fecha de
+  cierre): mergear la rama a `main`, esperar los despliegues de Render y del workflow
+  `Frontend CI/CD`, y **después** definir `ACCESS_TOKEN` en Render (generar con
+  `python -c "import secrets; print(secrets.token_urlsafe(32))"`), confirmar que
+  `FRONTEND_ORIGINS` tiene el origen exacto de Vercel y comprobar en producción
+  `/api/v1/documents` → 401 y `/api/v1/health` → 200. Rotación: cambiar el valor en Render
+  (reinicia el servicio) y compartir la clave nueva; el SPA la pide de nuevo sin redeploy.
