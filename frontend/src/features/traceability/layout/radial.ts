@@ -117,37 +117,61 @@ function groupItem(
     };
 }
 
-function buildItems(
-    links: NeighborLink[],
-    expanded: ReadonlySet<string>,
-    summaryFor: SummaryResolver,
-): RenderItem[] {
+function groupLinksByType(links: NeighborLink[]): Map<ArtifactType, NeighborLink[]> {
     const byType = new Map<ArtifactType, NeighborLink[]>();
     for (const link of links) {
         const list = byType.get(link.artifact.type);
         if (list) list.push(link);
         else byType.set(link.artifact.type, [link]);
     }
+    return byType;
+}
 
+function addChunkItems(
+    items: RenderItem[],
+    type: ArtifactType,
+    chunk: NeighborLink[],
+    index: number,
+    expanded: ReadonlySet<string>,
+    summaryFor: SummaryResolver,
+): void {
+    const groupKey = `grp:down:${type}:${index}`;
+    if (!expanded.has(groupKey)) {
+        items.push(groupItem(chunk.length, type, "down", groupKey));
+        return;
+    }
+    for (const link of chunk) items.push(artifactItem(link.artifact, "down", summaryFor));
+}
+
+function pushBucketItems(
+    items: RenderItem[],
+    type: ArtifactType,
+    bucket: NeighborLink[],
+    expanded: ReadonlySet<string>,
+    summaryFor: SummaryResolver,
+): void {
+    if (bucket.length <= MAX_PER_GROUP) {
+        for (const link of bucket) items.push(artifactItem(link.artifact, "down", summaryFor));
+        return;
+    }
+    const chunkCount = Math.ceil(bucket.length / MAX_PER_GROUP);
+    const chunkSize = Math.ceil(bucket.length / chunkCount);
+    for (let index = 0; index < chunkCount; index += 1) {
+        const chunk = bucket.slice(index * chunkSize, (index + 1) * chunkSize);
+        if (chunk.length === 0) continue;
+        addChunkItems(items, type, chunk, index, expanded, summaryFor);
+    }
+}
+
+function buildItems(
+    links: NeighborLink[],
+    expanded: ReadonlySet<string>,
+    summaryFor: SummaryResolver,
+): RenderItem[] {
     const items: RenderItem[] = [];
     // `links` ya viene ordenado (tipo y código): el orden de inserción del Map lo conserva.
-    for (const [type, bucket] of byType) {
-        if (bucket.length <= MAX_PER_GROUP) {
-            for (const link of bucket) items.push(artifactItem(link.artifact, "down", summaryFor));
-            continue;
-        }
-        const chunkCount = Math.ceil(bucket.length / MAX_PER_GROUP);
-        const chunkSize = Math.ceil(bucket.length / chunkCount);
-        for (let index = 0; index < chunkCount; index += 1) {
-            const chunk = bucket.slice(index * chunkSize, (index + 1) * chunkSize);
-            if (chunk.length === 0) continue;
-            const groupKey = `grp:down:${type}:${index}`;
-            if (expanded.has(groupKey)) {
-                for (const link of chunk) items.push(artifactItem(link.artifact, "down", summaryFor));
-            } else {
-                items.push(groupItem(chunk.length, type, "down", groupKey));
-            }
-        }
+    for (const [type, bucket] of groupLinksByType(links)) {
+        pushBucketItems(items, type, bucket, expanded, summaryFor);
     }
     return items;
 }

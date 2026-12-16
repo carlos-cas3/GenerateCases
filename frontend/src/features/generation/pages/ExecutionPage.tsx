@@ -265,6 +265,114 @@ function ProgressBand({
     );
 }
 
+/** Cabecera: volver, título de la generación, estado de conexión y acciones. */
+function ExecutionHeader({
+    generation,
+    isFirstLoad,
+    progress,
+    duration,
+    onBack,
+    onViewResults,
+    onDownload,
+    onCancel,
+}: {
+    generation: Generation | null;
+    isFirstLoad: boolean;
+    progress: ReturnType<typeof useExecutionProgress>;
+    duration?: string;
+    onBack: () => void;
+    onViewResults: () => void;
+    onDownload: () => void;
+    onCancel: () => void;
+}) {
+    return (
+        <Box
+            component="header"
+            sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, mb: 3, minWidth: 0 }}
+        >
+            <BackButton onBack={onBack} label={BACK_LABEL} />
+            <Box sx={{ minWidth: 0, flex: "1 1 14rem" }}>
+                {generation ? (
+                    <>
+                        <Typography
+                            variant="h5"
+                            component="h1"
+                            noWrap
+                            title={generation.documentName}
+                            sx={{ fontWeight: 700 }}
+                        >
+                            {generation.documentName}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" noWrap>
+                            Generación · creada {formatDateTime(generation.createdAt)}
+                            {generation.semanticGrouping ? " · con agrupación semántica" : " · sin agrupación semántica"}
+                        </Typography>
+                    </>
+                ) : (
+                    <>
+                        <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+                            {isFirstLoad ? <Skeleton width="40%" /> : "Generación"}
+                        </Typography>
+                        {isFirstLoad && <Skeleton width="25%" />}
+                    </>
+                )}
+            </Box>
+            <ConnectionIndicator
+                isReconnecting={progress.isReconnecting}
+                hasData={!!generation}
+                error={progress.error}
+                onRetry={progress.reload}
+            />
+            {generation && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0 }}>
+                    {duration && (
+                        <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+                            Duración total {duration}
+                        </Typography>
+                    )}
+                    <StatusChip status={generation.status} />
+                </Box>
+            )}
+            {generation && (
+                <GenerationActions
+                    generation={generation}
+                    onViewResults={onViewResults}
+                    onDownload={onDownload}
+                    onCancel={onCancel}
+                />
+            )}
+        </Box>
+    );
+}
+
+/** Banda de avance y carril de etapas, o su esqueleto durante la primera carga. */
+function ProgressSection({
+    generation,
+    stages,
+    isFirstLoad,
+    failedStage,
+    onOpenStage,
+}: {
+    generation: Generation | null;
+    stages: ExecutionStage[];
+    isFirstLoad: boolean;
+    failedStage?: ExecutionStage;
+    onOpenStage: (stageId: string, initialTab?: StageBlockId) => void;
+}) {
+    return (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            {generation ? (
+                <ProgressBand generation={generation} failedStage={failedStage} onOpenStage={onOpenStage} />
+            ) : isFirstLoad ? (
+                <Skeleton variant="rounded" height={56} sx={{ borderRadius: "14px" }} />
+            ) : null}
+            {(generation || isFirstLoad) && (
+                <StageRail stages={stages} isLoading={isFirstLoad} onSelectStage={(stageId) => onOpenStage(stageId)} />
+            )}
+        </Box>
+    );
+}
+
 /**
  * Seguimiento en vivo de una generación: cabecera, banda de avance, carril horizontal p1→pN y
  * detalle por etapa en un diálogo (el carril nunca crece en alto: sin scroll vertical en escritorio).
@@ -341,74 +449,24 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
 
     return (
         <Container maxWidth="xl" sx={PAGE_SX}>
-            <Box
-                component="header"
-                sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, mb: 3, minWidth: 0 }}
-            >
-                <BackButton onBack={onBack} label={BACK_LABEL} />
-                <Box sx={{ minWidth: 0, flex: "1 1 14rem" }}>
-                    {generation ? (
-                        <>
-                            <Typography
-                                variant="h5"
-                                component="h1"
-                                noWrap
-                                title={generation.documentName}
-                                sx={{ fontWeight: 700 }}
-                            >
-                                {generation.documentName}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" noWrap>
-                                Generación · creada {formatDateTime(generation.createdAt)}
-                                {generation.semanticGrouping ? " · con agrupación semántica" : " · sin agrupación semántica"}
-                            </Typography>
-                        </>
-                    ) : (
-                        <>
-                            <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-                                {isFirstLoad ? <Skeleton width="40%" /> : "Generación"}
-                            </Typography>
-                            {isFirstLoad && <Skeleton width="25%" />}
-                        </>
-                    )}
-                </Box>
-                <ConnectionIndicator
-                    isReconnecting={progress.isReconnecting}
-                    hasData={!!generation}
-                    error={progress.error}
-                    onRetry={progress.reload}
-                />
-                {generation && (
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexShrink: 0 }}>
-                        {duration && (
-                            <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
-                                Duración total {duration}
-                            </Typography>
-                        )}
-                        <StatusChip status={generation.status} />
-                    </Box>
-                )}
-                {generation && (
-                    <GenerationActions
-                        generation={generation}
-                        onViewResults={onViewResults}
-                        onDownload={() => setDownloadOpen(true)}
-                        onCancel={() => setCancelOpen(true)}
-                    />
-                )}
-            </Box>
+            <ExecutionHeader
+                generation={generation}
+                isFirstLoad={isFirstLoad}
+                progress={progress}
+                duration={duration}
+                onBack={onBack}
+                onViewResults={onViewResults}
+                onDownload={() => setDownloadOpen(true)}
+                onCancel={() => setCancelOpen(true)}
+            />
 
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                {generation ? (
-                    <ProgressBand generation={generation} failedStage={failedStage} onOpenStage={openStage} />
-                ) : isFirstLoad ? (
-                    <Skeleton variant="rounded" height={56} sx={{ borderRadius: "14px" }} />
-                ) : null}
-
-                {(generation || isFirstLoad) && (
-                    <StageRail stages={stages} isLoading={isFirstLoad} onSelectStage={(stageId) => openStage(stageId)} />
-                )}
-            </Box>
+            <ProgressSection
+                generation={generation}
+                stages={stages}
+                isFirstLoad={isFirstLoad}
+                failedStage={failedStage}
+                onOpenStage={openStage}
+            />
 
             <StageDetailDialog
                 open={dialogOpen}

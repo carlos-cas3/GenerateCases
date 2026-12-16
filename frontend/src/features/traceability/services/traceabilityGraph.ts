@@ -214,49 +214,8 @@ export class TraceabilityGraph {
      */
     private computeGaps(): TraceGap[] {
         const gaps: TraceGap[] = [];
-        const real = (relations: Relation[] | undefined) =>
-            (relations ?? []).filter((relation) => !relation.synthetic);
-        const relatedTypes = (id: string) => {
-            const types = new Set<ArtifactType>();
-            for (const relation of real(this.bySource.get(id))) {
-                const other = this.artifacts.get(relation.target);
-                if (other) types.add(other.type);
-            }
-            for (const relation of real(this.byTarget.get(id))) {
-                const other = this.artifacts.get(relation.source);
-                if (other) types.add(other.type);
-            }
-            return types;
-        };
-
         for (const artifact of this.artifacts.values()) {
-            let rule: GapRule | null = null;
-            const related = relatedTypes(artifact.id);
-            switch (artifact.type) {
-                case "story":
-                    if (!related.has("requirement") && artifact.classification === "candidata_funcional") {
-                        rule = "R1";
-                    }
-                    break;
-                case "cluster":
-                    if (!related.has("requirement")) rule = "R2";
-                    break;
-                case "requirement": {
-                    const hasStory = related.has("story");
-                    const hasCase = related.has("testcase");
-                    const inCluster = related.has("cluster");
-                    if (!hasStory && !hasCase && !inCluster) rule = "R7";
-                    else if (!hasStory) rule = "R3";
-                    else if (artifact.unassigned) rule = "R4";
-                    else if (!hasCase) rule = "R5";
-                    break;
-                }
-                case "testcase":
-                    if (!related.has("requirement")) rule = "R6";
-                    break;
-                default:
-                    break;
-            }
+            const rule = gapRuleFor(artifact, this.relatedTypes(artifact.id));
             if (rule) gaps.push({ artifact, rule, label: GAP_LABEL[rule] });
         }
 
@@ -266,6 +225,48 @@ export class TraceabilityGraph {
                 ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule) ||
                 compareArtifacts(a.artifact, b.artifact),
         );
+    }
+
+    /** Tipos de los artefactos relacionados por aristas reales (sin las sintéticas). */
+    private relatedTypes(id: string): Set<ArtifactType> {
+        const types = new Set<ArtifactType>();
+        for (const relation of realRelations(this.bySource.get(id))) {
+            const other = this.artifacts.get(relation.target);
+            if (other) types.add(other.type);
+        }
+        for (const relation of realRelations(this.byTarget.get(id))) {
+            const other = this.artifacts.get(relation.source);
+            if (other) types.add(other.type);
+        }
+        return types;
+    }
+}
+
+const realRelations = (relations: Relation[] | undefined) =>
+    (relations ?? []).filter((relation) => !relation.synthetic);
+
+/** Regla de hueco (R1–R7) que corresponde a un artefacto según sus vecinos reales. */
+function gapRuleFor(artifact: Artifact, related: ReadonlySet<ArtifactType>): GapRule | null {
+    switch (artifact.type) {
+        case "story":
+            return !related.has("requirement") && artifact.classification === "candidata_funcional"
+                ? "R1"
+                : null;
+        case "cluster":
+            return related.has("requirement") ? null : "R2";
+        case "requirement": {
+            const hasStory = related.has("story");
+            const hasCase = related.has("testcase");
+            const inCluster = related.has("cluster");
+            if (!hasStory && !hasCase && !inCluster) return "R7";
+            if (!hasStory) return "R3";
+            if (artifact.unassigned) return "R4";
+            return hasCase ? null : "R5";
+        }
+        case "testcase":
+            return related.has("requirement") ? null : "R6";
+        default:
+            return null;
     }
 }
 
