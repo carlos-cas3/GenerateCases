@@ -177,6 +177,6 @@ describe('generationExport: nombres y JSON', () => {
             expect(new TextDecoder().decode(entries[name])).toBe(content)
         }
         // El contenido de control también viaja comprimido y legible.
-        expect(strToU8('hola').length).toBe(4)
+        expect(strToU8('hola')).toHaveLength(4)
     })
 })
