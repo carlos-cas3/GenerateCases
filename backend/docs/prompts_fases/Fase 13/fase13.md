@@ -50,7 +50,7 @@ F13-01 (control de acceso + vista de Configuración).
 
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
-| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 16 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | 🔲 pendiente | 2026-12-15 | — |
+| F13-01 | Acceso a la API con token Bearer compartido (`ACCESS_TOKEN`) y vista de Configuración en el SPA: protege las 17 operaciones de datos/acciones, deja públicos los dos `/health`, oculta docs cuando hay token y añade el portero con `localStorage` | [issue_f13-01_autenticacion_api_token.md](issue_f13-01_autenticacion_api_token.md) | alta | 🔲 pendiente | 2026-12-15 | — |
 
 ## 4. Decisiones de la fase
 
@@ -103,7 +103,9 @@ F13-01 (control de acceso + vista de Configuración).
 ## 7. Estado de implementación
 
 2026-12-15: fase abierta en la rama `seguridad/auditoria-credenciales` (base `origin/main`
-`aafa4d1`). F13-01 redactado (🔲 pendiente de implementación), refs verificadas sobre esa
-base. `evidencias_fase13.md` diferido a la primera afirmación citable (F13-01 es control de
+`aafa4d1`). F13-01 redactado (🔲 pendiente de implementación). Refs refrescadas el
+2026-12-15 sobre `main` con `feature/embeddings-gateway` ya integrado: 17 operaciones
+protegidas (+`GET /documents/{id}/download` de d-12-v2), `requestBlob()` y
+`embeddings_extra_headers` cubiertos. `evidencias_fase13.md` diferido a la primera afirmación citable (F13-01 es control de
 acceso, no una afirmación medible de calidad). Los pasos manuales de Render (definir
 `ACCESS_TOKEN`) los aplica el responsable al desplegar (§11 del issue).

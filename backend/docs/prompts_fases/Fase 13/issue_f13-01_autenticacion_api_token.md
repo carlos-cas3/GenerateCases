@@ -9,10 +9,13 @@
 > actual construye `Settings` sin `ACCESS_TOKEN` y debe seguir verde con la auth desactivada
 > (D-1). El frontend no tiene runner de tests: se valida con build + lint + checklist manual.
 > **Tipo:** seguridad — backend + frontend en el mismo issue y rama (pedido del responsable).
-> **Rama:** `seguridad/auditoria-credenciales` (base `origin/main` `aafa4d1`), refs
-> verificadas el 2026-12-15.
+> **Rama:** implementar en rama nueva desde `main`; este .md vive en
+> `seguridad/auditoria-credenciales`, que se fusiona a `main` con la Fase 13. Refs
+> verificadas el 2026-12-15 sobre `main` con `feature/embeddings-gateway` (`5dbec57`) ya
+> integrado (incluye el endpoint `GET /documents/{id}/download` de d-12-v2, `requestBlob()`
+> en el SPA y `embeddings_extra_headers` en `Settings`).
 > **Nota de uso:** las refs de §1 y los mapas de §4 son la recolección hecha al redactar
-> sobre esa rama, no verdad congelada: el implementador contrasta con el árbol vivo y una
+> sobre la base indicada, no verdad congelada: el implementador contrasta con el árbol vivo y una
 > corrida antes de tocar código. Si algo no coincide (línea desplazada, contrato distinto),
 > lo anota en §11 y lo consulta; no lo corrige en silencio.
 
@@ -22,7 +25,7 @@
 
 Añadir autenticación por token Bearer compartido a la API desplegada: una variable
 `ACCESS_TOKEN` en el backend que, si está definida, exige `Authorization: Bearer <token>` en
-las **16 operaciones de datos y acciones** (documentos, generaciones y resultados) y responde
+las **17 operaciones de datos y acciones** (documentos, generaciones y resultados) y responde
 `401 UNAUTHORIZED` sin él; si no está definida o está vacía, la autenticación queda
 desactivada (local y tests actuales intactos). `GET /api/v1/health` y
 `GET /api/v1/health/components` siguen públicos (D-6 de F9-01). En el SPA: una vista
@@ -44,13 +47,14 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   servidor» y las tres credenciales son `SecretStr | None` (`supabase_service_role_key`,
   `llm_api_key`, `embeddings_api_key`).
 - Solo las factories extraen el valor: `ai_service/clients/llm_factory.py:67-70`,
-  `ai_service/clients/embeddings_factory.py:45-48`, `ai_service/clients/supabase.py:9-13`.
+  `ai_service/clients/embeddings_factory.py:47-50`, `ai_service/clients/supabase.py:9-13`.
   Los clientes OpenAI/Anthropic reciben la clave ahí (`llm_factory.py:26-48`).
 - El SPA solo compila `VITE_API_URL` (`frontend/src/shared/api/http.ts:7-8`;
   `frontend/.env.example:1-5`); no hay `supabase-js` ni peticiones directas a Supabase, y
-  todo el HTTP pasa por `shared/api/http.ts` (`request()` :74-87, `uploadFormData()`
-  :93-104, `send()` :50-57). No hay `fetch` fuera de ese archivo, ni `EventSource`/WebSocket,
-  ni descargas por URL directa a la API (los ZIP de descarga se arman en cliente).
+  todo el HTTP pasa por `shared/api/http.ts` (`request()` :74-87, `requestBlob()` :94-118,
+  `uploadFormData()` :124-135, `send()` :50-71). No hay `fetch` fuera de ese archivo, ni
+  `EventSource`/WebSocket, ni descargas por URL directa a la API (los ZIP de descarga se arman
+  en cliente; la descarga binaria del documento pasa por `requestBlob()`).
 - Errores y logs tachan secretos: `ai_service/core/startup_checks.py:183-197`
   (`secret_values` + `describe_error`) y `ai_service/core/preflight.py:21-22,83` (campos
   `_SECRET_FIELDS`). Hay test de que `/health/components` no filtra claves
@@ -75,13 +79,13 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   otro servidor lo ignoran; además un `POST` multipart a `/api/v1/documents` es una petición
   CORS «simple» (sin preflight), así que una página maliciosa puede enviarla y ejecutar la
   subida aunque no pueda leer la respuesta.
-- Inventario real: **18 operaciones en 14 paths**; 16 operaciones de datos/acciones en 12
+- Inventario real: **19 operaciones en 15 paths**; 17 operaciones de datos/acciones en 13
   paths se protegen; las 2 de salud quedan públicas (D-2):
 
 | Archivo de rutas | Operaciones | Refs | Se protege |
 |---|---|---|---|
 | `health.py` | 2: `GET /health`, `GET /health/components` | `ai_service/api/routes/health.py:10-23` | No (D-2 / D-6 de F9-01) |
-| `documents.py` | 4: `POST /documents`, `GET /documents`, `GET /documents/{id}`, `DELETE /documents/{id}` | `ai_service/api/routes/documents.py:24-75` | Sí |
+| `documents.py` | 5: `POST /documents`, `GET /documents`, `GET /documents/{id}`, `GET /documents/{id}/download` (binario, d-12-v2), `DELETE /documents/{id}` | `ai_service/api/routes/documents.py:26-116` | Sí |
 | `generations.py` | 6: `POST /generations`, `GET /generations`, `GET /generations/{id}`, `DELETE /generations/{id}`, `POST /generations/{id}/cancel`, `GET /generations/{id}/events` (hoy 501) | `ai_service/api/routes/generations.py:25-104` | Sí |
 | `results.py` | 6: `GET .../user-stories`, `.../requirements`, `.../clusters`, `.../test-cases`, `.../test-cases/{id}`, `.../traceability` | `ai_service/api/routes/results.py:34-125` | Sí |
 
@@ -90,12 +94,12 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   está en `docs/openapi.yaml`. `tests/test_results_api.py:446-460` consulta `/openapi.json`
   con la configuración de test (sin token), así que se pueden ocultar solo cuando
   `ACCESS_TOKEN` esté definido (D-3).
-- `docs/openapi.yaml` tiene 18 paths: documenta 4 paths propuestos sin handler
-  (`x-status: proposed` en la relación PATCH `:683`, y `/metrics`, `/metrics/{metric_name}`,
-  `/findings` en `:725`, `:755`, `:789`). El esquema de seguridad se añade sin tocar
-  handlers; la seguridad global cubre también esos paths propuestos. `components` empieza en
-  `:823`, `responses` en `:881` y `schemas` en `:943`; los errores usan
-  `$ref: "#/components/schemas/Error"`.
+- `docs/openapi.yaml` tiene 19 paths (el último, `/documents/{document_id}/download`, de
+  d-12-v2): documenta 4 paths propuestos sin handler (`x-status: proposed` en la relación
+  PATCH `:734-738`, y `/metrics`, `/metrics/{metric_name}`, `/findings` en `:780`, `:810`,
+  `:844`). El esquema de seguridad se añade sin tocar handlers; la seguridad global cubre
+  también esos paths propuestos. `components` empieza en `:878`, `responses` en `:936` y
+  `schemas` en `:998`; los errores usan `$ref: "#/components/schemas/Error"`.
 
 ### 1.3 Qué no es el token de acceso: `LLM_EXTRA_HEADERS` va en sentido contrario
 
@@ -107,22 +111,25 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 - El token de acceso nuevo es **SPA → backend** y no se reenvía al LLM; las llamadas al
   proveedor siguen usando `LLM_API_KEY` (D-6). No hay que cambiar ni el modo de enviar
   `LLM_EXTRA_HEADERS` ni el cliente del proveedor.
-- Detalle de higiene: hoy `llm_extra_headers` no está en `_SECRET_FIELDS`
+- Detalle de higiene: hoy `llm_extra_headers` y `embeddings_extra_headers` (este último,
+  añadido con `feature/embeddings-gateway`) no están en `_SECRET_FIELDS`
   (`ai_service/core/preflight.py:22`) ni en `secret_values()` (`startup_checks.py:183-186`),
-  así que un error de validación de esa variable podría imprimir su valor crudo (una
-  cabecera de sesión del gateway) en logs/pre-flight. Se incluye en la redacción (§4.5).
+  así que un error de validación de esas variables podría imprimir su valor crudo (una
+  cabecera de sesión del gateway) en logs/pre-flight. Se incluyen en la redacción (§4.5).
 
 ### 1.4 Frontend: un único punto HTTP y un hueco para Configuración
 
 - `frontend/src/app/App.tsx:7-9` envuelve `RouterProvider` en `AppProviders`;
   `frontend/src/app/providers/AppProviders.tsx:7-13` solo monta `ThemeProvider` +
   `CssBaseline` (no hay estado de auth ni token).
-- La ruta raíz monta `AppShell` como layout (`frontend/src/app/routes.tsx:31-49`) y
+- La ruta raíz monta `AppShell` como layout (`frontend/src/app/routes.tsx:31-58`) y
   `AppShell` usa `AppLayout` sin pasar `actions` (`frontend/src/app/AppShell.tsx:23-31`),
   aunque `AppLayout` ya acepta `actions?: ReactNode` para el lado derecho del topbar
   (`frontend/src/components/layout/AppLayout.tsx:32`). Los ítems de navegación actuales son
-  tres (`frontend/src/app/navigation.tsx:8-27`); `ROUTES` está en `frontend/src/app/paths.ts:4-10`.
-  Las vistas pesadas se cargan con `lazy()` desde `frontend/src/app/lazyRoutes.tsx:9-23`.
+  cuatro (`generation`, `generation-list`, `results`, `documents`;
+  `frontend/src/app/navigation.tsx:9-34`); `ROUTES` está en `frontend/src/app/paths.ts:4-11`.
+  Las vistas pesadas se cargan con
+  `lazy()` desde `frontend/src/app/lazyRoutes.tsx:9-27`.
 - `ApiError` ya expone `status` y `code` (`frontend/src/shared/api/ApiError.ts:8-19`), así
   que el `401` se detecta sin tocar cada servicio. El proxy de desarrollo reenvía `/api` a
   `127.0.0.1:8000` (`frontend/vite.config.ts:9,18`).
@@ -133,7 +140,7 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 ## 2. Objetivos medibles
 
-1. Con `ACCESS_TOKEN` definido, las 16 operaciones de §1.2 sin cabecera, con esquema
+1. Con `ACCESS_TOKEN` definido, las 17 operaciones de §1.2 sin cabecera, con esquema
    distinto de Bearer o con token incorrecto responden `401` con el cuerpo común
    `{"error": {"code": "UNAUTHORIZED", "message": "...", "details": {}}}`; con
    `Authorization: Bearer <ACCESS_TOKEN>` responden exactamente como hoy (mismos códigos y
@@ -142,8 +149,9 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
    petición exige cabecera y la suite existente queda verde sin modificaciones.
 3. `GET /api/v1/health` y `GET /api/v1/health/components` devuelven 200 sin cabecera también
    con `ACCESS_TOKEN` definido (se conserva D-6 de F9-01).
-4. Ni `ACCESS_TOKEN` ni los valores de `LLM_EXTRA_HEADERS` aparecen en logs, pre-flight,
-   `/health/components`, respuestas de error ni en el SPA; hay tests que lo comprueban.
+4. Ni `ACCESS_TOKEN` ni los valores de `LLM_EXTRA_HEADERS`/`EMBEDDINGS_EXTRA_HEADERS`
+   aparecen en logs, pre-flight, `/health/components`, respuestas de error ni en el SPA; hay
+   tests que lo comprueban.
 5. Con `ACCESS_TOKEN` definido, `/docs`, `/redoc` y `/openapi.json` responden `404` con el
    formato de error común; sin `ACCESS_TOKEN` siguen disponibles (el test existente de
    `/openapi.json` sigue verde).
@@ -154,7 +162,8 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
    vista de datos dispara peticiones; guardar una clave válida entra a la app; recargar o
    abrir otra pestaña conserva la clave (`localStorage`); «Salir» la borra; un 401 en
    cualquier petición posterior borra la clave y vuelve a Configuración; con auth desactivada
-   (local) entra directo sin pedir clave.
+   (local) entra directo sin pedir clave. La descarga y la vista previa de un documento
+   (vía `requestBlob()`) llevan `Authorization` y se comportan igual ante un 401.
 8. `npm run build` y `npm run lint` en `frontend/` pasan; suite backend completa verde;
    output real pegado en §11.
 
@@ -166,8 +175,8 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 - Backend: campo `access_token` en `Settings`, dependencia `require_access_token`,
   `Unauthorized` → 401, wiring en `include_router`, CORS con `Authorization`, docs
-  condicionadas, redacción de `access_token` y `llm_extra_headers`, `docs/openapi.yaml`,
-  `.env.example`, `README.md` y tests.
+  condicionadas, redacción de `access_token`, `llm_extra_headers` y
+  `embeddings_extra_headers`, `docs/openapi.yaml`, `.env.example`, `README.md` y tests.
 - Frontend: módulo del token en `localStorage`, cabecera `Authorization` en todas las
   peticiones del SPA, estado global de acceso con sondeo inicial, vista Configuración con
   «Guardar y probar» / «Salir», botón de engranaje en el topbar, guard de rutas y manejo
@@ -181,8 +190,8 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 - Tokens por usuario, login, cuentas, Supabase Auth o multi-token (semillero F13 §5).
 - Rate limit, cuota o tope de generaciones activas.
-- Cambiar el uso de `LLM_API_KEY`/`LLM_EXTRA_HEADERS` hacia el proveedor (solo su redacción
-  en logs/pre-flight).
+- Cambiar el uso de `LLM_API_KEY`/`LLM_EXTRA_HEADERS`/`EMBEDDINGS_API_KEY`/
+  `EMBEDDINGS_EXTRA_HEADERS` hacia el proveedor (solo su redacción en logs/pre-flight).
 - Cambiar `supabase/schema.sql`, RLS, RPC, `ai_service/pipeline/**`, `config_snapshot` o
   respuestas de negocio.
 - Proteger `/api/v1/health/components` (se mantiene público por D-6 de F9-01).
@@ -197,7 +206,7 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 - `ai_service/config.py`: nuevo campo `access_token: SecretStr | None = None` (variable de
   entorno `ACCESS_TOKEN`, junto al bloque de credenciales). Añadirlo al validador
-  `_empty_secret_as_none` (`config.py:166-172`): vacío ≡ ausente (además
+  `_empty_secret_as_none` (`config.py:173-179`): vacío ≡ ausente (además
   `env_ignore_empty=True` en `config.py:22-24`). Semántica: `None` → auth desactivada;
   valor no vacío → auth activada.
 - Documentar en `backend/.env.example` (bloque nuevo junto a `FRONTEND_ORIGINS` o al inicio
@@ -223,8 +232,8 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   4. No registrar nunca el header ni el token (ni en logs de error ni en `details`).
 - `ai_service/core/errors.py`: `Unauthorized(AppError)` con `code = "UNAUTHORIZED"` y
   mensaje por defecto «Se requiere una clave de acceso válida.».
-  `ai_service/api/errors.py`: añadir `Unauthorized: 401` a `_STATUS_BY_ERROR` (`:28-39`);
-  el handler existente (`:78-83`) ya devuelve el formato común. Sin cabecera
+  `ai_service/api/errors.py`: añadir `Unauthorized: 401` a `_STATUS_BY_ERROR` (`:29-42`);
+  el handler existente (`:81-86`) ya devuelve el formato común. Sin cabecera
   `WWW-Authenticate` en v1 (el SPA usa el status 401 y el código; D-4).
 
 ### 4.3 Wiring de routers y CORS (`ai_service/main.py`)
@@ -244,7 +253,7 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 ### 4.4 Contrato (`backend/docs/openapi.yaml`)
 
-- En `components` (`:823`), añadir:
+- En `components` (`:878`), añadir:
   ```yaml
   securitySchemes:
     bearerAuth:
@@ -253,23 +262,25 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   ```
 - `security:` global a nivel raíz (`- bearerAuth: []`) y `security: []` en `GET /api/v1/health`
   y `GET /api/v1/health/components` (`:91-106` y `:108-134`).
-- En `components.responses` (`:881`), nuevo `Unauthorized` (401) con
+- En `components.responses` (`:936`), nuevo `Unauthorized` (401) con
   `$ref: "#/components/schemas/Error"` y ejemplo `{error: {code: UNAUTHORIZED, message: ...}}`;
-  añadir `"401": {"$ref": "#/components/responses/Unauthorized"}` a las 16 operaciones
-  protegidas (documents 4, generations 6, results 6). Los paths propuestos (`:679-683`,
-  `:725`, `:755`, `:789`) heredan la seguridad global; no se tocan handlers.
-- Actualizar la descripción del YAML (cabecera, `:1-70`) con una línea sobre el acceso Bearer
+  añadir `"401": {"$ref": "#/components/responses/Unauthorized"}` a las 17 operaciones
+  protegidas (documents 5, generations 6, results 6), incluida
+  `GET /api/v1/documents/{document_id}/download`. Los paths propuestos (`:734-738`,
+  `:780`, `:810`, `:844`) heredan la seguridad global; no se tocan handlers.
+- Actualizar la descripción del YAML (cabecera, `:1-71`) con una línea sobre el acceso Bearer
   cuando `ACCESS_TOKEN` está configurado. `tests/test_contract.py:17-36` y
   `tests/test_contracts.py` deben seguir cargando el YAML sin cambios.
 
 ### 4.5 Higiene de secretos
 
-- `ai_service/core/preflight.py:22`: añadir `"access_token"` y `"llm_extra_headers"` a
-  `_SECRET_FIELDS` (no se imprime su valor en `config_invalida`; el nombre de variable sí).
+- `ai_service/core/preflight.py:22`: añadir `"access_token"`, `"llm_extra_headers"` y
+  `"embeddings_extra_headers"` a `_SECRET_FIELDS` (no se imprime su valor en `config_invalida`;
+  el nombre de variable sí).
 - `ai_service/core/startup_checks.py:183-186`: `secret_values()` incluye
-  `settings.access_token` (si no es `None`) y los valores de `settings.llm_extra_headers`
-  (dict de cabeceras del gateway), para que `describe_error` (`:189-197`) también los tache
-  en `detail` de `/health/components` y logs.
+  `settings.access_token` (si no es `None`) y los valores de `settings.llm_extra_headers` y
+  `settings.embeddings_extra_headers` (dicts de cabeceras de los gateways), para que
+  `describe_error` (`:189-197`) también los tache en `detail` de `/health/components` y logs.
 
 ### 4.6 Frontend: almacenamiento, estado global y vista Configuración
 
@@ -277,11 +288,16 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
   `testgen.access_token` en `localStorage`; `getAccessToken()`, `setAccessToken(token)`,
   `clearAccessToken()` con `try/catch` por si `localStorage` no está disponible. Exportar
   desde `frontend/src/shared/api/index.ts`.
-- **HTTP** (`frontend/src/shared/api/http.ts`): en `send()`/`request()`/`uploadFormData()`,
-  adjuntar `Authorization: Bearer <token>` cuando haya token guardado (también en
-  `uploadFormData`, que hoy solo manda `Accept`, `:101`). Al recibir `401` con code
-  `UNAUTHORIZED` en una petición normal, notificar a un manejador global registrado
-  (limpiar token + pasar a `needs_token`) y seguir lanzando `ApiError` como hoy. La llamada
+- **HTTP** (`frontend/src/shared/api/http.ts`): en `send()`/`request()`/`requestBlob()`/
+  `uploadFormData()`, adjuntar `Authorization: Bearer <token>` cuando haya token guardado
+  (también en `uploadFormData`, que hoy solo manda `Accept`, `:132`). Ojo con
+  `requestBlob()` (`:94-118`), que hace su propio `fetch` (`:100`) con `Accept: */*` (`:103`)
+  para la descarga binaria del documento y la usa la vista previa: también debe llevar el
+  `Authorization` y notificar el 401 global (conviene centralizar las cabeceras y el
+  tratamiento del 401 en un helper común para que `send()` y `requestBlob()` no diverjan).
+  Al recibir `401` con code `UNAUTHORIZED` en una petición normal, notificar a un manejador
+  global registrado (limpiar token + pasar a `needs_token`) y seguir lanzando `ApiError` como
+  hoy. La llamada
   de prueba con una clave candidata (Configuración) **no** debe disparar ese manejador:
   usar un helper aparte (p. ej. `probeAccess(candidate?: string | null)`) que hace
   `fetch` a `GET /api/v1/documents?limit=1` con la cabecera explícita y devuelve
@@ -333,8 +349,9 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 
 ### 4.8 Lo que no cambia
 
-- `LLM_API_KEY`, `LLM_EXTRA_HEADERS` y las llamadas backend→proveedor: mismo uso y misma
-  dirección; solo se añaden a la redacción de logs/pre-flight.
+- `LLM_API_KEY`, `LLM_EXTRA_HEADERS` (y `EMBEDDINGS_API_KEY`/`EMBEDDINGS_EXTRA_HEADERS`) y
+  las llamadas backend→proveedor: mismo uso y misma dirección; solo se añaden a la redacción
+  de logs/pre-flight.
 - `supabase/schema.sql`, RLS, RPC, bucket privado, pipeline P1–P7, `config_snapshot`,
   `services/generations.py` y las respuestas de negocio de todos los endpoints.
 - `/api/v1/health` y `/api/v1/health/components` siguen públicos y sin cabecera especial.
@@ -351,17 +368,17 @@ cambia el esquema ni el pipeline; `docs/openapi.yaml` documenta el esquema Beare
 | 3 | `backend/ai_service/core/errors.py` | `Unauthorized(AppError)` con `code = "UNAUTHORIZED"` |
 | 4 | `backend/ai_service/api/errors.py` | `Unauthorized: 401` en `_STATUS_BY_ERROR` |
 | 5 | `backend/ai_service/main.py` | construir dependencia; `include_router` con `dependencies=[Depends(...)]` en documents/generations/results; `allow_headers` con `Authorization`; `docs_url`/`redoc_url`/`openapi_url` condicionados a `access_token` |
-| 6 | `backend/ai_service/core/preflight.py` | `_SECRET_FIELDS` += `access_token`, `llm_extra_headers` |
-| 7 | `backend/ai_service/core/startup_checks.py` | `secret_values()` incluye `access_token` y valores de `llm_extra_headers` |
-| 8 | `backend/docs/openapi.yaml` | `securitySchemes.bearerAuth`; `security` global y `security: []` en Health; componente `responses.Unauthorized` (401) y `401` en las 16 operaciones protegidas; nota en la descripción |
+| 6 | `backend/ai_service/core/preflight.py` | `_SECRET_FIELDS` += `access_token`, `llm_extra_headers`, `embeddings_extra_headers` |
+| 7 | `backend/ai_service/core/startup_checks.py` | `secret_values()` incluye `access_token` y valores de `llm_extra_headers` y `embeddings_extra_headers` |
+| 8 | `backend/docs/openapi.yaml` | `securitySchemes.bearerAuth`; `security` global y `security: []` en Health; componente `responses.Unauthorized` (401) y `401` en las 17 operaciones protegidas; nota en la descripción |
 | 9 | `backend/.env.example` | bloque de `ACCESS_TOKEN` (vacío en local = auth desactivada; generación con `secrets.token_urlsafe(32)`; nunca `VITE_*`) |
 | 10 | `backend/README.md` | documentar acceso con token, variable `ACCESS_TOKEN`, cabecera `Authorization: Bearer` y rotación (§8/§9 y §4.3 si aplica) |
 | 11 | `backend/tests/test_auth.py` | **NUEVO**: casos de §6 |
 | 12 | `backend/tests/test_http_errors_and_cors.py` | test de preflight con `Access-Control-Request-Headers: authorization` y `allow-headers` resultante |
-| 13 | `backend/tests/test_health_components.py` | extender el test de «sin secretos» para incluir `ACCESS_TOKEN` y `llm_extra_headers` |
+| 13 | `backend/tests/test_health_components.py` | extender el test de «sin secretos» para incluir `ACCESS_TOKEN`, `llm_extra_headers` y `embeddings_extra_headers` |
 | 14 | `backend/tests/test_contract.py` | validar el cuerpo `401` contra el esquema `Error` (y `securitySchemes`/`security` del YAML) |
 | 15 | `frontend/src/shared/api/accessToken.ts` | **NUEVO**: `localStorage` con clave `testgen.access_token` (`get/set/clear`) |
-| 16 | `frontend/src/shared/api/http.ts` | `Authorization: Bearer` en `request()`/`uploadFormData()`/`send()`; manejo global del 401; `probeAccess()` para la prueba de clave |
+| 16 | `frontend/src/shared/api/http.ts` | `Authorization: Bearer` en `request()`/`requestBlob()`/`uploadFormData()`/`send()` (helper común de cabeceras); manejo global del 401; `probeAccess()` para la prueba de clave |
 | 17 | `frontend/src/shared/api/index.ts` | exportar helpers del token/probe |
 | 18 | `frontend/src/app/providers/AuthProvider.tsx` | **NUEVO**: estado global del acceso, sondeo inicial, `signIn`/`signOut`, aviso de 401 |
 | 19 | `frontend/src/app/providers/AppProviders.tsx` | montar `AuthProvider` |
@@ -411,30 +428,33 @@ de `tests/conftest.py:59-82`, sin depender del `.env` local; `make_settings` ya 
    `GET /api/v1/documents` sin cabecera → 200; `POST /api/v1/generations` sin cabecera →
    202; `GET /api/v1/health` y `/health/components` → 200. La suite completa existente
    sigue verde sin tocarla.
-2. **401 en las 16 operaciones**: parametrizar método + path (y cuerpo mínimo: JSON
-   `{"document_id": ...}` en `POST /generations`, multipart en `POST /documents`, nada en
+2. **401 en las 17 operaciones**: parametrizar método + path, incluido
+   `GET /documents/{id}/download` (y cuerpo mínimo: JSON `{"document_id": ...}` en
+   `POST /generations`, multipart en `POST /documents`, nada en
    GET/DELETE/cancel) y comprobar con `access_token=TOKEN`: sin cabecera → 401; con
    `Authorization: Bearer wrong-token` → 401; con `Authorization: Basic <TOKEN>` → 401;
    `Authorization: Bearer ` vacío → 401. Cuerpo con el formato común (sin `detail`),
    `error.code == "UNAUTHORIZED"`, `message` no vacío, `details == {}`, y el token no
    aparece en la respuesta.
-3. **Token válido**: las 16 con `Authorization: Bearer <TOKEN>` pasan la autenticación y
+3. **Token válido**: las 17 con `Authorization: Bearer <TOKEN>` pasan la autenticación y
    responden con la lógica de negocio de siempre (p. ej. `GET /documents` → 200,
    `GET /generations/{uuid4}` → 404 `GENERATION_NOT_FOUND`, `GET /generations/{uuid4}/events`
    → 501 si el id no existe o `NOT_IMPLEMENTED` con id válido, `POST /documents` con archivo
-   TXT → 201). Comparar códigos con los de un cliente sin token (auth desactivada).
+   TXT → 201, `GET /documents/{id}/download` → 200 con el binario o 404 si no existe).
+   Comparar códigos con los de un cliente sin token (auth desactivada).
 4. **Salud pública con token activo**: `GET /api/v1/health` sin cabecera → 200
    `{"status":"ok"}`; `GET /api/v1/health/components` sin cabecera → 200 y valida contra
    `StartupReport`; con `access_token=TOKEN` definido.
 5. **Docs condicionadas**: con `access_token=TOKEN`, `GET /docs`, `/redoc` y
    `/openapi.json` → 404 con formato de error común; sin token → 200 en los tres (y el test
    existente `tests/test_results_api.py:446-460` sigue pasando).
-6. **Sin secretos**: `client_factory(access_token=TOKEN, llm_extra_headers={"x-opencode-session": "sess_secreta"})`
-   con un error de arranque forzado que incluya ambos valores (mismo patrón que
+6. **Sin secretos**: `client_factory(access_token=TOKEN, llm_extra_headers={"x-opencode-session": "sess_secreta"}, embeddings_extra_headers={"x-opencode-session": "sess_emb_secreta"})`
+   con un error de arranque forzado que incluya los valores (mismo patrón que
    `tests/test_health_components.py:89-101`): el JSON de `/health/components` no contiene
-   `TOKEN` ni `sess_secreta` y sí contiene `***`. Además, `describe_settings_errors` con
-   `llm_extra_headers="no-json"` no imprime el valor crudo en `problem.line`, y
-   `secret_values(settings)` incluye ambos.
+   `TOKEN`, `sess_secreta` ni `sess_emb_secreta` y sí contiene `***`. Además,
+   `describe_settings_errors` con `llm_extra_headers="no-json"` (y
+   `embeddings_extra_headers="no-json"`) no imprime el valor crudo en `problem.line`, y
+   `secret_values(settings)` incluye los tres.
 7. **Preflight CORS**: `OPTIONS /api/v1/documents` con `Origin` permitido,
    `Access-Control-Request-Method: GET` y `Access-Control-Request-Headers: authorization` →
    200 y `access-control-allow-headers` contiene `authorization` (sin distinguir
@@ -477,6 +497,10 @@ Checklist manual del frontend (navegador; sin runner):
 8. **Accesibilidad y consola**: botón del topbar con `aria-label="Configuración"`, campo de
    contraseña con label, foco visible en el formulario; consola sin logs del token;
    `npm run build` y `npm run lint` sin errores.
+9. **Documentos (descarga y vista previa con `requestBlob()`)**: con clave guardada, entrar a
+   Documentos, descargar un documento y abrir su vista previa → funcionan y en Network esas
+   peticiones llevan `Authorization: Bearer`; rotar `ACCESS_TOKEN` en el backend y repetir →
+   la primera descarga/vista previa devuelve 401, borra la clave y redirige a Configuración.
 
 Orden de despliegue (manual del responsable, riesgo de §8): **primero** backend (sin
 `ACCESS_TOKEN` sigue igual) y la SPA nueva; **después** definir `ACCESS_TOKEN` en Render. Si
@@ -489,11 +513,11 @@ se define antes de que la SPA nueva esté en Vercel, el SPA viejo fallará con 4
 | D | Decisión | Estado |
 |---|---|---|
 | D-1 | Un único `ACCESS_TOKEN` por entorno en el backend; ausente o vacío → auth desactivada (local, tests y arranque actual intactos). Se define en el dashboard de Render; nunca en el repo ni en `VITE_*`. | Cerrada (responsable, 2026-12-15) |
-| D-2 | Se protegen las 16 operaciones de datos/acciones (documents 4, generations 6, results 6); `GET /api/v1/health` y `GET /api/v1/health/components` quedan públicos (D-6 de F9-01). | Cerrada (responsable, 2026-12-15) |
+| D-2 | Se protegen las 17 operaciones de datos/acciones (documents 5, generations 6, results 6); `GET /api/v1/health` y `GET /api/v1/health/components` quedan públicos (D-6 de F9-01). | Cerrada (responsable, 2026-12-15) |
 | D-3 | Con `ACCESS_TOKEN` definido, `/docs`, `/redoc` y `/openapi.json` no se publican (`docs_url=None`, `redoc_url=None`, `openapi_url=None`); sin token quedan como hoy. | Cerrada (responsable, 2026-12-15) |
 | D-4 | El 401 usa el formato común `{"error":{"code":"UNAUTHORIZED","message":...,"details":{}}}`; sin cabecera `WWW-Authenticate` en v1. | Cerrada (responsable, 2026-12-15) |
 | D-5 | En el SPA el acceso vive en una vista de Configuración (`/settings`, engranaje en el topbar) con campo de clave (password), «Guardar y probar» y «Salir»; un estado global (`checking`/`disabled`/`ready`/`needs_token`) hace un sondeo único al abrir, redirige a Configuración mientras falte clave válida (sin errores en cascada), conserva la clave en `localStorage` y la limpia ante 401. | Cerrada (responsable, 2026-12-15) |
-| D-6 | El token de acceso es solo SPA→backend: `LLM_API_KEY` y `LLM_EXTRA_HEADERS` no cambian de uso ni de dirección; solo se añaden a la redacción de secretos de logs/pre-flight. | Cerrada (responsable, 2026-12-15) |
+| D-6 | El token de acceso es solo SPA→backend: `LLM_API_KEY` y `LLM_EXTRA_HEADERS` (y, tras integrar `feature/embeddings-gateway`, `EMBEDDINGS_API_KEY`/`EMBEDDINGS_EXTRA_HEADERS`) no cambian de uso ni de dirección; solo se añaden a la redacción de secretos de logs/pre-flight. | Cerrada (responsable, 2026-12-15) |
 
 No bloqueantes (fuera de este issue; semillero F13 §5):
 
@@ -541,16 +565,17 @@ No bloqueantes (fuera de este issue; semillero F13 §5):
       `.env.example` y `README.md` (generación y rotación incluidas).
 - [ ] `require_access_token` (Bearer, `compare_digest` en bytes, sin log del header);
       `Unauthorized` mapeado a 401 con el formato común.
-- [ ] 16 operaciones protegidas vía dependencia en `include_router`; `health` y
+- [ ] 17 operaciones protegidas vía dependencia en `include_router`; `health` y
       `health/components` públicos (D-2); CORS `allow_headers` con `Authorization`.
 - [ ] `/docs`, `/redoc`, `/openapi.json` ocultos solo cuando `ACCESS_TOKEN` está definido.
-- [ ] `access_token` y `llm_extra_headers` redactados en logs, pre-flight y
-      `/health/components`; tests que lo verifican.
+- [ ] `access_token`, `llm_extra_headers` y `embeddings_extra_headers` redactados en logs,
+      pre-flight y `/health/components`; tests que lo verifican.
 - [ ] `docs/openapi.yaml` con `bearerAuth`, seguridad global, `security: []` en Health y
       `401` en las operaciones protegidas; contrato valida el 401.
-- [ ] Frontend: token en `localStorage`, `Authorization` en todas las peticiones, estado
-      global con sondeo, vista Configuración con «Guardar y probar»/«Salir», engranaje en el
-      topbar, redirección a `/settings` sin clave válida y limpieza ante 401.
+- [ ] Frontend: token en `localStorage`, `Authorization` en todas las peticiones (incluida
+      `requestBlob()` para descarga/vista previa de Documentos), estado global con sondeo,
+      vista Configuración con «Guardar y probar»/«Salir», engranaje en el topbar, redirección
+      a `/settings` sin clave válida y limpieza ante 401.
 - [ ] `tests/test_auth.py` verde, tests de CORS/health/contrato ampliados, suite completa
       verde; `npm run build` y `npm run lint` verdes; checklist manual de §6 ejecutado.
 - [ ] `git diff --stat`: solo los archivos de §5; sin cambios en `schema.sql`,
@@ -565,33 +590,33 @@ No bloqueantes (fuera de este issue; semillero F13 §5):
 | Tema | Archivo:línea |
 |---|---|
 | Credenciales como `SecretStr` y docstring | `ai_service/config.py:19,27,57,89` |
-| Validador vacío ≡ ausente | `ai_service/config.py:166-172` |
+| Validador vacío ≡ ausente | `ai_service/config.py:173-179` (con `feature/embeddings-gateway` integrado) |
 | `LLM_EXTRA_HEADERS` (backend→proveedor) | `ai_service/config.py:67-70`; `clients/llm_factory.py:33,47`; `backend/.env.example:64-66` |
-| Factories consumen las claves | `clients/llm_factory.py:26-48,67-70`; `clients/embeddings_factory.py:45-48`; `clients/supabase.py:9-13` |
+| Factories consumen las claves | `clients/llm_factory.py:26-48,67-70`; `clients/embeddings_factory.py:47-50`; `clients/supabase.py:9-13` |
 | CORS actual | `ai_service/main.py:370-376` |
 | Routers incluidos y FastAPI | `ai_service/main.py:369,378-381` |
 | Dependencias solo de servicio | `ai_service/api/dependencies.py:10-22` |
-| Rutas documents (4) | `ai_service/api/routes/documents.py:24-75` |
+| Rutas documents (5) | `ai_service/api/routes/documents.py:26-116` |
 | Rutas generations (6) | `ai_service/api/routes/generations.py:25-104` |
 | Rutas results (6) | `ai_service/api/routes/results.py:34-125` |
 | Rutas health (2, públicas) | `ai_service/api/routes/health.py:10-23` |
-| Mapa de errores y handlers | `ai_service/api/errors.py:28-39,50-59,78-83` |
+| Mapa de errores y handlers | `ai_service/api/errors.py:29-42,53-62,81-86` |
 | `AppError` | `ai_service/core/errors.py:9-18` |
 | Redacción de secretos | `ai_service/core/startup_checks.py:183-197`; `ai_service/core/preflight.py:21-22,83` |
 | `config_snapshot` sin secretos | `ai_service/services/generations.py:102-105` |
 | `Document` no expone `storage_path` | `ai_service/schemas/documents.py:13-22` |
 | `health/components` público (D-6) | `docs/prompts_fases/Fase 9/issue_f9-01_diagnostico_arranque.md:337`; `tests/test_health_components.py:89-101` |
 | Tests que llaman health/components sin auth | `tests/test_main_startup.py:103,119,133,163,174,215,270,294` |
-| Contrato OpenAPI (componentes) | `docs/openapi.yaml:823,881,943`; health `:91-106,108-134`; paths propuestos `:679-683,725,755,789` |
+| Contrato OpenAPI (componentes) | `docs/openapi.yaml:878,936,998`; health `:91-106,108-134`; paths propuestos `:734-738,780,810,844` |
 | Fixture de contrato | `tests/test_contract.py:17-36,88-105` |
 | Test de `/openapi.json` | `tests/test_results_api.py:446-460` |
 | Tests de CORS/preflight | `tests/test_http_errors_and_cors.py:44-52,83-90` |
 | `make_settings` y `client_factory` | `tests/conftest.py:45-48,59-82` |
-| Cliente HTTP del SPA | `frontend/src/shared/api/http.ts:7-8,50-57,74-87,93-104` |
+| Cliente HTTP del SPA | `frontend/src/shared/api/http.ts:7-8,50-71,74-87,94-118,124-135` |
 | `ApiError` (status/code) | `frontend/src/shared/api/ApiError.ts:8-19` |
-| Providers y router | `frontend/src/app/App.tsx:7-9`; `providers/AppProviders.tsx:7-13`; `routes.tsx:31-49`; `paths.ts:4-10` |
+| Providers y router | `frontend/src/app/App.tsx:7-9`; `providers/AppProviders.tsx:7-13`; `routes.tsx:31-58`; `paths.ts:4-11` |
 | Layout: hueco `actions` y AppShell | `frontend/src/components/layout/AppLayout.tsx:32`; `frontend/src/app/AppShell.tsx:23-31` |
-| Navegación actual | `frontend/src/app/navigation.tsx:8-27` |
+| Navegación actual | `frontend/src/app/navigation.tsx:9-34` (4 ítems) |
 | Variables del SPA y proxy dev | `frontend/.env.example:1-5`; `frontend/vite.config.ts:9,18` |
 | Scripts de frontend | `frontend/package.json:8-9` |
 | Deploy Vercel y CI | `vercel.json:2-5`; `.github/workflows/frontend-ci.yml` |
