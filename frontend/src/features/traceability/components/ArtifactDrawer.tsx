@@ -6,7 +6,11 @@ import {
     RELATION_STATUS_LABEL,
     type Artifact,
     type ArtifactType,
+    type ClusterArtifact,
+    type DocumentArtifact,
     type NeighborLink,
+    type RequirementArtifact,
+    type StoryArtifact,
     type TestCaseArtifact,
     type TestCaseDetail,
 } from "../types";
@@ -248,6 +252,120 @@ function RelatedGroup({
     );
 }
 
+function DocumentDetails({ artifact }: Readonly<{ artifact: DocumentArtifact }>) {
+    const summary = artifact.summary;
+    return (
+        <>
+            <div className="info-grid">
+                <Info label="Estado">{STATUS_LABEL[artifact.status]}</Info>
+                <Info label="Subida">{formatDateTime(artifact.createdAt)}</Info>
+                <Info label="Terminada" wide>{artifact.completedAt ? formatDateTime(artifact.completedAt) : "—"}</Info>
+            </div>
+            <Block title="Resumen">
+                <div className="info-grid compact">
+                    <Info label="HU">{summary ? summary.userStoriesCount : "—"}</Info>
+                    <Info label="RF">{summary ? summary.requirementsCount : "—"}</Info>
+                    <Info label="Clústeres">{summary ? summary.clustersCount : "—"}</Info>
+                    <Info label="CP">{summary ? summary.testCasesCount : "—"}</Info>
+                    <Info label="Unidades fallidas">{summary ? summary.testCasesFailedUnits : "—"}</Info>
+                </div>
+                {!summary && <p className="drawer-note">La generación no informó su resumen.</p>}
+            </Block>
+        </>
+    );
+}
+
+function ClusterDetails({ artifact, graph }: Readonly<{ artifact: ClusterArtifact; graph: TraceabilityGraph }>) {
+    return (
+        <>
+            <p className="drawer-description">{artifact.rawDescription ?? "—"}</p>
+            <div className="info-grid">
+                <Info label="Etiqueta">{orDash(artifact.clusterLabel)}</Info>
+                <Info label="Requisitos">{graph.neighbors(artifact.id).filter((l) => l.artifact.type === "requirement").length}</Info>
+            </div>
+        </>
+    );
+}
+
+function RequirementDetails({
+    artifact,
+    graph,
+    onNavigate,
+}: Readonly<{
+    artifact: RequirementArtifact;
+    graph: TraceabilityGraph;
+    onNavigate: (artifactId: string) => void;
+}>) {
+    const cluster = graph.neighbors(artifact.id).find((link) => link.artifact.type === "cluster");
+    return (
+        <>
+            <p className="drawer-description">{artifact.description}</p>
+            <div className="info-grid">
+                <Info label="Cobertura">
+                    {artifact.covered === null
+                        ? "—"
+                        : artifact.covered
+                          ? "Con cobertura validada"
+                          : "Sin cobertura validada"}
+                </Info>
+                <Info label="Clúster">
+                    {cluster ? (
+                        <button type="button" className="inline-link" onClick={() => onNavigate(cluster.artifact.id)}>
+                            {cluster.artifact.code}
+                        </button>
+                    ) : artifact.unassigned ? (
+                        "Sin clúster (no asignado)"
+                    ) : (
+                        "—"
+                    )}
+                </Info>
+            </div>
+            {artifact.sourceText && (
+                <Block title="Texto de origen">
+                    <p className="quote">{artifact.sourceText}</p>
+                </Block>
+            )}
+        </>
+    );
+}
+
+function StoryDetails({ artifact }: Readonly<{ artifact: StoryArtifact }>) {
+    return (
+        <>
+            <p className="drawer-description">{artifact.originalText}</p>
+            {(artifact.role || artifact.action || artifact.goal) && (
+                <div className="info-grid">
+                    <Info label="Como" wide>{orDash(artifact.role)}</Info>
+                    <Info label="Quiero" wide>{orDash(artifact.action)}</Info>
+                    <Info label="Para" wide>{orDash(artifact.goal)}</Info>
+                </div>
+            )}
+            <div className="info-grid">
+                <Info label="Validación">
+                    {artifact.validationStatus ? VALIDATION_LABEL[artifact.validationStatus] ?? artifact.validationStatus : "—"}
+                </Info>
+                <Info label="Clasificación">
+                    {artifact.classification ? CLASSIFICATION_LABEL[artifact.classification] ?? artifact.classification : "—"}
+                </Info>
+            </div>
+            {artifact.classificationRationale && (
+                <Block title="Motivo de la clasificación">
+                    <p>{artifact.classificationRationale}</p>
+                </Block>
+            )}
+            {artifact.clarificationItems.length > 0 && (
+                <Block title="Puntos a aclarar">
+                    <ul className="plain-list">
+                        {artifact.clarificationItems.map((item, index) => (
+                            <li key={`${index}-${item}`}>{item}</li>
+                        ))}
+                    </ul>
+                </Block>
+            )}
+        </>
+    );
+}
+
 function TypeDetails({
     artifact,
     graph,
@@ -260,108 +378,16 @@ function TypeDetails({
     onNavigate: (artifactId: string) => void;
 }) {
     switch (artifact.type) {
-        case "document": {
-            const summary = artifact.summary;
-            return (
-                <>
-                    <div className="info-grid">
-                        <Info label="Estado">{STATUS_LABEL[artifact.status]}</Info>
-                        <Info label="Subida">{formatDateTime(artifact.createdAt)}</Info>
-                        <Info label="Terminada" wide>{artifact.completedAt ? formatDateTime(artifact.completedAt) : "—"}</Info>
-                    </div>
-                    <Block title="Resumen">
-                        <div className="info-grid compact">
-                            <Info label="HU">{summary ? summary.userStoriesCount : "—"}</Info>
-                            <Info label="RF">{summary ? summary.requirementsCount : "—"}</Info>
-                            <Info label="Clústeres">{summary ? summary.clustersCount : "—"}</Info>
-                            <Info label="CP">{summary ? summary.testCasesCount : "—"}</Info>
-                            <Info label="Unidades fallidas">{summary ? summary.testCasesFailedUnits : "—"}</Info>
-                        </div>
-                        {!summary && <p className="drawer-note">La generación no informó su resumen.</p>}
-                    </Block>
-                </>
-            );
-        }
+        case "document":
+            return <DocumentDetails artifact={artifact} />;
         case "cluster":
-            return (
-                <>
-                    <p className="drawer-description">{artifact.rawDescription ?? "—"}</p>
-                    <div className="info-grid">
-                        <Info label="Etiqueta">{orDash(artifact.clusterLabel)}</Info>
-                        <Info label="Requisitos">{graph.neighbors(artifact.id).filter((l) => l.artifact.type === "requirement").length}</Info>
-                    </div>
-                </>
-            );
-        case "requirement": {
-            const cluster = graph.neighbors(artifact.id).find((link) => link.artifact.type === "cluster");
-            return (
-                <>
-                    <p className="drawer-description">{artifact.description}</p>
-                    <div className="info-grid">
-                        <Info label="Cobertura">
-                            {artifact.covered === null
-                                ? "—"
-                                : artifact.covered
-                                  ? "Con cobertura validada"
-                                  : "Sin cobertura validada"}
-                        </Info>
-                        <Info label="Clúster">
-                            {cluster ? (
-                                <button type="button" className="inline-link" onClick={() => onNavigate(cluster.artifact.id)}>
-                                    {cluster.artifact.code}
-                                </button>
-                            ) : artifact.unassigned ? (
-                                "Sin clúster (no asignado)"
-                            ) : (
-                                "—"
-                            )}
-                        </Info>
-                    </div>
-                    {artifact.sourceText && (
-                        <Block title="Texto de origen">
-                            <p className="quote">{artifact.sourceText}</p>
-                        </Block>
-                    )}
-                </>
-            );
-        }
+            return <ClusterDetails artifact={artifact} graph={graph} />;
+        case "requirement":
+            return <RequirementDetails artifact={artifact} graph={graph} onNavigate={onNavigate} />;
         case "testcase":
             return <TestCaseDetails key={artifact.id} artifact={artifact} loadTestCase={loadTestCase} />;
         case "story":
-            return (
-                <>
-                    <p className="drawer-description">{artifact.originalText}</p>
-                    {(artifact.role || artifact.action || artifact.goal) && (
-                        <div className="info-grid">
-                            <Info label="Como" wide>{orDash(artifact.role)}</Info>
-                            <Info label="Quiero" wide>{orDash(artifact.action)}</Info>
-                            <Info label="Para" wide>{orDash(artifact.goal)}</Info>
-                        </div>
-                    )}
-                    <div className="info-grid">
-                        <Info label="Validación">
-                            {artifact.validationStatus ? VALIDATION_LABEL[artifact.validationStatus] ?? artifact.validationStatus : "—"}
-                        </Info>
-                        <Info label="Clasificación">
-                            {artifact.classification ? CLASSIFICATION_LABEL[artifact.classification] ?? artifact.classification : "—"}
-                        </Info>
-                    </div>
-                    {artifact.classificationRationale && (
-                        <Block title="Motivo de la clasificación">
-                            <p>{artifact.classificationRationale}</p>
-                        </Block>
-                    )}
-                    {artifact.clarificationItems.length > 0 && (
-                        <Block title="Puntos a aclarar">
-                            <ul className="plain-list">
-                                {artifact.clarificationItems.map((item, index) => (
-                                    <li key={`${index}-${item}`}>{item}</li>
-                                ))}
-                            </ul>
-                        </Block>
-                    )}
-                </>
-            );
+            return <StoryDetails artifact={artifact} />;
     }
 }
 

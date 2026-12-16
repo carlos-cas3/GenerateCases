@@ -15,7 +15,14 @@ import type {
     TestCaseArtifact,
     TestCaseDetail,
 } from "../types";
-import type { TestCaseDto, TraceabilityBundleDto } from "./traceabilityDto";
+import type {
+    ClusterDto,
+    RequirementDto,
+    TestCaseDto,
+    TestCaseSummaryDto,
+    TraceabilityBundleDto,
+    UserStoryDto,
+} from "./traceabilityDto";
 
 /** Longitud máxima del nombre del documento dentro de su caja. */
 const DOCUMENT_LABEL_MAX = 22;
@@ -31,29 +38,9 @@ export const documentNodeId = (generationId: string) => `document:${generationId
 
 const text = (value: string | null | undefined) => value?.trim() || null;
 
-export function toDataset(generation: Generation, bundle: TraceabilityBundleDto): Dataset {
-    const artifacts: Artifact[] = [];
-    const relations: Relation[] = [];
-    const ids = new Set<string>();
-    const edgeKeys = new Set<string>();
-
-    const addArtifact = (artifact: Artifact) => {
-        if (ids.has(artifact.id)) return;
-        ids.add(artifact.id);
-        artifacts.push(artifact);
-    };
-    const addRelation = (relation: Relation) => {
-        if (!ids.has(relation.source) || !ids.has(relation.target)) return;
-        const key = `${relation.source}>${relation.target}`;
-        if (edgeKeys.has(key)) return;
-        edgeKeys.add(key);
-        relations.push(relation);
-    };
-
-    // ---------- Documento (raíz) ----------
-    const rootId = documentNodeId(generation.id);
-    const documentArtifact: DocumentArtifact = {
-        id: rootId,
+function buildDocumentArtifact(generation: Generation): DocumentArtifact {
+    return {
+        id: documentNodeId(generation.id),
         type: "document",
         code: documentLabel(generation.documentName),
         name: generation.documentName,
@@ -66,121 +53,127 @@ export function toDataset(generation: Generation, bundle: TraceabilityBundleDto)
         completedAt: generation.completedAt,
         summary: generation.summary,
     };
-    addArtifact(documentArtifact);
+}
 
-    // ---------- HU ----------
-    for (const story of bundle.userStories) {
-        const artifact: StoryArtifact = {
-            id: story.id,
-            type: "story",
-            // Sin código: la posición o un texto neutro; nunca un código inventado.
-            code:
-                text(story.code) ??
-                (story.position != null ? `HU s/c · ${story.position}` : "HU s/c"),
-            name: story.original_text,
-            description: story.original_text,
-            originalText: story.original_text,
-            role: text(story.role),
-            action: text(story.action),
-            goal: text(story.goal),
-            validationStatus: story.validation_status ?? null,
-            classification: story.classification ?? null,
-            classificationRationale: text(story.classification_rationale),
-            clarificationItems: story.clarification_items ?? [],
-            position: story.position ?? null,
-        };
-        addArtifact(artifact);
-    }
+function buildStoryArtifact(story: UserStoryDto): StoryArtifact {
+    return {
+        id: story.id,
+        type: "story",
+        // Sin código: la posición o un texto neutro; nunca un código inventado.
+        code:
+            text(story.code) ??
+            (story.position != null ? `HU s/c · ${story.position}` : "HU s/c"),
+        name: story.original_text,
+        description: story.original_text,
+        originalText: story.original_text,
+        role: text(story.role),
+        action: text(story.action),
+        goal: text(story.goal),
+        validationStatus: story.validation_status ?? null,
+        classification: story.classification ?? null,
+        classificationRationale: text(story.classification_rationale),
+        clarificationItems: story.clarification_items ?? [],
+        position: story.position ?? null,
+    };
+}
 
-    // ---------- RF ----------
-    const unassigned = new Set(bundle.clusters.unassigned_requirement_ids);
-    const coveredById = new Map(
-        bundle.traceability.map((row) => [row.requirement.id, row.covered]),
-    );
-    for (const requirement of bundle.requirements) {
-        const artifact: RequirementArtifact = {
-            id: requirement.id,
-            type: "requirement",
-            code: requirement.code,
-            name: requirement.description,
-            description: requirement.description,
-            sourceText: text(requirement.source_text),
-            unassigned: unassigned.has(requirement.id),
-            covered: coveredById.get(requirement.id) ?? null,
-        };
-        addArtifact(artifact);
-    }
+function buildRequirementArtifact(
+    requirement: RequirementDto,
+    unassigned: ReadonlySet<string>,
+    coveredById: ReadonlyMap<string, boolean>,
+): RequirementArtifact {
+    return {
+        id: requirement.id,
+        type: "requirement",
+        code: requirement.code,
+        name: requirement.description,
+        description: requirement.description,
+        sourceText: text(requirement.source_text),
+        unassigned: unassigned.has(requirement.id),
+        covered: coveredById.get(requirement.id) ?? null,
+    };
+}
 
-    // ---------- Clústeres ----------
-    const clusters = [...bundle.clusters.items].sort(
-        (a, b) => (a.cluster_label ?? Infinity) - (b.cluster_label ?? Infinity),
-    );
-    for (const cluster of clusters) {
-        const artifact: ClusterArtifact = {
-            id: cluster.id,
-            type: "cluster",
-            code: cluster.name,
-            name: cluster.name,
-            description: text(cluster.description) ?? cluster.name,
-            clusterLabel: cluster.cluster_label ?? null,
-            rawDescription: text(cluster.description),
-        };
-        addArtifact(artifact);
-    }
+function buildClusterArtifact(cluster: ClusterDto): ClusterArtifact {
+    return {
+        id: cluster.id,
+        type: "cluster",
+        code: cluster.name,
+        name: cluster.name,
+        description: text(cluster.description) ?? cluster.name,
+        clusterLabel: cluster.cluster_label ?? null,
+        rawDescription: text(cluster.description),
+    };
+}
 
-    // ---------- CP ----------
-    for (const testCase of bundle.testCases) {
-        const artifact: TestCaseArtifact = {
-            id: testCase.id,
-            type: "testcase",
-            code: testCase.code,
-            name: testCase.title,
-            description: text(testCase.objective) ?? testCase.title,
-            title: testCase.title,
-            objective: text(testCase.objective),
-            expectedResult: text(testCase.expected_result),
-            stepsCount: testCase.steps_count,
-        };
-        addArtifact(artifact);
-    }
+function buildTestCaseArtifact(testCase: TestCaseSummaryDto): TestCaseArtifact {
+    return {
+        id: testCase.id,
+        type: "testcase",
+        code: testCase.code,
+        name: testCase.title,
+        description: text(testCase.objective) ?? testCase.title,
+        title: testCase.title,
+        objective: text(testCase.objective),
+        expectedResult: text(testCase.expected_result),
+        stepsCount: testCase.steps_count,
+    };
+}
 
-    const clustered = clusters.length > 0;
+type AddRelation = (relation: Relation) => void;
 
-    // ---------- Aristas ----------
-    if (clustered) {
+function addStructureRelations(
+    rootId: string,
+    clusters: ClusterDto[],
+    userStories: UserStoryDto[],
+    addRelation: AddRelation,
+): void {
+    if (clusters.length > 0) {
         for (const cluster of clusters) {
             addRelation({ source: rootId, target: cluster.id, kind: "contiene", synthetic: true });
             for (const member of cluster.requirements) {
                 addRelation({ source: cluster.id, target: member.requirement_id, kind: "contiene" });
             }
         }
-    } else {
-        // Sin clústeres el documento cuelga sus HU (fallback de §5.2).
-        for (const story of bundle.userStories) {
-            addRelation({ source: rootId, target: story.id, kind: "contiene", synthetic: true });
-        }
+        return;
     }
+    // Sin clústeres el documento cuelga sus HU (fallback de §5.2).
+    for (const story of userStories) {
+        addRelation({ source: rootId, target: story.id, kind: "contiene", synthetic: true });
+    }
+}
 
-    // RF–HU: la HU es el origen del RF. Con clústeres es hija del RF; sin ellos, su padre.
-    const storyLinks: [string, string][] = [];
+function collectStoryLinks(bundle: TraceabilityBundleDto): [string, string][] {
+    const links: [string, string][] = [];
     for (const requirement of bundle.requirements) {
         for (const storyId of requirement.user_story_ids ?? []) {
-            storyLinks.push([requirement.id, storyId]);
+            links.push([requirement.id, storyId]);
         }
     }
     for (const story of bundle.userStories) {
         for (const requirementId of story.requirement_ids ?? []) {
-            storyLinks.push([requirementId, story.id]);
+            links.push([requirementId, story.id]);
         }
     }
-    for (const [requirementId, storyId] of storyLinks) {
+    return links;
+}
+
+function addDerivationRelations(
+    bundle: TraceabilityBundleDto,
+    clustered: boolean,
+    addRelation: AddRelation,
+): void {
+    // RF–HU: la HU es el origen del RF. Con clústeres es hija del RF; sin ellos, su padre.
+    for (const [requirementId, storyId] of collectStoryLinks(bundle)) {
         addRelation(
             clustered
                 ? { source: requirementId, target: storyId, kind: "deriva" }
                 : { source: storyId, target: requirementId, kind: "deriva" },
         );
     }
+}
 
+function addVerificationRelations(bundle: TraceabilityBundleDto, addRelation: AddRelation): void {
     // RF–CP con su estado: de `traceability`; si un CP no aparece ahí, por `requirement_ids`.
     const statusByPair = new Map<string, RelationStatus>();
     for (const row of bundle.traceability) {
@@ -207,6 +200,58 @@ export function toDataset(generation: Generation, bundle: TraceabilityBundleDto)
             });
         }
     }
+}
+
+export function toDataset(generation: Generation, bundle: TraceabilityBundleDto): Dataset {
+    const artifacts: Artifact[] = [];
+    const relations: Relation[] = [];
+    const ids = new Set<string>();
+    const edgeKeys = new Set<string>();
+
+    const addArtifact = (artifact: Artifact) => {
+        if (ids.has(artifact.id)) return;
+        ids.add(artifact.id);
+        artifacts.push(artifact);
+    };
+    const addRelation = (relation: Relation) => {
+        if (!ids.has(relation.source) || !ids.has(relation.target)) return;
+        const key = `${relation.source}>${relation.target}`;
+        if (edgeKeys.has(key)) return;
+        edgeKeys.add(key);
+        relations.push(relation);
+    };
+
+    // ---------- Documento (raíz) ----------
+    const rootId = documentNodeId(generation.id);
+    addArtifact(buildDocumentArtifact(generation));
+
+    // ---------- HU ----------
+    for (const story of bundle.userStories) addArtifact(buildStoryArtifact(story));
+
+    // ---------- RF ----------
+    const unassigned = new Set(bundle.clusters.unassigned_requirement_ids);
+    const coveredById = new Map(
+        bundle.traceability.map((row) => [row.requirement.id, row.covered]),
+    );
+    for (const requirement of bundle.requirements) {
+        addArtifact(buildRequirementArtifact(requirement, unassigned, coveredById));
+    }
+
+    // ---------- Clústeres ----------
+    const clusters = [...bundle.clusters.items].sort(
+        (a, b) => (a.cluster_label ?? Infinity) - (b.cluster_label ?? Infinity),
+    );
+    for (const cluster of clusters) addArtifact(buildClusterArtifact(cluster));
+
+    // ---------- CP ----------
+    for (const testCase of bundle.testCases) addArtifact(buildTestCaseArtifact(testCase));
+
+    const clustered = clusters.length > 0;
+
+    // ---------- Aristas ----------
+    addStructureRelations(rootId, clusters, bundle.userStories, addRelation);
+    addDerivationRelations(bundle, clustered, addRelation);
+    addVerificationRelations(bundle, addRelation);
 
     return { rootId, artifacts, relations, clustered };
 }
