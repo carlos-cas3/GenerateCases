@@ -252,7 +252,7 @@ function RelatedGroup({
     );
 }
 
-function DocumentDetails({ artifact }: { artifact: DocumentArtifact }) {
+function DocumentDetails({ artifact }: Readonly<{ artifact: DocumentArtifact }>) {
     const summary = artifact.summary;
     return (
         <>
@@ -275,7 +275,7 @@ function DocumentDetails({ artifact }: { artifact: DocumentArtifact }) {
     );
 }
 
-function ClusterDetails({ artifact, graph }: { artifact: ClusterArtifact; graph: TraceabilityGraph }) {
+function ClusterDetails({ artifact, graph }: Readonly<{ artifact: ClusterArtifact; graph: TraceabilityGraph }>) {
     return (
         <>
             <p className="drawer-description">{artifact.rawDescription ?? "—"}</p>
@@ -291,11 +291,11 @@ function RequirementDetails({
     artifact,
     graph,
     onNavigate,
-}: {
+}: Readonly<{
     artifact: RequirementArtifact;
     graph: TraceabilityGraph;
     onNavigate: (artifactId: string) => void;
-}) {
+}>) {
     const cluster = graph.neighbors(artifact.id).find((link) => link.artifact.type === "cluster");
     return (
         <>
@@ -329,7 +329,7 @@ function RequirementDetails({
     );
 }
 
-function StoryDetails({ artifact }: { artifact: StoryArtifact }) {
+function StoryDetails({ artifact }: Readonly<{ artifact: StoryArtifact }>) {
     return (
         <>
             <p className="drawer-description">{artifact.originalText}</p>

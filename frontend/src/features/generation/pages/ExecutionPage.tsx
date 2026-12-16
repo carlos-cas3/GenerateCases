@@ -275,7 +275,7 @@ function ExecutionHeader({
     onViewResults,
     onDownload,
     onCancel,
-}: {
+}: Readonly<{
     generation: Generation | null;
     isFirstLoad: boolean;
     progress: ReturnType<typeof useExecutionProgress>;
@@ -284,7 +284,7 @@ function ExecutionHeader({
     onViewResults: () => void;
     onDownload: () => void;
     onCancel: () => void;
-}) {
+}>) {
     return (
         <Box
             component="header"
@@ -352,13 +352,13 @@ function ProgressSection({
     isFirstLoad,
     failedStage,
     onOpenStage,
-}: {
+}: Readonly<{
     generation: Generation | null;
     stages: ExecutionStage[];
     isFirstLoad: boolean;
     failedStage?: ExecutionStage;
     onOpenStage: (stageId: string, initialTab?: StageBlockId) => void;
-}) {
+}>) {
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
             {generation ? (

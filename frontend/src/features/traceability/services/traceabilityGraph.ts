@@ -14,7 +14,9 @@ import {
     type GapRule,
     type NeighborLink,
     type Relation,
+    type RequirementArtifact,
     type SearchHit,
+    type StoryArtifact,
     type TraceGap,
 } from "../types";
 
@@ -247,27 +249,27 @@ const realRelations = (relations: Relation[] | undefined) =>
 
 /** Regla de hueco (R1–R7) que corresponde a un artefacto según sus vecinos reales. */
 function gapRuleFor(artifact: Artifact, related: ReadonlySet<ArtifactType>): GapRule | null {
-    switch (artifact.type) {
-        case "story":
-            return !related.has("requirement") && artifact.classification === "candidata_funcional"
-                ? "R1"
-                : null;
-        case "cluster":
-            return related.has("requirement") ? null : "R2";
-        case "requirement": {
-            const hasStory = related.has("story");
-            const hasCase = related.has("testcase");
-            const inCluster = related.has("cluster");
-            if (!hasStory && !hasCase && !inCluster) return "R7";
-            if (!hasStory) return "R3";
-            if (artifact.unassigned) return "R4";
-            return hasCase ? null : "R5";
-        }
-        case "testcase":
-            return related.has("requirement") ? null : "R6";
-        default:
-            return null;
-    }
+    if (artifact.type === "requirement") return requirementGap(artifact, related);
+    if (artifact.type === "story") return storyGap(artifact, related);
+    if (artifact.type === "cluster") return related.has("requirement") ? null : "R2";
+    if (artifact.type === "testcase") return related.has("requirement") ? null : "R6";
+    return null;
+}
+
+function storyGap(artifact: StoryArtifact, related: ReadonlySet<ArtifactType>): GapRule | null {
+    return artifact.classification === "candidata_funcional" && !related.has("requirement") ? "R1" : null;
+}
+
+function requirementGap(
+    artifact: RequirementArtifact,
+    related: ReadonlySet<ArtifactType>,
+): GapRule | null {
+    const hasStory = related.has("story");
+    const hasCase = related.has("testcase");
+    if (!hasStory && !hasCase && !related.has("cluster")) return "R7";
+    if (!hasStory) return "R3";
+    if (artifact.unassigned) return "R4";
+    return hasCase ? null : "R5";
 }
 
 function push(map: Map<string, Relation[]>, key: string, relation: Relation) {
