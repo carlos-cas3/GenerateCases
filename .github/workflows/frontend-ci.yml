@@ -44,7 +44,10 @@ jobs:
 
       - name: Build application
         run: npm run build
-      
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
       - name: SonarCloud analysis
         uses: SonarSource/sonarqube-scan-action@v6
         env:
@@ -55,6 +58,10 @@ jobs:
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY_FRONTEND }}
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.sources=src
+            -Dsonar.tests=src
+            -Dsonar.test.inclusions=src/**/*.test.{ts,tsx}
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.coverage.exclusions=src/main.tsx,src/**/*.d.ts,src/**/types.ts,src/**/index.ts,src/**/*Dto.ts,src/**/__fixtures__/**,src/**/mocks/**
   deploy:
     name: Deploy frontend to Vercel
     needs: ci
