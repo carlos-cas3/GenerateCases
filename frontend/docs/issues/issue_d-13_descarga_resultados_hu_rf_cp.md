@@ -1,22 +1,26 @@
 # Issue d-13 — Descarga de HU, RF, CP y clústeres en Resultados: banco de evaluación de lectura en bloque y exportación en cliente
 
 > **Estado:** 🔲 redactado (2026-12-15; pendiente PASO 1 banco de evaluación → parada 1)
-> **Rama:** `analisis/descarga-resultados`, creada desde `origin/main` (`aafa4d1`) el
-> 2026-12-15 (upstream desenganchado). El .md y la implementación viven en esta rama; si el
-> implementador trabaja en otra máquina, el issue debe estar commiteado y empujado antes de
-> entregarlo. La rama no se asume: confirmar con `git branch -r --contains <commit>`.
+> **Rama:** implementar en rama nueva desde `main`; este .md vive en
+> `analisis/descarga-resultados`, que se fusiona a `main` con el issue. El implementador
+> contrasta §2 con el árbol vivo antes de tocar; si algo no coincide, lo anota en §13 y lo
+> consulta, no lo corrige en silencio.
 > **Numeración:** d-13. NO consume d-11 (reservado en d-10 §12 para limpieza de componentes
-> huérfanos) ni d-12 (vista Documentos, 🔲 en `main`). Comprobado el 2026-12-15 en todas las
+> huérfanos) ni d-12/d-12-v2 (vista Documentos, ya implementada en `main`). Comprobado el
+> 2026-12-15 en todas las
 > ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`): no existe
 > d-13 ni otro issue de descarga de resultados. Relacionado en GitHub: **#27** (OPEN,
 > «Backend - Descargar múltiples historial de ejecuciones zip»); este issue no lo consume.
 > **Prioridad:** media-alta · **Depende de:** F12-01 ✅ (6 GET de resultados,
-> `Fase 12/fase12.md:49`). No depende de d-12 (descarga del documento original) ni de F9-05.
+> `Fase 12/fase12.md:50`). No depende de d-12 (descarga del documento original) ni de F9-05.
 > **Tipo:** backend pequeño (PASO 1 banco de evaluación; PASO 2 lectura en bloque, contrato,
 > openapi y tests de la variante ganadora) + frontend (exportación de resultados en cliente,
 > ZIP + modal, retiro del mock).
 > **Nota de uso:** §2 es la recolección verificada sobre `analisis/descarga-resultados` (base
-> `origin/main` `aafa4d1`) el 2026-12-15. Quien implementa contrasta §2 con el árbol vivo
+> `origin/main` `aafa4d1`) el 2026-12-15, recotejada contra `main` tras d-12-v2,
+> `feature/embeddings-gateway` y la Fase 13: los archivos citados no cambiaron de contenido
+> (solo se desplazaron `Fase 12/fase12.md` +1 y `backend/README.md` +2 líneas). Quien
+> implementa contrasta §2 con el árbol vivo
 > antes de tocar; si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en
 > silencio. Este issue tiene DOS PASOS con parada obligatoria: **PASO 1** es el banco de
 > evaluación (§5.1–§5.5, §7); al terminar se pega la tabla en §13 y se **frena**, sin
@@ -52,7 +56,8 @@ El trabajo se divide en dos pasos:
 ## 2. Contexto del problema (qué hace hoy el código)
 
 Refs verificadas sobre `analisis/descarga-resultados` (base `origin/main` `aafa4d1`) el
-2026-12-15.
+2026-12-15; recotejadas contra `main` el 2026-12-15: los archivos citados no cambiaron de
+contenido (solo se desplazaron `Fase 12/fase12.md` +1 y `backend/README.md` +2 líneas).
 
 ### 2.1 El botón Descargar de Resultados es un mock
 
@@ -73,7 +78,8 @@ Refs verificadas sobre `analisis/descarga-resultados` (base `origin/main` `aafa4
   `downloadMocks.ts:9-16`). Con una generación el nombre es `<documento>_resultado.txt`; con
   varias, `generaciones_N_documentos.txt` (`downloadMocks.ts:20-23`).
 - No hay endpoint de exportación en el backend (`results.py:34-125` solo tiene los 6 GET de
-  lectura) y la descarga del documento original tampoco existe: está propuesta en d-12.
+  lectura). La descarga del documento original es otro flujo, ya resuelto en `main` por
+  d-12/d-12-v2 (vista Documentos y `GET /documents/{id}/download`); no se toca aquí.
 - El comentario de `historyService.ts:1-5` declara que la descarga sigue simulada; es
   correcto y es lo que este issue viene a cambiar tras el PASO 1.
 
@@ -84,7 +90,7 @@ Refs verificadas sobre `analisis/descarga-resultados` (base `origin/main` `aafa4
   `useGenerationDownload.ts:22-49`, `generationExport.ts:110-147`.
 - `generationExport.ts:1-5` afirma que «las listas de HU, RF, clústeres y casos no tienen
   endpoint». Era cierto al redactar d-05/d-07, pero ya no: F12-01 está implementado en
-  `main` (`results.py:34-125`; `Fase 12/fase12.md:49`).
+  `main` (`results.py:34-125`; `Fase 12/fase12.md:50`).
 - d-05 dejó fuera la descarga real de Resultados y #27 (§2.4 en `d-05:155-158`); §12 de d-05
   (`d-05:738-740`) y §12 de d-07 (`d-07:446`) la dejaron como pendiente. GitHub #27 sigue
   abierto.
@@ -170,7 +176,7 @@ Refs verificadas sobre `analisis/descarga-resultados` (base `origin/main` `aafa4
   mismo patrón.
 - El `.env` local del backend ya tiene `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (solo
   nombres; nunca se imprimen ni se commitean). Render free tiene 512 MB y 0.1 CPU
-  (`backend/README.md:444`): el banco se corre en local contra Supabase, no en Render.
+  (`backend/README.md:446`): el banco se corre en local contra Supabase, no en Render.
 
 ## 3. Objetivos medibles
 
@@ -487,7 +493,7 @@ final y la empuja; el implementador hace pull y recién implementa.
   leer/exportar `documentSlug` o un helper de nombres.
 - `shared/api/http.ts`, `saveBlob.ts`, `package.json`/`package-lock.json` (fflate ya existe),
   fixtures de `__fixtures__/`, `.env`, despliegues (Render/Vercel) y `backend/docs/prompts_fases`.
-- Los issues d-05, d-07, d-12 (cerrados o en curso) no se reabren.
+- Los issues d-05, d-07 y d-12 (ya en `main`) no se reabren.
 
 ## 7. Pruebas
 
@@ -561,9 +567,9 @@ requiere Render):
 
 ### 7.3 Orden de trabajo, commits y handoff
 
-1. **Rama:** todo sobre `analisis/descarga-resultados` (o una rama que la incluya). Si el
-   árbol trae el .md sin commitear, el primer commit es solo documentación (sin mezclar con
-   la implementación).
+1. **Rama:** implementar en rama nueva desde `main` (el .md vive en `main` al fusionar
+   `analisis/descarga-resultados`). Sin .md pendiente de commitear: el primer commit es solo
+   de implementación.
 2. **PASO 1 en commit propio:** script de banco + métodos candidatos experimentales + §13
    con la tabla de resultados de la parada 1. Push para que el responsable haga pull.
    Prohibido avanzar al PASO 2 antes de la decisión.
@@ -670,7 +676,7 @@ requiere Render):
 
 ## 11. Referencias
 
-| Tema | Referencias verificadas (branch `analisis/descarga-resultados`, base `aafa4d1`) |
+| Tema | Referencias verificadas sobre `main` al 2026-12-15 (base original `aafa4d1`) |
 |---|---|
 | Descarga simulada actual | `HistoryPage.tsx:40-79,124,181-187` · `ConfirmDownloadDialog.tsx:72,81-84` · `ExecutionHistoryTableCard.tsx:391-394,458-475,510-537` · `useDownloadExecutions.ts:24-54` · `historyService.ts:1-5,12-24,33-45` · `downloadMocks.ts:9-28` |
 | Descarga real del Historial (contraste) | `useGenerationDownload.ts:22-49` · `generationExport.ts:1-5,65-86,110-147` · ZIP con fflate (`generationExport.ts:141-147`) |
@@ -681,8 +687,8 @@ requiere Render):
 | Fixture de conteos | `frontend/src/features/generation/__fixtures__/generation-completed-clustering.json:366-369` |
 | Integración Supabase / siembra | `backend/tests/conftest_integration.py:33-70,83-101,104-120,127-145` · `backend/tests/integration/test_generation_lifecycle.py:32-44` |
 | Pruebas y contrato | `frontend/package.json:6-11` · `backend/tests/test_contract.py:1,17` · `backend/tests/test_results_api.py:1` · suite pytest backend |
-| Antecedentes | `d-05:155-158,738-740` · `d-07:446` · `d-12:1-3` · `Fase 12/fase12.md:49` · GitHub #27 (OPEN) |
-| Infra | `backend/README.md:444` (Render free: 512 MB; CPU 0.1 del plan free) · `.env.example:2-3` (nombres de variables) |
+| Antecedentes | `d-05:155-158,738-740` · `d-07:446` · `d-12:1-3` · `Fase 12/fase12.md:50` · GitHub #27 (OPEN) |
+| Infra | `backend/README.md:446` (Render free: 512 MB; CPU 0.1 del plan free) · `.env.example:2-3` (nombres de variables) |
 
 ## 12. Pendientes para la serie (d-14+; NO en este issue)
 
@@ -693,8 +699,8 @@ requiere Render):
 - Evaluación de V3 (función/vista SQL de solo lectura) solo si la parada 1 no da una
   variante satisfactoria; iría en issue aparte con DDL manual en Supabase, rollback y
   pruebas.
-- Descarga del documento original: fuera de este issue y **ya contemplada** en d-12 (🔲,
-  vista Documentos + `GET /documents/{id}/download`); no es un pendiente nuevo.
+- Descarga del documento original: fuera de este issue y **ya implementada** en `main` por
+  d-12/d-12-v2 (vista Documentos + `GET /documents/{id}/download`); no es un pendiente nuevo.
 - Optimizar `/traceability` si se pagina (hoy relee todas las tablas por página,
   `supabase_results.py:281-341`); no bloquea este issue.
 - Unificar del todo la descarga de Resultados con el ZIP del Historial de generaciones si se
