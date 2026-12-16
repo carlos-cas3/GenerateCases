@@ -31,8 +31,10 @@ class EmbeddingsClientFactory:
                 return OpenAIEmbeddingsClient(
                     AsyncOpenAI(
                         api_key=_require_embeddings_api_key(settings),
+                        base_url=settings.embeddings_base_url,
                         timeout=settings.embeddings_timeout_seconds,
                         max_retries=0,  # los reintentos los decide la etapa, no el SDK
+                        default_headers=settings.embeddings_extra_headers or None,
                     )
                 )
             case _:

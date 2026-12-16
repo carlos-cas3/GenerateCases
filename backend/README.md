@@ -435,6 +435,8 @@ Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igua
 - `EMBEDDINGS_PROVIDER`: `local` (por defecto, `sentence-transformers`; instala torch y descarga el modelo la primera vez) u `openai`.
 - `EMBEDDINGS_MODEL` (por defecto `all-mpnet-base-v2`).
 - `EMBEDDINGS_API_KEY`: obligatoria para generar con `openai`.
+- `EMBEDDINGS_BASE_URL`: opcional solo con `openai`; base URL de un gateway OpenAI-compatible (p. ej. el mismo de OpenCode Go, `https://opencode.ai/inference/go/openai/v1`, que expone `text-embedding-3-small`); vacía = API de OpenAI.
+- `EMBEDDINGS_EXTRA_HEADERS` (opcional, objeto JSON): cabeceras HTTP adicionales del cliente de embeddings, igual que `LLM_EXTRA_HEADERS` (el gateway de OpenCode Go exige `x-opencode-session`, p. ej. `{"x-opencode-session":"ses_testgen"}`).
 - `EMBEDDINGS_TIMEOUT_SECONDS` (por defecto 60, solo proveedores remotos).
 - `CLUSTERING_ALGORITHM`: `hdbscan` (único valor en v1). Detalle en `docs/prompts_fases/Fase 3/issue_resolver_embeddings.md`.
 

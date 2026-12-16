@@ -108,6 +108,33 @@ def test_embeddings_factory_builds_openai_client() -> None:
     assert isinstance(client, OpenAIEmbeddingsClient)
 
 
+def test_embeddings_factory_passes_base_url_and_extra_headers_to_sdk() -> None:
+    """Gateway OpenAI-compatible (p. ej. OpenCode Go): base URL y cabecera de sesión llegan al SDK."""
+    settings = make_settings(
+        embeddings_provider="openai",
+        embeddings_api_key="k",
+        embeddings_base_url="https://gateway.test/v1",
+        embeddings_extra_headers={"x-opencode-session": "ses_testgen"},
+    )
+    client = EmbeddingsClientFactory.create(settings)
+    assert isinstance(client, OpenAIEmbeddingsClient)
+    assert str(client._client.base_url).rstrip("/") == "https://gateway.test/v1"
+    headers = {key.lower(): value for key, value in client._client.default_headers.items()}
+    assert headers["x-opencode-session"] == "ses_testgen"
+
+
+def test_settings_read_embeddings_gateway_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EMBEDDINGS_BASE_URL", "https://gateway.test/v1")
+    monkeypatch.setenv("EMBEDDINGS_EXTRA_HEADERS", '{"x-opencode-session": "ses_env"}')
+    settings = Settings(_env_file=None)
+    assert settings.embeddings_base_url == "https://gateway.test/v1"
+    assert settings.embeddings_extra_headers == {"x-opencode-session": "ses_env"}
+
+
+def test_settings_empty_embeddings_base_url_is_none() -> None:
+    assert make_settings(embeddings_base_url="").embeddings_base_url is None
+
+
 def test_embeddings_factory_requires_api_key_for_openai() -> None:
     with pytest.raises(ConfigurationError, match="EMBEDDINGS_API_KEY"):
         EmbeddingsClientFactory.create(make_settings(embeddings_provider="openai", embeddings_api_key=""))
