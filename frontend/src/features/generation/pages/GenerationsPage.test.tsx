@@ -1,0 +1,574 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api'
+import { formatDateTime } from '@/shared/utils/formatDateTime'
+import type { Generation } from '../types'
+
+const mocks = vi.hoisted(() => ({
+    reload: vi.fn(),
+    cancelGeneration: vi.fn(),
+    deleteGeneration: vi.fn(),
+    download: vi.fn(),
+    list: {
+        generations: [] as Generation[],
+        isLoading: false,
+        isFetching: false,
+        error: undefined as string | undefined,
+    },
+}))
+
+vi.mock('../hooks/useGenerationList', () => ({
+    useGenerationList: () => ({
+        generations: mocks.list.generations,
+        isLoading: mocks.list.isLoading,
+        isFetching: mocks.list.isFetching,
+        error: mocks.list.error,
+        reload: mocks.reload,
+    }),
+}))
+
+vi.mock('../hooks/useGenerationDownload', () => ({
+    useGenerationDownload: () => ({ download: mocks.download, isDownloading: false }),
+}))
+
+vi.mock('../services/generationService', () => ({
+    generationService: {
+        cancelGeneration: mocks.cancelGeneration,
+        deleteGeneration: mocks.deleteGeneration,
+    },
+}))
+
+import { GenerationsPage } from './GenerationsPage'
+
+const makeGeneration = (id: string, overrides: Partial<Generation> = {}): Generation => ({
+    id,
+    documentId: `doc-${id}`,
+    documentName: `${id}.pdf`,
+    createdAt: '2026-01-15T10:30:00Z',
+    status: 'completed',
+    semanticGrouping: true,
+    stages: [],
+    ...overrides,
+})
+
+const rowLabel = (generation: Generation) =>
+    `${generation.documentName}, ${formatDateTime(generation.createdAt)}`
+
+const makeMany = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+        makeGeneration(`gen-${index + 1}`, { documentName: `gen-${index + 1}.pdf` }),
+    )
+
+const closeSnackbar = async (user: ReturnType<typeof userEvent.setup>, message: string) => {
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const alert = screen.getByText(message).closest('.MuiAlert-root') as HTMLElement
+    await user.click(within(alert).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
+}
+
+describe('GenerationsPage: carga y filtros', () => {
+    beforeEach(() => {
+        mocks.reload.mockReset()
+        mocks.cancelGeneration.mockReset()
+        mocks.deleteGeneration.mockReset()
+        mocks.download.mockReset()
+        mocks.download.mockResolvedValue({ ok: true, fileName: 'archivo.zip' })
+        mocks.list.generations = []
+        mocks.list.isLoading = false
+        mocks.list.isFetching = false
+        mocks.list.error = undefined
+    })
+
+    it('muestra el encabezado, la lista y abre el pipeline', async () => {
+        const user = userEvent.setup()
+        const onOpenExecution = vi.fn()
+        const first = makeGeneration('g1', { documentName: 'informe.pdf' })
+        const second = makeGeneration('g2', { status: 'in_progress', documentName: 'reservas.docx' })
+        mocks.list.generations = [first, second]
+        render(<GenerationsPage onOpenExecution={onOpenExecution} />)
+
+        expect(screen.getByRole('heading', { name: 'Historial de generaciones' })).toBeInTheDocument()
+        expect(screen.getByText(/Busca una generación por su documento/)).toBeInTheDocument()
+        expect(screen.getByLabelText('Buscar por documento')).toBeInTheDocument()
+        expect(screen.getByRole('combobox', { name: 'Estado' })).toBeInTheDocument()
+        expect(screen.getByText('informe.pdf')).toBeInTheDocument()
+        expect(screen.getByText('reservas.docx')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: `Ver pipeline de ${rowLabel(first)}` }))
+        expect(onOpenExecution).toHaveBeenCalledWith('g1')
+    })
+
+    it('muestra el esqueleto de carga y deshabilita Actualizar mientras consulta', () => {
+        mocks.list.isLoading = true
+        mocks.list.isFetching = true
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getByRole('table', { name: 'Generaciones' })).toHaveAttribute('aria-busy', 'true')
+        expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled()
+    })
+
+    it('muestra el error de carga y reintenta', async () => {
+        const user = userEvent.setup()
+        mocks.list.error = 'No se pudo cargar la lista de generaciones.'
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getByText('No se pudo cargar la lista de generaciones.')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+    })
+
+    it('filtra por texto y estado y limpia los filtros', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = [
+            makeGeneration('g1', { documentName: 'informe.pdf' }),
+            makeGeneration('g2', { documentName: 'reservas.docx', status: 'in_progress' }),
+            makeGeneration('g3', { documentName: 'reservas-2.docx' }),
+        ]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        const search = screen.getByLabelText('Buscar por documento')
+        await user.type(search, 'reservas')
+        expect(screen.queryByText('informe.pdf')).not.toBeInTheDocument()
+        expect(screen.getByText('reservas.docx')).toBeInTheDocument()
+        expect(screen.getByText('reservas-2.docx')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+        expect(search).toHaveValue('')
+        expect(screen.getByText('informe.pdf')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('combobox', { name: 'Estado' }))
+        await user.click(await screen.findByRole('option', { name: 'Completadas' }))
+        expect(screen.queryByText('reservas.docx')).not.toBeInTheDocument()
+        expect(screen.getByText('informe.pdf')).toBeInTheDocument()
+        expect(screen.getByText('reservas-2.docx')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+        expect(screen.getByText('reservas.docx')).toBeInTheDocument()
+    })
+
+    it('muestra el vacío con filtros activos y limpia desde la tarjeta', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = [makeGeneration('g1', { documentName: 'informe.pdf' })]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.type(screen.getByLabelText('Buscar por documento'), 'inexistente')
+        expect(
+            screen.getByText('No se encontraron generaciones con los filtros aplicados.'),
+        ).toBeInTheDocument()
+        const status = screen.getByRole('status')
+        await user.click(within(status).getByRole('button', { name: 'Limpiar filtros' }))
+        expect(screen.getByText('informe.pdf')).toBeInTheDocument()
+        expect(screen.getByLabelText('Buscar por documento')).toHaveValue('')
+    })
+
+    it('pagina, reinicia la página al filtrar y cambia el tamaño de página', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = makeMany(7)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+        expect(screen.getByText('1–5 de 7')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Ir a la página siguiente' }))
+        expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+        expect(screen.getByText('6–7 de 7')).toBeInTheDocument()
+
+        await user.type(screen.getByLabelText('Buscar por documento'), 'gen')
+        expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+        expect(screen.getByText('1–5 de 7')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('combobox', { name: 'Filas por página' }))
+        await user.click(await screen.findByRole('option', { name: '10' }))
+        expect(screen.getAllByRole('checkbox')).toHaveLength(7)
+        expect(screen.getByText('1–7 de 7')).toBeInTheDocument()
+    })
+})
+
+describe('GenerationsPage: selección y descarga', () => {
+    beforeEach(() => {
+        mocks.reload.mockReset()
+        mocks.cancelGeneration.mockReset()
+        mocks.deleteGeneration.mockReset()
+        mocks.download.mockReset()
+        mocks.download.mockResolvedValue({ ok: true, fileName: 'archivo.zip' })
+        mocks.list.generations = []
+        mocks.list.isLoading = false
+        mocks.list.isFetching = false
+        mocks.list.error = undefined
+    })
+
+    it('selecciona filas, conserva la selección al filtrar y descarga una o varias', async () => {
+        const user = userEvent.setup()
+        const first = makeGeneration('g1', { documentName: 'informe.pdf' })
+        const second = makeGeneration('g2', { documentName: 'reservas.docx' })
+        mocks.list.generations = [first, second]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(first)}` }))
+        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(first)}` }))
+        expect(screen.queryByText('1 seleccionada')).not.toBeInTheDocument()
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(first)}` }))
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(second)}` }))
+        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+
+        await user.type(screen.getByLabelText('Buscar por documento'), 'informe')
+        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+
+        const batchDownload = screen.getAllByRole('button', {
+            name: 'Descargar las 2 generaciones seleccionadas',
+        })
+        await user.click(batchDownload[0])
+        let dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByText('Descargar 2 generaciones')).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+        await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
+        expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: `Descargar configuración y resultados de ${rowLabel(first)}`,
+            }),
+        )
+        dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByText('Descargar generación')).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Descargar ZIP' }))
+        await waitFor(() =>
+            expect(screen.getByText('Descarga iniciada: archivo.zip')).toBeInTheDocument(),
+        )
+        expect(mocks.download).toHaveBeenCalledWith([first], ['config'])
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await closeSnackbar(user, 'Descarga iniciada: archivo.zip')
+    })
+})
+
+describe('GenerationsPage: cancelación', () => {
+    beforeEach(() => {
+        mocks.reload.mockReset()
+        mocks.cancelGeneration.mockReset()
+        mocks.deleteGeneration.mockReset()
+        mocks.download.mockReset()
+        mocks.list.generations = []
+        mocks.list.isLoading = false
+        mocks.list.isFetching = false
+        mocks.list.error = undefined
+    })
+
+    it('abre el diálogo, permite volver y confirma la cancelación con aviso', async () => {
+        const user = userEvent.setup()
+        const active = makeGeneration('g1', { documentName: 'activa.pdf', status: 'in_progress' })
+        mocks.list.generations = [active]
+        mocks.cancelGeneration.mockResolvedValue(active)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        const cancelLabel = `Cancelar la generación de ${rowLabel(active)}`
+        await user.click(screen.getByRole('button', { name: cancelLabel }))
+        let dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByText('¿Cancelar esta generación?')).toBeInTheDocument()
+        expect(within(dialog).getByText('activa.pdf')).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Volver' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(mocks.cancelGeneration).not.toHaveBeenCalled()
+
+        await user.click(screen.getByRole('button', { name: cancelLabel }))
+        dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        await waitFor(() =>
+            expect(
+                screen.getByText(
+                    'Cancelación solicitada. La generación se detendrá al terminar la etapa o llamada en curso.',
+                ),
+            ).toBeInTheDocument(),
+        )
+        expect(mocks.cancelGeneration).toHaveBeenCalledWith('g1')
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await closeSnackbar(
+            user,
+            'Cancelación solicitada. La generación se detendrá al terminar la etapa o llamada en curso.',
+        )
+    })
+
+    it('muestra advertencia si la generación ya no está en curso', async () => {
+        const user = userEvent.setup()
+        const active = makeGeneration('g1', { documentName: 'activa.pdf', status: 'in_progress' })
+        mocks.list.generations = [active]
+        mocks.cancelGeneration.mockRejectedValue(new ApiError(409, 'GENERATION_NOT_ACTIVE', 'x'))
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(
+            screen.getByRole('button', { name: `Cancelar la generación de ${rowLabel(active)}` }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        await waitFor(() =>
+            expect(screen.getByText('La generación ya no está en curso.')).toBeInTheDocument(),
+        )
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await closeSnackbar(user, 'La generación ya no está en curso.')
+    })
+
+    it('muestra el error en el diálogo si la cancelación falla', async () => {
+        const user = userEvent.setup()
+        const active = makeGeneration('g1', { documentName: 'activa.pdf', status: 'in_progress' })
+        mocks.list.generations = [active]
+        mocks.cancelGeneration.mockRejectedValue(new Error('red'))
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(
+            screen.getByRole('button', { name: `Cancelar la generación de ${rowLabel(active)}` }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        await waitFor(() =>
+            expect(
+                within(dialog).getByText('No se pudo cancelar. Inténtalo nuevamente.'),
+            ).toBeInTheDocument(),
+        )
+        await user.click(within(dialog).getByRole('button', { name: 'Volver' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(mocks.reload).not.toHaveBeenCalled()
+    })
+})
+
+describe('GenerationsPage: eliminación', () => {
+    beforeEach(() => {
+        mocks.reload.mockReset()
+        mocks.cancelGeneration.mockReset()
+        mocks.deleteGeneration.mockReset()
+        mocks.download.mockReset()
+        mocks.list.generations = []
+        mocks.list.isLoading = false
+        mocks.list.isFetching = false
+        mocks.list.error = undefined
+    })
+
+    it('cancela sin borrar y elimina una generación confirmada limpiando la selección', async () => {
+        const user = userEvent.setup()
+        const generation = makeGeneration('g1', { documentName: 'informe.pdf' })
+        mocks.list.generations = [generation]
+        mocks.deleteGeneration.mockResolvedValue(undefined)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(generation)}` }))
+        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+
+        const deleteLabel = `Eliminar la generación de ${rowLabel(generation)}`
+        await user.click(screen.getByRole('button', { name: deleteLabel }))
+        let dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByText('Eliminar generación')).toBeInTheDocument()
+        expect(within(dialog).getByText(/«informe\.pdf»/)).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(mocks.deleteGeneration).not.toHaveBeenCalled()
+
+        await user.click(screen.getByRole('button', { name: deleteLabel }))
+        dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() => expect(screen.getByText('Generación eliminada.')).toBeInTheDocument())
+        expect(mocks.deleteGeneration).toHaveBeenCalledWith('g1')
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        expect(screen.queryByText('1 seleccionada')).not.toBeInTheDocument()
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await closeSnackbar(user, 'Generación eliminada.')
+    })
+
+    it('elimina varias generaciones seleccionadas con mensaje plural', async () => {
+        const user = userEvent.setup()
+        const first = makeGeneration('g1', { documentName: 'uno.pdf' })
+        const second = makeGeneration('g2', { documentName: 'dos.pdf' })
+        mocks.list.generations = [first, second]
+        mocks.deleteGeneration.mockResolvedValue(undefined)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(first)}` }))
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(second)}` }))
+        const batchDelete = screen.getAllByRole('button', {
+            name: 'Eliminar las 2 generaciones seleccionadas',
+        })
+        await user.click(batchDelete[0])
+        const dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByText('Eliminar generaciones')).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar (2)' }))
+        await waitFor(() =>
+            expect(screen.getByText('2 generaciones eliminadas.')).toBeInTheDocument(),
+        )
+        expect(mocks.deleteGeneration).toHaveBeenCalledTimes(2)
+        expect(mocks.deleteGeneration).toHaveBeenNthCalledWith(1, 'g1')
+        expect(mocks.deleteGeneration).toHaveBeenNthCalledWith(2, 'g2')
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await closeSnackbar(user, '2 generaciones eliminadas.')
+    })
+
+    it('trata un 404 como generación ya eliminada', async () => {
+        const user = userEvent.setup()
+        const generation = makeGeneration('g1', { documentName: 'informe.pdf' })
+        mocks.list.generations = [generation]
+        mocks.deleteGeneration.mockRejectedValue(new ApiError(404, 'GENERATION_NOT_FOUND', 'x'))
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(
+            screen.getByRole('button', { name: `Eliminar la generación de ${rowLabel(generation)}` }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() => expect(screen.getByText('Generación eliminada.')).toBeInTheDocument())
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        fireEvent.keyDown(document, { key: 'Escape' })
+        await waitFor(() =>
+            expect(screen.queryByText('Generación eliminada.')).not.toBeInTheDocument(),
+        )
+    })
+
+    it('muestra los motivos de fallo y reintenta hasta eliminar', async () => {
+        const user = userEvent.setup()
+        const generation = makeGeneration('g1', { documentName: 'informe.pdf' })
+        mocks.list.generations = [generation]
+        mocks.deleteGeneration
+            .mockRejectedValueOnce(new ApiError(409, 'GENERATION_CONFLICT', 'x'))
+            .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', 'x'))
+            .mockRejectedValueOnce(new Error('raro'))
+            .mockResolvedValueOnce(undefined)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(
+            screen.getByRole('button', { name: `Eliminar la generación de ${rowLabel(generation)}` }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() =>
+            expect(
+                within(dialog).getByText('La generación sigue en curso y no se puede eliminar.'),
+            ).toBeInTheDocument(),
+        )
+
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() =>
+            expect(
+                within(dialog).getByText('No se pudo conectar con el servidor.'),
+            ).toBeInTheDocument(),
+        )
+
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() =>
+            expect(
+                within(dialog).getByText('No se pudo eliminar. Inténtalo nuevamente.'),
+            ).toBeInTheDocument(),
+        )
+
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() => expect(screen.getByText('Generación eliminada.')).toBeInTheDocument())
+        expect(mocks.deleteGeneration).toHaveBeenCalledTimes(4)
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await closeSnackbar(user, 'Generación eliminada.')
+    })
+
+    it('en un borrado parcial conserva las fallidas y reintenta solo esas', async () => {
+        const user = userEvent.setup()
+        const first = makeGeneration('g1', { documentName: 'uno.pdf' })
+        const second = makeGeneration('g2', { documentName: 'dos.pdf' })
+        const third = makeGeneration('g3', { documentName: 'tres.pdf' })
+        mocks.list.generations = [first, second, third]
+        mocks.deleteGeneration.mockImplementation((id: string) => {
+            if (id === 'g1') return Promise.resolve()
+            if (id === 'g2') return Promise.reject(new Error('red'))
+            return Promise.reject(new ApiError(409, 'GENERATION_CONFLICT', 'x'))
+        })
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(first)}` }))
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(second)}` }))
+        await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(third)}` }))
+        const batchDelete = screen.getAllByRole('button', {
+            name: 'Eliminar las 3 generaciones seleccionadas',
+        })
+        await user.click(batchDelete[0])
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar (3)' }))
+        await waitFor(() =>
+            expect(
+                within(dialog).getByText(/Se eliminaron 1 de 3\. No se pudo eliminar 2 generaciones:/),
+            ).toBeInTheDocument(),
+        )
+        expect(within(dialog).getByText(/«dos\.pdf»: No se pudo eliminar\. Inténtalo nuevamente\./)).toBeInTheDocument()
+        expect(
+            within(dialog).getByText(/«tres\.pdf»: La generación sigue en curso y no se puede eliminar\./),
+        ).toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: 'Eliminar (2)' })).toBeInTheDocument()
+        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+
+        mocks.deleteGeneration.mockResolvedValue(undefined)
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar (2)' }))
+        await waitFor(() =>
+            expect(screen.getByText('2 generaciones eliminadas.')).toBeInTheDocument(),
+        )
+        expect(mocks.reload).toHaveBeenCalledTimes(2)
+        await closeSnackbar(user, '2 generaciones eliminadas.')
+    })
+
+    it('deshabilita la papelera y muestra Eliminando… mientras hay un borrado en curso', async () => {
+        const user = userEvent.setup()
+        const generation = makeGeneration('g1', { documentName: 'informe.pdf' })
+        mocks.list.generations = [generation]
+        let resolveDelete: (() => void) | undefined
+        mocks.deleteGeneration.mockImplementation(
+            () =>
+                new Promise<void>((resolve) => {
+                    resolveDelete = resolve
+                }),
+        )
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        const deleteLabel = `Eliminar la generación de ${rowLabel(generation)}`
+        await user.click(screen.getByRole('button', { name: deleteLabel }))
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+        await waitFor(() =>
+            expect(within(dialog).getByRole('button', { name: /Eliminando…/ })).toBeDisabled(),
+        )
+        expect(
+            screen.getByRole('button', { name: deleteLabel, hidden: true }),
+        ).toBeDisabled()
+
+        await act(async () => {
+            resolveDelete?.()
+        })
+        await waitFor(() => expect(screen.getByText('Generación eliminada.')).toBeInTheDocument())
+        expect(mocks.reload).toHaveBeenCalledTimes(1)
+        await closeSnackbar(user, 'Generación eliminada.')
+    })
+
+    it('actualiza manualmente con animación mínima y la restaura al vencer el tiempo', () => {
+        const generation = makeGeneration('g1', { documentName: 'informe.pdf' })
+        mocks.list.generations = [generation]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        vi.useFakeTimers()
+        try {
+            fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+            expect(mocks.reload).toHaveBeenCalledTimes(1)
+            expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled()
+            expect(
+                screen.getByRole('progressbar', { name: 'Actualizando generaciones' }),
+            ).toBeInTheDocument()
+
+            act(() => {
+                vi.advanceTimersByTime(400)
+            })
+            expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
+            expect(
+                screen.queryByRole('progressbar', { name: 'Actualizando generaciones' }),
+            ).not.toBeInTheDocument()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+})

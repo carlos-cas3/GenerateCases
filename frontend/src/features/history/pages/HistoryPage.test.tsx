@@ -1,0 +1,377 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ExecutionRecord, HistoryFilters, SortState } from '../types'
+
+const mocks = vi.hoisted(() => ({
+    useExecutions: vi.fn(),
+    useHistoryQuery: vi.fn(),
+    useDownloadExecutions: vi.fn(),
+}))
+
+vi.mock('../hooks/useExecutions', () => ({
+    useExecutions: mocks.useExecutions,
+}))
+vi.mock('../hooks/useHistoryQuery', () => ({
+    useHistoryQuery: mocks.useHistoryQuery,
+}))
+vi.mock('../hooks/useDownloadExecutions', () => ({
+    useDownloadExecutions: mocks.useDownloadExecutions,
+}))
+
+import { HistoryPage } from './HistoryPage'
+
+const record = (overrides: Partial<ExecutionRecord> & { id: string }): ExecutionRecord => ({
+    documentName: `${overrides.id}.pdf`,
+    uploadedAt: '2026-01-01T00:00:00Z',
+    completedAt: null,
+    status: 'completed',
+    huCount: null,
+    rfCount: null,
+    cpCount: null,
+    clustering: true,
+    ...overrides,
+})
+
+const r1 = record({ id: 'a', documentName: 'uno.pdf' })
+const r2 = record({
+    id: 'b',
+    documentName: 'dos.pdf',
+    status: 'failed',
+    clustering: false,
+    completedAt: '2026-02-01T10:00:00Z',
+    huCount: 2,
+})
+
+const makeExecutions = (records: ExecutionRecord[]) => ({
+    records,
+    isLoading: false,
+    error: undefined as string | undefined,
+    reload: vi.fn(),
+    remove: vi.fn().mockResolvedValue(undefined),
+})
+
+const makeQuery = (records: ExecutionRecord[]) => ({
+    filters: { query: '', status: 'all', clustering: 'all' } as HistoryFilters,
+    changeFilters: vi.fn(),
+    clearFilters: vi.fn(),
+    hasActiveFilters: false,
+    sort: { key: 'completedAt', direction: 'desc' } as SortState,
+    changeSort: vi.fn(),
+    page: 0,
+    setPage: vi.fn(),
+    pageSize: 5 as 5 | 10,
+    changePageSize: vi.fn(),
+    rows: records.slice(0, 2),
+    totalCount: records.length,
+})
+
+const makeDownloads = () => ({
+    download: vi.fn().mockResolvedValue({ ok: true, fileName: 'resultados.zip' }),
+    isDownloading: false,
+    isBusy: false,
+})
+
+const setup = (
+    custom: {
+        records?: ExecutionRecord[]
+        query?: Partial<ReturnType<typeof makeQuery>>
+        executions?: Partial<ReturnType<typeof makeExecutions>>
+        downloads?: Partial<ReturnType<typeof makeDownloads>>
+    } = {},
+) => {
+    const records = custom.records ?? [r1, r2]
+    const executions = { ...makeExecutions(records), ...custom.executions }
+    const query = { ...makeQuery(records), ...custom.query }
+    const downloads = { ...makeDownloads(), ...custom.downloads }
+    mocks.useExecutions.mockReturnValue(executions)
+    mocks.useHistoryQuery.mockReturnValue(query)
+    mocks.useDownloadExecutions.mockReturnValue(downloads)
+    return { records, executions, query, downloads }
+}
+
+describe('HistoryPage', () => {
+    beforeEach(() => {
+        mocks.useExecutions.mockReset()
+        mocks.useHistoryQuery.mockReset()
+        mocks.useDownloadExecutions.mockReset()
+    })
+
+    it('muestra la cabecera y las filas, y delega «Ver resultados»', async () => {
+        const user = userEvent.setup()
+        const onView = vi.fn()
+        setup()
+
+        render(<HistoryPage onView={onView} />)
+
+        const header = screen.getByRole('banner')
+        expect(within(header).getByRole('heading', { name: 'Resultados' })).toBeInTheDocument()
+        expect(
+            within(header).getByText(
+                'Consulta los resultados de tus generaciones y adminístralas.',
+            ),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
+        ).toBeInTheDocument()
+
+        await user.click(
+            screen.getByRole('button', {
+                name: /^Ver resultados de uno\.pdf/,
+            }),
+        )
+        expect(onView).toHaveBeenCalledWith(r1)
+    })
+
+    it('mientras carga muestra esqueletos y no la tabla de datos', () => {
+        setup({ executions: { isLoading: true } })
+        const { container } = render(<HistoryPage />)
+
+        expect(container.querySelectorAll('tbody tr[aria-busy="true"]')).toHaveLength(5)
+        expect(
+            screen.queryByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
+        ).not.toBeInTheDocument()
+    })
+
+    it('muestra el error de carga y permite reintentar', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup({
+            executions: { error: 'No se pudieron cargar los resultados. Inténtalo nuevamente.' },
+        })
+        render(<HistoryPage />)
+
+        expect(
+            screen.getByText('No se pudieron cargar los resultados. Inténtalo nuevamente.'),
+        ).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+        expect(executions.reload).toHaveBeenCalledTimes(1)
+    })
+
+    it('selecciona, pide confirmación y elimina quitando la fila de la selección', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup()
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
+        )
+        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+
+        await user.click(
+            screen.getByRole('button', { name: 'Eliminar uno.pdf (con clustering)' }),
+        )
+        expect(screen.getByText('Eliminar generación')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+        await waitFor(() =>
+            expect(screen.queryByText('Eliminar generación')).not.toBeInTheDocument(),
+        )
+        expect(executions.remove).not.toHaveBeenCalled()
+
+        await user.click(
+            screen.getByRole('button', { name: 'Eliminar uno.pdf (con clustering)' }),
+        )
+        await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+        await waitFor(() => expect(executions.remove).toHaveBeenCalledWith([r1]))
+        await waitFor(() =>
+            expect(screen.queryByText('Eliminar generación')).not.toBeInTheDocument(),
+        )
+        expect(screen.queryByText('1 seleccionada')).not.toBeInTheDocument()
+    })
+
+    it('si la eliminación falla mantiene el diálogo con el mensaje de error', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup()
+        executions.remove.mockRejectedValueOnce(new Error('sin red'))
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
+        )
+        await user.click(
+            screen.getByRole('button', { name: 'Eliminar uno.pdf (con clustering)' }),
+        )
+        await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+        expect(
+            await screen.findByText(
+                'No se pudo completar la eliminación. Inténtalo nuevamente.',
+            ),
+        ).toBeInTheDocument()
+        expect(screen.getByText('Eliminar generación')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Eliminar' })).toBeEnabled()
+    })
+
+    it('alterna la selección de varias filas y permite limpiarla', async () => {
+        const user = userEvent.setup()
+        setup()
+        render(<HistoryPage />)
+
+        const check1 = screen.getByRole('checkbox', {
+            name: 'Seleccionar uno.pdf, con clustering',
+        })
+        const check2 = screen.getByRole('checkbox', {
+            name: 'Seleccionar dos.pdf, sin clustering',
+        })
+
+        await user.click(check1)
+        await user.click(check2)
+        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
+        expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument()
+
+        await user.click(check1)
+        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+        await user.click(check1)
+        expect(screen.queryByText('1 seleccionada')).not.toBeInTheDocument()
+    })
+
+    it('descarga una sola fila directamente y muestra el aviso de éxito', async () => {
+        const user = userEvent.setup()
+        const { downloads } = setup()
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+        )
+
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1]))
+        expect(await screen.findByText('Descarga iniciada: resultados.zip')).toBeInTheDocument()
+
+        const alert = screen.getByRole('alert')
+        await user.click(within(alert).getByRole('button'))
+        await waitFor(() =>
+            expect(screen.queryByText('Descarga iniciada: resultados.zip')).not.toBeInTheDocument(),
+        )
+    })
+
+    it('oculta el aviso de descarga cuando vence el tiempo automático', async () => {
+        vi.useFakeTimers()
+        try {
+            setup()
+            render(<HistoryPage />)
+
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+            )
+            await act(async () => {
+                await Promise.resolve()
+            })
+            expect(screen.getByText('Descarga iniciada: resultados.zip')).toBeInTheDocument()
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(5000)
+            })
+            expect(
+                screen.queryByText('Descarga iniciada: resultados.zip'),
+            ).not.toBeInTheDocument()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('muestra el aviso de error cuando la descarga falla', async () => {
+        const user = userEvent.setup()
+        const { downloads } = setup({
+            downloads: {
+                download: vi.fn().mockResolvedValue({ ok: false, reason: 'error' }),
+            },
+        })
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+        )
+        expect(
+            await screen.findByText(
+                'No se pudo completar la descarga. Inténtalo nuevamente.',
+            ),
+        ).toBeInTheDocument()
+        expect(downloads.download).toHaveBeenCalledWith([r1])
+    })
+
+    it('cuando la descarga está ocupada no muestra ningún aviso', async () => {
+        const user = userEvent.setup()
+        const { downloads } = setup({
+            downloads: {
+                download: vi.fn().mockResolvedValue({ ok: false, reason: 'busy' }),
+            },
+        })
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+        )
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1]))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('con varias filas seleccionadas confirma la descarga desde el diálogo', async () => {
+        const user = userEvent.setup()
+        const { downloads } = setup({
+            downloads: {
+                download: vi.fn().mockResolvedValue({ ok: true, fileName: 'varios.zip' }),
+            },
+        })
+        render(<HistoryPage />)
+
+        await user.click(
+            screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
+        )
+        await user.click(
+            screen.getByRole('checkbox', { name: 'Seleccionar dos.pdf, sin clustering' }),
+        )
+        const bulkDownloadButtons = screen.getAllByRole('button', {
+            name: 'Descargar los 2 documentos seleccionados',
+        })
+        expect(bulkDownloadButtons).toHaveLength(2)
+        await user.click(bulkDownloadButtons[0])
+
+        expect(screen.getByText('Descargar documentos')).toBeInTheDocument()
+        expect(screen.getByText('2 documentos')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+        await waitFor(() =>
+            expect(screen.queryByText('Descargar documentos')).not.toBeInTheDocument(),
+        )
+        expect(downloads.download).not.toHaveBeenCalled()
+
+        await user.click(
+            screen.getAllByRole('button', {
+                name: 'Descargar los 2 documentos seleccionados',
+            })[0],
+        )
+        await user.click(screen.getByRole('button', { name: 'Descargar (2)' }))
+
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2]))
+        expect(await screen.findByText('Descarga iniciada: varios.zip')).toBeInTheDocument()
+        await waitFor(() =>
+            expect(screen.queryByText('Descargar documentos')).not.toBeInTheDocument(),
+        )
+    })
+
+    it('con filtros activos limpia filtros, ordena y pagina a través del query', async () => {
+        const user = userEvent.setup()
+        const { query } = setup({
+            query: {
+                filters: { query: 'doc', status: 'failed', clustering: 'yes' },
+                hasActiveFilters: true,
+                totalCount: 7,
+            },
+        })
+        render(<HistoryPage />)
+
+        expect(screen.getByLabelText('Buscar por nombre del documento')).toHaveValue('doc')
+
+        await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+        expect(query.clearFilters).toHaveBeenCalledTimes(1)
+
+        await user.click(screen.getByText('Documento'))
+        expect(query.changeSort).toHaveBeenCalledWith('documentName')
+
+        await user.click(screen.getByRole('button', { name: 'Página siguiente' }))
+        expect(query.setPage).toHaveBeenCalledWith(1)
+    })
+})
