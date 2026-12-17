@@ -1,0 +1,5 @@
+# Dependencias de la CI del backend (.github/workflows/backend-ci.yml).
+# Núcleo runtime del despliegue en Render (sin sentence-transformers/torch) + dependencias de test.
+# Mantener alineado con requirements-render.txt y requirements-test.txt.
+-r requirements-render.txt
+-r requirements-test.txt

@@ -14,6 +14,8 @@ GenerateCases/
 │   ├── tests/               # suite de pruebas (pytest)
 │   ├── requirements.txt         # dependencias completas (local, incluye torch y tests)
 │   ├── requirements-render.txt  # dependencias del despliegue en Render (sin torch ni tests)
+│   ├── requirements-test.txt    # dependencias solo de test (las incluyen requirements.txt y requirements-ci.txt)
+│   ├── requirements-ci.txt      # dependencias de la CI (runtime de Render sin torch + tests)
 │   └── .env.example         # plantilla comentada de variables de entorno
 ├── frontend/                # SPA en React + TypeScript + Vite (MUI)
 │   ├── src/                 # app, features, shared
@@ -22,7 +24,7 @@ GenerateCases/
 │   └── .env.example         # plantilla de variables de entorno del SPA
 ├── docs/
 │   └── img/                 # capturas de la SPA usadas en este README
-└── .github/workflows/       # CI del frontend (lint, build, tests, SonarCloud, deploy)
+└── .github/workflows/       # CI/CD del frontend y del backend (validación, SonarCloud, deploy)
 ```
 
 ---
@@ -275,12 +277,14 @@ npm run build
 
 La CI (`.github/workflows/frontend-ci.yml`) ejecuta esos mismos pasos en cada push/PR a `main` que toque `frontend/**` y además lanza el análisis de SonarCloud.
 
+La CI del backend (`.github/workflows/backend-ci.yml`) hace lo equivalente en cada push/PR a `main` que toque `backend/**`: instala `backend/requirements-ci.txt` (el runtime de Render sin torch más las dependencias de test), ejecuta `pytest` con cobertura para SonarCloud y, tras pasar en `main`, dispara el despliegue en Render si el secret `RENDER_DEPLOY_HOOK` está definido.
+
 ---
 
 ## Despliegue (resumen)
 
 - **SPA en Vercel.** El `vercel.json` de `frontend/` define el fallback de la SPA a `/index.html`, las cabeceras de seguridad —incluida una CSP cuyo `connect-src` solo permite el propio dominio y `https://generatecases.onrender.com`— y `git.deploymentEnabled: false`, que desactiva el despliegue automático de Vercel: la CI lo dispara con un *deploy hook* tras pasar en `main`.
-- **Backend en Render.** Build command `pip install -r requirements-render.txt` (núcleo runtime sin torch ni dependencias de test, porque el plan gratuito no soporta el modelo local de embeddings). En el dashboard deben definirse, como mínimo, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (protege la API pública).
+- **Backend en Render.** Build command `pip install -r requirements-render.txt` (núcleo runtime sin torch ni dependencias de test, porque el plan gratuito no soporta el modelo local de embeddings). En el dashboard deben definirse, como mínimo, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (protege la API pública). El despliegue lo dispara la CI con un *deploy hook* (`secrets.RENDER_DEPLOY_HOOK`) tras pasar en `main`; para que la CI sea el único disparador hay que desactivar *Auto-Deploy* en Render. Si el secret no está definido, la CI omite el despliegue.
 - Al activar `ACCESS_TOKEN` por primera vez, publica primero backend y SPA con soporte de token y define la variable en Render después.
 
 El detalle de variables y operación está en `backend/README.md` (§8 y §9).

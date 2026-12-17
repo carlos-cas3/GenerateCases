@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 venv/
 resultados_fases/
+.coverage
+coverage.xml
+htmlcov/
 
 # Datasets de calibración (datos de terceros, no se commitean)
 datasets/pyunml/raw/
