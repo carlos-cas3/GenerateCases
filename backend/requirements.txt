@@ -16,7 +16,7 @@ python-docx>=1.1,<2.0
 # sentence-transformers instala torch (pesado); el modelo se descarga la primera vez.
 sentence-transformers>=3.0,<6.0
 hdbscan>=0.8.33
-numpy>=1.26
+numpy>=2.5.5
 
 # Tests (pytest, pytest-cov, pytest-asyncio, pyyaml, jsonschema, rfc3339-validator)
 -r requirements-test.txt
