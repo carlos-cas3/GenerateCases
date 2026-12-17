@@ -43,6 +43,12 @@ jobs:
       - name: Build application
         run: npm run build
 
+      # Presupuesto de rendimiento sobre el `dist/` recién compilado: si la carga inicial
+      # supera 250 kB gzip (o un chunk diferido 200 kB), el job `ci` falla y `deploy`
+      # (que depende de él) no se ejecuta.
+      - name: Verify performance budget
+        run: npm run perf:check
+
       - name: Run tests with coverage
         run: npm run test:coverage
 
