@@ -7,16 +7,28 @@ on:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
 
+  # Sin `paths:` en pull_request: los checks obligatorios de main («Validate backend») deben
+  # reportarse en TODOS los PRs. Si el workflow se salta por filtro de rutas, GitHub deja el
+  # check en «Expected» y bloquea la fusión (docs: Troubleshooting required status checks).
   pull_request:
     branches: [main]
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend-ci.yml"
+
+# Token del workflow con permisos mínimos: solo lectura de código y de PRs.
+permissions:
+  contents: read
+  pull-requests: read
+
+# En PRs, un push nuevo cancela la ejecución anterior. En push a main no se cancela
+# (podría estar corriendo el job de deploy).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
     name: Validate backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -64,6 +76,7 @@ jobs:
     needs: ci
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Trigger Render Deploy Hook
