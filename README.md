@@ -18,11 +18,11 @@ GenerateCases/
 ├── frontend/                # SPA en React + TypeScript + Vite (MUI)
 │   ├── src/                 # app, features, shared
 │   ├── docs/                # issues del frontend
+│   ├── vercel.json          # configuración de la SPA en Vercel (fallback, cabeceras y despliegue)
 │   └── .env.example         # plantilla de variables de entorno del SPA
 ├── docs/
 │   └── img/                 # capturas de la SPA usadas en este README
-├── .github/workflows/       # CI del frontend (lint, build, tests, SonarCloud, deploy)
-└── vercel.json              # configuración de la SPA en Vercel (rewrites y cabeceras)
+└── .github/workflows/       # CI del frontend (lint, build, tests, SonarCloud, deploy)
 ```
 
 ---
@@ -279,7 +279,7 @@ La CI (`.github/workflows/frontend-ci.yml`) ejecuta esos mismos pasos en cada pu
 
 ## Despliegue (resumen)
 
-- **SPA en Vercel.** El `vercel.json` de la raíz (y el de `frontend/`) define el fallback de la SPA a `/index.html` y cabeceras de seguridad, incluida una CSP cuyo `connect-src` solo permite el propio dominio y `https://generatecases.onrender.com`. El despliegue automático de Vercel está desactivado en el repo: la CI lo dispara con un *deploy hook* tras pasar en `main`.
+- **SPA en Vercel.** El `vercel.json` de `frontend/` define el fallback de la SPA a `/index.html`, las cabeceras de seguridad —incluida una CSP cuyo `connect-src` solo permite el propio dominio y `https://generatecases.onrender.com`— y `git.deploymentEnabled: false`, que desactiva el despliegue automático de Vercel: la CI lo dispara con un *deploy hook* tras pasar en `main`.
 - **Backend en Render.** Build command `pip install -r requirements-render.txt` (núcleo runtime sin torch ni dependencias de test, porque el plan gratuito no soporta el modelo local de embeddings). En el dashboard deben definirse, como mínimo, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (protege la API pública).
 - Al activar `ACCESS_TOKEN` por primera vez, publica primero backend y SPA con soporte de token y define la variable en Render después.
 
