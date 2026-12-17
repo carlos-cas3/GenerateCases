@@ -4,7 +4,7 @@
 # Local/experimento: usar requirements.txt (conjunto completo, all-mpnet local).
 # Build command de Render: pip install -r requirements-render.txt
 fastapi>=0.115,<1.0
-uvicorn[standard]>=0.30
+uvicorn[standard]>=0.56.0
 pydantic>=2.14.4,<3.0
 pydantic-settings>=2.16.4
 supabase>=2.34.1,<3.0
