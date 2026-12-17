@@ -21,6 +21,6 @@ numpy>=1.26
 # Tests
 pytest>=8.2
 pytest-asyncio>=1.5.0
-pyyaml>=6.0
+pyyaml>=6.0.4
 jsonschema>=4.22
 rfc3339-validator>=0.1.4
