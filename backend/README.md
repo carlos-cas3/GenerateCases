@@ -450,10 +450,11 @@ Requisitos de embeddings (P3) y clustering (P4) (se construyen al arrancar, igua
 - `EMBEDDINGS_TIMEOUT_SECONDS` (por defecto 60, solo proveedores remotos).
 - `CLUSTERING_ALGORITHM`: `hdbscan` (único valor en v1). Detalle en `docs/prompts_fases/Fase 3/issue_resolver_embeddings.md`.
 
-**Dos archivos de dependencias (Fase 9, `issue_f9-03_embeddings_render.md`).** Los embeddings siguen la misma dualidad por entorno que el LLM:
+**Archivos de dependencias por entorno (Fase 9, `issue_f9-03_embeddings_render.md`).** Los embeddings siguen la misma dualidad por entorno que el LLM:
 
-- **Local / experimento**: `pip install -r requirements.txt` — conjunto completo, incluye `sentence-transformers` (torch) para `EMBEDDINGS_PROVIDER=local` con `all-mpnet-base-v2`, y las deps de tests.
+- **Local / experimento**: `pip install -r requirements.txt` — conjunto completo, incluye `sentence-transformers` (torch) para `EMBEDDINGS_PROVIDER=local` con `all-mpnet-base-v2`, y las deps de tests (que viven en `requirements-test.txt`).
 - **Render (demo desplegada)**: build command `pip install -r requirements-render.txt` — mismo núcleo runtime **sin** torch ni deps de tests (el plan gratuito tiene 512 MB y el modelo local no cabe). Requiere en el dashboard `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (ver §8, acceso a la API). Con el build liviano y `EMBEDDINGS_PROVIDER=local` el servicio arranca `degraded` y las generaciones fallan en P3.
+- **CI (GitHub Actions)**: `pip install -r requirements-ci.txt` — núcleo runtime de Render (sin torch) más `requirements-test.txt` (pytest, pytest-cov, pytest-asyncio, pyyaml, jsonschema y rfc3339-validator).
 
 Los vectores de ambos proveedores (768 vs 1536 dimensiones) no son comparables: corridas de la demo y del experimento local no se comparan entre sí. `tests/test_requirements_render.py` evita que el archivo liviano derive (núcleo completo, sin torch, sin deps de tests).
 

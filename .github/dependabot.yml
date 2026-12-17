@@ -19,7 +19,7 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # Backend: dependencias Python (requirements.txt y requirements-render.txt)
+  # Backend: dependencias Python (requirements*.txt)
   - package-ecosystem: "pip"
     directory: "/backend"
     schedule:
