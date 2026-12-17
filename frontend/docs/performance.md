@@ -68,11 +68,18 @@ explorador de trazabilidad.
 
 ## Presupuesto automático
 
-`npm run perf:budget` reconstruye la carga inicial desde `dist/index.html` (entrada +
-`modulepreload` + imports estáticos; ignora los `import()` dinámicos) y falla si:
+`npm run perf:budget` (compila y comprueba) o `npm run perf:check` (solo comprueba, sobre un
+`dist/` ya compilado) reconstruyen la carga inicial desde `dist/index.html` (entrada +
+`modulepreload` + imports estáticos; ignora los `import()` dinámicos) y fallan si:
 
 - carga inicial > **250 kB gzip** (hoy 219,4 kB, ~14 % de margen);
 - algún chunk diferido > **200 kB gzip** (hoy 148,7 kB).
+
+La CI del frontend (`.github/workflows/frontend-ci.yml`) ejecuta `npm run perf:check` en el
+job `ci`, justo después de «Build application». Si falla, el job `ci` queda en rojo y el job
+`deploy` no se lanza, porque depende de él (`needs: ci`); en un PR el check aparece en rojo.
+Para que además impida fusionar el PR, la rama `main` debe exigir ese check en su
+protección/ruleset (hoy `main` no está protegida: GitHub permite fusionar en rojo).
 
 Para repetir la medición en el navegador: `npm run build && npm run preview` y luego abrir
 la pestaña Red o Lighthouse en el perfil móvil. Si llega el caso de querer bajar de

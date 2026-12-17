@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "perf:budget": "npm run build && node scripts/perf-budget.mjs",
+    "perf:check": "node scripts/perf-budget.mjs",
+    "perf:budget": "npm run build && npm run perf:check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
