@@ -48,7 +48,10 @@ jobs:
       - name: Run tests with coverage
         run: npm run test:coverage
 
+      # Los PRs de Dependabot no reciben los secrets de Actions (solo los "Dependabot secrets"),
+      # así que el análisis con SONAR_TOKEN se omite en esos PRs; lint, build y tests sí corren.
       - name: SonarCloud analysis
+        if: github.actor != 'dependabot[bot]'
         uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
