@@ -20,8 +20,7 @@ GenerateCases/
 │   ├── docs/                # issues del frontend
 │   └── .env.example         # plantilla de variables de entorno del SPA
 ├── docs/
-│   ├── img/                 # capturas de la SPA usadas en este README
-│   └── prototipos/          # prototipos de interfaz
+│   └── img/                 # capturas de la SPA usadas en este README
 ├── .github/workflows/       # CI del frontend (lint, build, tests, SonarCloud, deploy)
 └── vercel.json              # configuración de la SPA en Vercel (rewrites y cabeceras)
 ```
