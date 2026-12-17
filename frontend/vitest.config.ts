@@ -15,6 +15,15 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
+      // Línea base medida el 2026-12-17: 98.69 % sentencias, 96.56 % ramas, 98.76 % funciones,
+      // 99.28 % líneas. Los umbrales van ~1 punto por debajo: si `npm run test:coverage` los
+      // incumple, vitest sale con error y la CI del frontend (que corre test:coverage) falla.
+      thresholds: {
+        statements: 97,
+        branches: 95,
+        functions: 97,
+        lines: 98,
+      },
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/main.tsx',
