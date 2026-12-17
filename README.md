@@ -275,9 +275,9 @@ npm run test:coverage
 npm run build
 ```
 
-La CI (`.github/workflows/frontend-ci.yml`) ejecuta esos mismos pasos en cada push/PR a `main` que toque `frontend/**` y además lanza el análisis de SonarCloud.
+La CI (`.github/workflows/frontend-ci.yml`) ejecuta esos mismos pasos en todos los PR a `main` y en cada push a `main` que toque `frontend/**`, y además lanza el análisis de SonarCloud.
 
-La CI del backend (`.github/workflows/backend-ci.yml`) hace lo equivalente en cada push/PR a `main` que toque `backend/**`: instala `backend/requirements-ci.txt` (el runtime de Render sin torch más las dependencias de test), ejecuta `pytest` con cobertura para SonarCloud y, tras pasar en `main`, dispara el despliegue en Render si el secret `RENDER_DEPLOY_HOOK` está definido.
+La CI del backend (`.github/workflows/backend-ci.yml`) hace lo equivalente en todos los PR a `main` y en cada push a `main` que toque `backend/**`: instala `backend/requirements-ci.txt` (el runtime de Render sin torch más las dependencias de test), ejecuta `pytest` con cobertura para SonarCloud y, tras pasar en `main`, dispara el despliegue en Render si el secret `RENDER_DEPLOY_HOOK` está definido.
 
 ---
 
