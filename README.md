@@ -2,6 +2,8 @@
 
 TestGen es un sistema que genera casos de prueba funcionales a partir de un documento de historias de usuario (TXT, PDF o DOCX). El backend expone una API REST, coordina un pipeline de inteligencia artificial en siete etapas (P1–P7) y persiste documentos, generaciones y resultados en Supabase; el frontend es una SPA que consume esa API.
 
+**Demo:** https://generate-cases.vercel.app
+
 Este repositorio es un **monorepo** con dos aplicaciones independientes:
 
 ```text
