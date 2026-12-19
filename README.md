@@ -4,6 +4,8 @@ TestGen es un sistema que genera casos de prueba funcionales a partir de un docu
 
 **Demo:** https://generate-cases.vercel.app
 
+> **Sobre la primera carga:** la API de la demo corre en el plan gratuito de Render, que suspende el servicio tras 15 minutos sin tráfico; la primera petición lo despierta y puede tardar hasta ~1 minuto. Mientras arranca, la SPA muestra «No se pudo conectar con el servidor. Puede estar arrancando; reintenta en unos segundos.»: pulsa **Reintentar** y la aplicación queda lista; las peticiones siguientes responden con normalidad.
+
 Este repositorio es un **monorepo** con dos aplicaciones independientes:
 
 ```text
