@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 from anthropic import AsyncAnthropic
 from openai import AsyncOpenAI
@@ -30,6 +31,8 @@ from ai_service.main import create_app
 from tests.conftest import make_settings
 
 Handler = Callable[[httpx.Request], httpx.Response]
+# anthropic>=2 usa httpx2 como cliente HTTP interno (rechaza httpx.AsyncClient).
+Handler2 = Callable[[httpx2.Request], httpx2.Response]
 
 REQUEST = LlmRequest(prompt="Genera casos", model="modelo-x", system="Eres QA", max_tokens=100, temperature=0.2)
 
@@ -44,15 +47,25 @@ def _recording(handler: Handler) -> tuple[list[httpx.Request], httpx.MockTranspo
     return seen, httpx.MockTransport(wrapped)
 
 
+def _recording_httpx2(handler: Handler2) -> tuple[list[httpx2.Request], httpx2.MockTransport]:
+    seen: list[httpx2.Request] = []
+
+    def wrapped(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return handler(request)
+
+    return seen, httpx2.MockTransport(wrapped)
+
+
 def _openai(handler: Handler) -> tuple[list[httpx.Request], OpenAILlmClient]:
     seen, transport = _recording(handler)
     sdk = AsyncOpenAI(api_key="k", max_retries=0, http_client=httpx.AsyncClient(transport=transport))
     return seen, OpenAILlmClient(sdk)
 
 
-def _anthropic(handler: Handler) -> tuple[list[httpx.Request], AnthropicLlmClient]:
-    seen, transport = _recording(handler)
-    sdk = AsyncAnthropic(api_key="k", max_retries=0, http_client=httpx.AsyncClient(transport=transport))
+def _anthropic(handler: Handler2) -> tuple[list[httpx2.Request], AnthropicLlmClient]:
+    seen, transport = _recording_httpx2(handler)
+    sdk = AsyncAnthropic(api_key="k", max_retries=0, http_client=httpx2.AsyncClient(transport=transport))
     return seen, AnthropicLlmClient(sdk)
 
 
@@ -61,7 +74,7 @@ def _ollama(handler: Handler) -> tuple[list[httpx.Request], OllamaLlmClient]:
     return seen, OllamaLlmClient(httpx.AsyncClient(base_url="http://ollama.test", transport=transport))
 
 
-def _body(request: httpx.Request) -> dict[str, Any]:
+def _body(request: httpx.Request | httpx2.Request) -> dict[str, Any]:
     return json.loads(request.content)
 
 
@@ -236,8 +249,8 @@ async def test_openai_translates_errors(status: int, error: dict[str, str], expe
 # --- Anthropic ---------------------------------------------------------------
 
 
-def _anthropic_ok(_: httpx.Request) -> httpx.Response:
-    return httpx.Response(
+def _anthropic_ok(_: httpx2.Request) -> httpx2.Response:
+    return httpx2.Response(
         200,
         json={
             "id": "m1",
@@ -258,7 +271,8 @@ async def test_anthropic_translates_request_and_response() -> None:
     body = _body(seen[0])
     assert body["system"] == "Eres QA"
     assert body["messages"] == [{"role": "user", "content": "Genera casos"}]
-    assert (body["max_tokens"], body["temperature"]) == (100, 0.2)
+    assert body["max_tokens"] == 100
+    assert "temperature" not in body  # la API 2026-10-21 (SDK>=2) no acepta parámetros de muestreo
     assert (response.text, response.input_tokens, response.output_tokens) == ('{"ok":1}', 20, 4)
 
 
@@ -268,6 +282,13 @@ async def test_anthropic_defaults_max_tokens_and_omits_system() -> None:
     body = _body(seen[0])
     assert body["max_tokens"] == DEFAULT_MAX_TOKENS
     assert "system" not in body and "temperature" not in body
+
+
+async def test_anthropic_discards_removed_sampling_parameters() -> None:
+    seen, llm = _anthropic(_anthropic_ok)
+    await llm.complete(LlmRequest(prompt="p", model="m", temperature=0.2, extra={"top_p": 0.9, "top_k": 5}))
+    body = _body(seen[0])
+    assert not {"temperature", "top_p", "top_k"} & body.keys()
 
 
 @pytest.mark.parametrize(
@@ -282,7 +303,7 @@ async def test_anthropic_defaults_max_tokens_and_omits_system() -> None:
 )
 async def test_anthropic_translates_errors(status: int, message: str, expected: type[LlmError]) -> None:
     payload = {"type": "error", "error": {"type": "x", "message": message}}
-    _, llm = _anthropic(lambda _: httpx.Response(status, json=payload))
+    _, llm = _anthropic(lambda _: httpx2.Response(status, json=payload))
     with pytest.raises(expected) as info:
         await llm.complete(REQUEST)
     assert type(info.value) is expected

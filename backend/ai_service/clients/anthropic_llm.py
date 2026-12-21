@@ -15,12 +15,17 @@ DEFAULT_MAX_TOKENS = 4096
 # Fragmento del mensaje con el que Anthropic rechaza (400) un prompt demasiado largo.
 _CONTEXT_LENGTH_HINT = "prompt is too long"
 
+# La API 2026-10-21 (SDK anthropic>=2) eliminó los parámetros de muestreo: enviarlos
+# devuelve 400. Se descartan antes de llamar a `messages.create`.
+_REMOVED_SAMPLING_PARAMS = frozenset({"temperature", "top_p", "top_k"})
+
 
 class AnthropicLlmClient:
     """Implementación de `LlmClient` sobre la API de Anthropic.
 
     `LlmRequest.system` va al parámetro `system` de la API (D-LLM-1); el prompt
-    va como único mensaje `user`.
+    va como único mensaje `user`. `temperature` se ignora: la API 2026-10-21
+    ya no acepta parámetros de muestreo (`temperature`, `top_p`, `top_k`).
     """
 
     def __init__(self, client: AsyncAnthropic) -> None:
@@ -34,9 +39,9 @@ class AnthropicLlmClient:
         }
         if request.system is not None:
             params["system"] = request.system
-        if request.temperature is not None:
-            params["temperature"] = request.temperature
-        params.update(request.extra)
+        params.update(
+            {key: value for key, value in request.extra.items() if key not in _REMOVED_SAMPLING_PARAMS}
+        )
 
         started = time.monotonic()
         try:

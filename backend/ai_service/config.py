@@ -64,7 +64,8 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_model: str | None = None  # nombre del modelo concreto para P2/P6 (LlmSettings.model)
     # Opciones de generación (docs/llm_ollama_context.md, D-OLLAMA-1). `temperature` aplica a
-    # todos los proveedores; `num_ctx` y `think` solo se envían con `llm_provider=ollama`
+    # OpenAI y Ollama (el adaptador de Anthropic lo ignora: la API 2026-10-21 quitó los
+    # parámetros de muestreo); `num_ctx` y `think` solo se envían con `llm_provider=ollama`
     # (sin ellos Ollama usa num_ctx=4096 y thinking activo, y el JSON de P2 sale truncado).
     llm_num_ctx: int = Field(default=16384, gt=0)
     llm_think: bool = False
