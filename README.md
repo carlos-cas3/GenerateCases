@@ -56,7 +56,7 @@ GenerateCases/
 ## Requisitos previos
 
 - **Python 3.13** (versión con la que se desarrolla el backend).
-- **Node.js 24** y npm (solo si vas a levantar el frontend; la CI usa Node 24).
+- **Node.js 24** y **Bun 1.5** (solo si vas a levantar el frontend; la CI usa Node 24 y Bun 1.5).
 - Una **cuenta/proyecto de Supabase** (PostgreSQL + Storage). El backend lo necesita para arrancar: guarda los metadatos de documentos y generaciones y los archivos originales.
 - Un proveedor de LLM si quieres generar casos reales (ver [Modos del pipeline](#modos-del-pipeline)). Para probar la API sin credenciales de LLM existe el modo simulado (`stub`).
 
@@ -151,13 +151,13 @@ Las credenciales de Supabase son **obligatorias para arrancar**: sin `SUPABASE_U
 
 ## 2. Frontend en local (opcional)
 
-El frontend es una SPA independiente que consume la API. Solo necesitas Node.js 24.
+El frontend es una SPA independiente que consume la API. Necesitas Node.js 24 (ejecuta `tsc`, Vite, ESLint y Vitest) y Bun 1.5 (instala las dependencias y lanza los scripts).
 
 ```bash
 cd frontend
-npm ci
+bun install
 cp .env.example .env    # deja VITE_API_URL vacío
-npm run dev             # http://localhost:5173
+bun run dev             # http://localhost:5173
 ```
 
 Con `VITE_API_URL` vacío, las peticiones van a rutas relativas `/api/...` y el **proxy de desarrollo de Vite** (`frontend/vite.config.ts`) las reenvía a `http://127.0.0.1:8000`, sin CORS. Si el backend corre en otra URL, define `VITE_API_URL=http://host:puerto` y añade el origen del frontend a `FRONTEND_ORIGINS` en el `backend/.env`.
@@ -166,12 +166,12 @@ Scripts disponibles (desde `frontend/`):
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Servidor de desarrollo en `http://localhost:5173`. |
-| `npm run build` | Verificación de tipos (`tsc -b`) y build de producción en `dist/`. |
-| `npm run preview` | Sirve el build de producción. |
-| `npm run lint` | ESLint. |
-| `npm run test` | Suite de tests (Vitest). |
-| `npm run test:coverage` | Tests con cobertura (`coverage/`). |
+| `bun run dev` | Servidor de desarrollo en `http://localhost:5173`. |
+| `bun run build` | Verificación de tipos (`tsc -b`) y build de producción en `dist/`. |
+| `bun run preview` | Sirve el build de producción. |
+| `bun run lint` | ESLint. |
+| `bun run test` | Suite de tests (Vitest). |
+| `bun run test:coverage` | Tests con cobertura (`coverage/`). |
 
 Vistas principales de la SPA: Nueva generación (`/`), Historial de generaciones (`/generations`), Resultados (`/results`), Documentos (`/documents`) y Configuración (`/settings`).
 
@@ -273,10 +273,10 @@ RUN_SUPABASE_TESTS=1 pytest -m integration
 **Frontend** (desde `frontend/`):
 
 ```bash
-npm run lint
-npm run test
-npm run test:coverage
-npm run build
+bun run lint
+bun run test
+bun run test:coverage
+bun run build
 ```
 
 La CI (`.github/workflows/frontend-ci.yml`) ejecuta esos mismos pasos en todos los PR a `main` y en cada push a `main` que toque `frontend/**`, y además lanza el análisis de SonarCloud.
@@ -287,7 +287,7 @@ La CI del backend (`.github/workflows/backend-ci.yml`) hace lo equivalente en to
 
 ## Despliegue (resumen)
 
-- **SPA en Vercel.** El `vercel.json` de `frontend/` define el fallback de la SPA a `/index.html`, las cabeceras de seguridad —incluida una CSP cuyo `connect-src` solo permite el propio dominio y `https://generatecases.onrender.com`— y `git.deploymentEnabled: false`, que desactiva el despliegue automático de Vercel: la CI lo dispara con un *deploy hook* tras pasar en `main`.
+- **SPA en Vercel.** El `vercel.json` de `frontend/` define el fallback de la SPA a `/index.html`, las cabeceras de seguridad —incluida una CSP cuyo `connect-src` solo permite el propio dominio y `https://generatecases.onrender.com`— y `git.deploymentEnabled: false`, que desactiva el despliegue automático de Vercel: la CI lo dispara con un *deploy hook* tras pasar en `main`. Vercel detecta `frontend/bun.lock` y ejecuta `bun install` con Bun 1; el build sigue siendo `tsc -b && vite build` y el resultado son archivos estáticos (no hay Bun en producción).
 - **Backend en Render.** Build command `pip install -r requirements-render.txt` (núcleo runtime sin torch ni dependencias de test, porque el plan gratuito no soporta el modelo local de embeddings). En el dashboard deben definirse, como mínimo, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `EMBEDDINGS_PROVIDER=openai`, `EMBEDDINGS_API_KEY`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `FRONTEND_ORIGINS` con el origen exacto del SPA, `STARTUP_CHECKS=soft` y `ACCESS_TOKEN` (protege la API pública). El despliegue lo dispara la CI con un *deploy hook* (`secrets.RENDER_DEPLOY_HOOK`) tras pasar en `main`; para que la CI sea el único disparador hay que desactivar *Auto-Deploy* en Render. Si el secret no está definido, la CI omite el despliegue.
 - Al activar `ACCESS_TOKEN` por primera vez, publica primero backend y SPA con soporte de token y define la variable en Render después.
 

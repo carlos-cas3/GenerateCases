@@ -39,30 +39,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # Node sigue haciendo falta como runtime: `bun run` ejecuta tsc, Vite, ESLint y Vitest
+      # con Node, no con Bun. Bun solo instala dependencias (desde bun.lock) y lanza los scripts.
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Run lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Build application
-        run: npm run build
+        run: bun run build
 
       # Presupuesto de rendimiento sobre el `dist/` recién compilado: si la carga inicial
       # supera 250 kB gzip (o un chunk diferido 200 kB), el job `ci` falla y `deploy`
       # (que depende de él) no se ejecuta.
       - name: Verify performance budget
-        run: npm run perf:check
+        run: bun run perf:check
 
       - name: Run tests with coverage
-        run: npm run test:coverage
+        run: bun run test:coverage
 
       # Los PRs de Dependabot no reciben los secrets de Actions (solo los "Dependabot secrets"),
       # así que el análisis con SONAR_TOKEN se omite en esos PRs; lint, build y tests sí corren.

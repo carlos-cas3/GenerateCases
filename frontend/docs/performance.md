@@ -1,6 +1,6 @@
 # Rendimiento del frontend: línea base y presupuesto
 
-Medición del 2026-12-17 sobre `npm run build` (Vite 8.3.4) servido con `npm run preview`
+Medición del 2026-12-17 sobre `bun run build` (Vite 8.3.4) servido con `bun run preview`
 (gzip, HTTP/1.1) y abierto en Chromium headless. La red se simuló con CDP: **Slow 4G**
 (1,6 Mbps de bajada, 150 ms de RTT) y **CPU 4×** más lenta (perfil móvil de Lighthouse).
 
@@ -68,20 +68,20 @@ explorador de trazabilidad.
 
 ## Presupuesto automático
 
-`npm run perf:budget` (compila y comprueba) o `npm run perf:check` (solo comprueba, sobre un
+`bun run perf:budget` (compila y comprueba) o `bun run perf:check` (solo comprueba, sobre un
 `dist/` ya compilado) reconstruyen la carga inicial desde `dist/index.html` (entrada +
 `modulepreload` + imports estáticos; ignora los `import()` dinámicos) y fallan si:
 
 - carga inicial > **250 kB gzip** (hoy 219,4 kB, ~14 % de margen);
 - algún chunk diferido > **200 kB gzip** (hoy 148,7 kB).
 
-La CI del frontend (`.github/workflows/frontend-ci.yml`) ejecuta `npm run perf:check` en el
+La CI del frontend (`.github/workflows/frontend-ci.yml`) ejecuta `bun run perf:check` en el
 job `ci`, justo después de «Build application». Si falla, el job `ci` queda en rojo y el job
 `deploy` no se lanza, porque depende de él (`needs: ci`); en un PR el check aparece en rojo.
 Para que además impida fusionar el PR, la rama `main` debe exigir ese check en su
 protección/ruleset (hoy `main` no está protegida: GitHub permite fusionar en rojo).
 
-Para repetir la medición en el navegador: `npm run build && npm run preview` y luego abrir
+Para repetir la medición en el navegador: `bun run build && bun run preview` y luego abrir
 la pestaña Red o Lighthouse en el perfil móvil. Si llega el caso de querer bajar de
 ~110 kB gzip, la palanca es la capa de UI (Tailwind/CSS Modules), no una optimización
 puntual de Vite; el resto de la app (rutas lazy, vendor cacheable, iconos por ruta) ya
