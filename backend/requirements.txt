@@ -6,7 +6,7 @@ pydantic-settings>=2.16.4
 supabase>=2.34.1,<3.0
 python-multipart>=0.0.37
 # Cliente LLM (P2/P6). Solo se importa la librería del proveedor activo.
-openai>=1.40,<3.0
+openai>=3.74.0,<4.0
 anthropic>=0.34,<1.0
 httpx>=0.27  # también lo usa el adaptador de Ollama
 # Extracción de texto (P1). TXT solo usa stdlib.
