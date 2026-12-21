@@ -70,8 +70,9 @@ def build_p1_config(settings: Settings) -> P1Config:
 def build_llm_parameters(settings: Settings) -> dict[str, Any]:
     """Parámetros de generación del LLM (D-OLLAMA-2).
 
-    `temperature` vale para todos los proveedores. `num_ctx` y `think` son propios de Ollama:
-    OpenAI y Anthropic vuelcan `extra` tal cual en el SDK y los rechazarían.
+    `temperature` vale para OpenAI y Ollama; el adaptador de Anthropic lo descarta
+    (la API 2026-10-21 eliminó `temperature`, `top_p` y `top_k`). `num_ctx` y `think` son
+    propios de Ollama: OpenAI y Anthropic vuelcan `extra` tal cual en el SDK y los rechazarían.
     """
     parameters: dict[str, Any] = {"temperature": settings.llm_temperature}
     if settings.llm_provider == "ollama":

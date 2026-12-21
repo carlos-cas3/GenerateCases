@@ -180,6 +180,10 @@ Cada adaptador sigue el mismo esquema:
   el prompt como único mensaje `user` (D-LLM-1 resuelta).
 - `max_tokens` es obligatorio en la Messages API: si la solicitud no lo fija se
   usa `DEFAULT_MAX_TOKENS = 4096`.
+- La API 2026-10-21 (SDK `anthropic` 2.x) eliminó los parámetros de muestreo
+  (`temperature`, `top_p`, `top_k`): el adaptador los descarta y el muestreo usa
+  los valores por defecto del modelo. El SDK 2.x usa `httpx2` como capa HTTP
+  (los tests inyectan `httpx2.AsyncClient` / `httpx2.MockTransport`).
 - Errores a traducir: `RateLimitError` → `LlmRateLimitError`;
   `BadRequestError` cuyo mensaje contiene "prompt is too long" o HTTP 413 →
   `LlmContextLengthError`; resto (incluido otro `BadRequestError`) → `LlmError`.
