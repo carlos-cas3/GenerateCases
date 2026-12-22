@@ -37,8 +37,10 @@ Hoy la SPA no tiene un sistema de atajos global: solo existe `/` en la vista de
 Trazabilidad (`SearchBar`) y el manejo puntual de `Escape` en dos paneles y en los diálogos
 MUI. Se construye sin dependencias nuevas: un catálogo de atajos (fuente única), un
 proveedor con el listener `keydown`, un hook para atajos de página, un diálogo MUI de ayuda,
-un interruptor manual para activar o desactivar los atajos del sitio en este navegador
-(D-4) y tests en vitest. Los atajos de navegación usan `NAV_ITEMS` y `ROUTES` como fuente
+un módulo pequeño de preferencias del navegador (reutilizable para futuras preferencias;
+O-9) que guarda el interruptor manual para activar o desactivar los atajos del sitio en
+este navegador (D-4), y tests en vitest. Los atajos de navegación usan `NAV_ITEMS` y
+`ROUTES` como fuente
 única y llevan modificador (`Alt+1..5`), salvo `?`, para no chocar con Vimium ni con la
 escritura. No se detecta ninguna extensión: el responsable descartó esa vía (una página no
 puede saber de forma fiable qué extensiones tiene el navegador; §5.5) y prefirió un
@@ -103,6 +105,9 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
   Trazabilidad).
 - No hay librería de hotkeys en `package.json`: dependencias en `package.json:16-25`
   (`react`, `react-dom`, `react-router-dom`, MUI, Emotion, `cytoscape`, `fflate`).
+- No hay un módulo de preferencias del navegador: el único uso de `localStorage` del
+  frontend es el token de acceso (`frontend/src/shared/api/accessToken.ts:8-32`); una
+  preferencia nueva debería nacer con un almacén común (O-9).
 - No hay atajos de navegación entre vistas ni de foco de búsqueda fuera de Trazabilidad.
 
 ### 2.4 Restricciones del repo que la implementación debe respetar
@@ -147,18 +152,18 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
 6. El botón de ayuda del topbar (aria-label «Atajos de teclado», con Tooltip) abre el mismo
    panel y funciona con ratón y con teclado; no es la única vía (el atajo y el botón
    conviven).
-7. Tests nuevos en vitest cubren el matcher y las exclusiones, el panel, la navegación y la
-   búsqueda; los tests existentes (en particular `SearchBar.test.tsx:181-210`) siguen en
-   verde. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
-   `npm run perf:check` pasan.
+7. Tests nuevos en vitest cubren el matcher y las exclusiones, el panel, las preferencias
+   del navegador, la navegación y la búsqueda; los tests existentes (en particular
+   `SearchBar.test.tsx:181-210`) siguen en verde. `npm run lint`, `npm run build`,
+   `npm run test`, `npm run test:coverage` y `npm run perf:check` pasan.
 8. Sin dependencias nuevas (`package.json`/`package-lock.json` intactos), sin cambios de
    backend ni de contrato, sin errores de consola en la prueba manual.
 9. El panel de ayuda tiene un interruptor «Atajos de la página» (D-4): activado por
-   defecto; su estado persiste en `localStorage` con una clave propia; desactivado, ningún
-   atajo del sitio se ejecuta (incluidos `?`, `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de
+   defecto; su estado se guarda como preferencia del navegador mediante el módulo de
+   preferencias (O-9, no una clave ad hoc por consumidor). Desactivado, ningún atajo del
+   sitio se ejecuta (incluidos `?`, `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de
    Trazabilidad); el botón del topbar sigue abriendo el panel (es un clic) y desde ahí se
-   reactivan; si `localStorage` falla o el valor está corrupto, se asume activado sin
-   errores de consola.
+   reactivan; con preferencia ausente o corrupta se asume activado sin errores de consola.
 
 ## 4. Alcance
 
@@ -168,9 +173,9 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
   ver O-2): catálogo/definición, utilidades puras de coincidencia y exclusión, provider
   con el listener global, hook de atajos de página, diálogo de ayuda y sus tests.
 - `AppShell`: montar el provider y añadir el botón de ayuda en `actions`.
-- Interruptor «Atajos de la página» en el panel de ayuda, persistido en `localStorage`
-  (lectura/escritura tolerante a fallos) y su cableado en el provider y en `SearchBar`
-  (D-4, §5.2 y §5.4).
+- Módulo de preferencias del navegador (`frontend/src/shared/preferences/`, O-9) con la
+  preferencia `shortcutsEnabled` (por defecto activada) e interruptor «Atajos de la
+  página» en el panel de ayuda, cableado al provider y a `SearchBar` (D-4, §5.2 y §5.4).
 - Integración de la búsqueda: marcar los cuatro campos de búsqueda y registrar el atajo de
   foco (`Alt+/`); integrar `SearchBar` (Trazabilidad) con el registro común conservando `/`.
 - Tests vitest y actualización de este issue en sitio.
@@ -230,18 +235,28 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
     (`Alt+/`) y el `/` de Trazabilidad;
   - helpers puros: `matchesShortcut(eventLike, shortcut)` (o normalización de evento),
     `isEditableTarget(element)`, `hasOpenModal(document)`, `isRepeat`/comprobación de
-    `defaultPrevented`, y el matcher de `?` y de `Alt+…`/`Ctrl+…`;
-  - helpers de la preferencia de activación (D-4): leer/escribir el booleano en
-    `localStorage` con `try/catch` y valor por defecto `true` (patrón de
-    `frontend/src/shared/api/accessToken.ts:8-32`, clave propia p. ej.
-    `testgen.shortcuts_enabled`, valores `"0"`/`"1"`).
+    `defaultPrevented`, y el matcher de `?` y de `Alt+…`/`Ctrl+…`. La preferencia de
+    activación (D-4) no vive aquí: va en el módulo compartido de preferencias (siguiente).
+- `frontend/src/shared/preferences/preferences.ts` y `usePreference.ts` (**NUEVOS**, `.ts`
+  y hook): almacén de preferencias del navegador (O-9). Tipo `AppPreferences` con
+  `shortcutsEnabled: boolean` y `DEFAULT_PREFERENCES` (`shortcutsEnabled: true`); un solo
+  objeto JSON versionado en `localStorage` (clave propuesta `testgen.preferences`, p. ej.
+  `{"version":1,"values":{"shortcutsEnabled":true}}`), leído con `try/catch` y fusionado
+  con los defaults (clave ausente, JSON corrupto o valor de tipo incorrecto → default de
+  ese campo sin perder los demás); `readPreferences()`, `writePreference(key, value)`
+  (lectura-modificación-escritura) y `usePreference(key)` como hook de estado + guardado.
+  Añadir una preferencia nueva es añadir su campo al tipo, su default y (si aplica) su
+  control; la lectura/escritura no cambia. Patrón de `try/catch`:
+  `frontend/src/shared/api/accessToken.ts:8-32` (el token NO entra en las preferencias:
+  es un secreto y conserva su clave).
 - `frontend/src/app/shortcuts/ShortcutsProvider.tsx` (**NUEVO**): contexto React
   (`helpOpen`, `openHelp`, `closeHelp`, `toggleHelp`, `registerPageShortcut`,
   `shortcutsEnabled`, `setShortcutsEnabled`), estado del panel, `useNavigate`/`useLocation`,
   listener global en `window` montado una vez con limpieza; resuelve la navegación con
-  `NAV_ITEMS`/`ROUTES` y el guard de acceso. Lee la preferencia D-4 al montar y la guarda
-  al cambiarla; con `shortcutsEnabled === false` el listener sale sin hacer nada (el botón
-  del topbar y el propio interruptor del diálogo funcionan porque son clics, no atajos).
+  `NAV_ITEMS`/`ROUTES` y el guard de acceso. Lee `shortcutsEnabled` del módulo de
+  preferencias (O-9) y lo guarda al cambiarlo; con `shortcutsEnabled === false` el listener
+  sale sin hacer nada (el botón del topbar y el propio interruptor del diálogo funcionan
+  porque son clics, no atajos).
   Monta `ShortcutsHelpDialog` y expone el contexto a las vistas.
 - `frontend/src/app/shortcuts/ShortcutsHelpDialog.tsx` (**NUEVO**): diálogo MUI de ayuda
   (§5.4), con el interruptor «Atajos de la página» cableado al contexto.
@@ -320,11 +335,11 @@ Reglas de resolución:
   atajos de contexto (p. ej. `/` de Trazabilidad) pueden ir con una nota de dónde aplican.
 - **Interruptor «Atajos de la página» (D-4):** `Switch` de MUI con `FormControlLabel`
   (o `role="switch"` con nombre accesible), activado por defecto. Al cambiarlo se aplica
-  al instante, se persiste en `localStorage` y el texto junto al interruptor indica
-  «Activados»/«Desactivados»; si está desactivado, una línea explica que el botón de
-  teclado del topbar seguirá abriendo este panel para volver a activarlos. Solo se muestra
-  el estado del interruptor; no hace falta Snackbar ni aviso adicional (decisión del
-  responsable: solo activar/desactivar).
+  al instante, se guarda en las preferencias del navegador (O-9) y el texto junto al
+  interruptor indica «Activados»/«Desactivados»; si está desactivado, una línea explica
+  que el botón de teclado del topbar seguirá abriendo este panel para volver a activarlos.
+  Solo se muestra el estado del interruptor; no hace falta Snackbar ni aviso adicional
+  (decisión del responsable: solo activar/desactivar).
 - Accesibilidad: `aria-labelledby` al título, ids con `useId()`, teclas sin `aria-hidden`,
   foco atrapado por MUI; el botón del topbar (`aria-label="Atajos de teclado"`, Tooltip)
   abre el mismo panel.
@@ -374,24 +389,25 @@ Reglas de resolución:
 | D-1 | Atajos de teclado **nativos** de la SPA (eventos de teclado + React; sin Vimium ni librería de hotkeys). | Cerrada (responsable) |
 | D-2 | `?` (Shift+/) abre/cierra un panel de ayuda con la lista de atajos, al estilo de la documentación. | Cerrada (responsable) |
 | D-3 | Convivencia con Vimium: los atajos del sitio no chocan con sus mapeos por defecto (nada de letras sueltas sin modificador), hay alternativa con modificador para la ayuda y el panel documenta la convivencia; no se depende de la extensión. | Cerrada (responsable) |
-| D-4 | Sin detección automática de extensiones. El panel de ayuda lleva un interruptor manual «Atajos de la página» (activado por defecto, persistido en `localStorage`) que apaga o reactiva todos los atajos del sitio en este navegador; desactivado, el botón del topbar sigue abriendo el panel para reactivarlos. Sin notificación aparte: el estado del interruptor es la señal. | Cerrada (responsable, 2026-12-22) |
+| D-4 | Sin detección automática de extensiones. El panel de ayuda lleva un interruptor manual «Atajos de la página» (activado por defecto, guardado como preferencia del navegador en `localStorage`) que apaga o reactiva todos los atajos del sitio en este navegador; desactivado, el botón del topbar sigue abriendo el panel para reactivarlos. Sin notificación aparte: el estado del interruptor es la señal. | Cerrada (responsable, 2026-12-22) |
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
-| 1 | `frontend/src/app/shortcuts/shortcuts.ts` (**NUEVO**) | Catálogo/definición de atajos (grupos, teclas, descripción) y helpers puros: coincidencia, exclusión de campos editables/modales, modificadores exactos y preferencia `shortcutsEnabled` (lectura/escritura tolerante en `localStorage`, por defecto activada). |
-| 2 | `frontend/src/app/shortcuts/ShortcutsProvider.tsx` (**NUEVO**) | Contexto, listener global `keydown`, estado del panel y del interruptor (`shortcutsEnabled`, persistido), registro de atajos de página, navegación con `useNavigate` y `ROUTES`/`NAV_ITEMS`; con el interruptor apagado el listener no ejecuta nada. |
+| 1 | `frontend/src/app/shortcuts/shortcuts.ts` (**NUEVO**) | Catálogo/definición de atajos (grupos, teclas, descripción) y helpers puros: coincidencia, exclusión de campos editables/modales y modificadores exactos. |
+| 2 | `frontend/src/app/shortcuts/ShortcutsProvider.tsx` (**NUEVO**) | Contexto, listener global `keydown`, estado del panel y del interruptor (`shortcutsEnabled`, vía módulo de preferencias O-9), registro de atajos de página, navegación con `useNavigate` y `ROUTES`/`NAV_ITEMS`; con el interruptor apagado el listener no ejecuta nada. |
 | 3 | `frontend/src/app/shortcuts/ShortcutsHelpDialog.tsx` (**NUEVO**) | Diálogo MUI «Atajos de teclado» agrupado, `<kbd>`, nota de Vimium, interruptor «Atajos de la página» (D-4) y botón Cerrar. |
 | 4 | `frontend/src/app/shortcuts/usePageShortcut.ts` (**NUEVO**) | Hook para registrar un atajo de vista mientras está montada (lo usa `SearchBar`). |
-| 5 | `frontend/src/app/AppShell.tsx` | Monta `ShortcutsProvider`; añade el `IconButton` de ayuda en `actions` (`:82-92`) con Tooltip/aria-label. Guard y navegación intactos. |
-| 6 | `frontend/src/features/traceability/components/SearchBar.tsx` | Registra su `/` en el provider (sustituyendo el listener propio o coexistiendo; O-4); conserva `isTypingTarget` y `<kbd>/</kbd>`. |
-| 7 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | Marca `data-shortcut-search` en el `TextField` «Buscar por documento» (`:189-195`). |
-| 8 | `frontend/src/features/history/components/ExecutionFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
-| 9 | `frontend/src/features/documents/components/DocumentFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
-| 10 | `frontend/src/features/traceability/components/SearchBar.tsx` | `data-shortcut-search` en el `<input>` de la búsqueda global (si se adopta O-5). |
-| 11 | `frontend/src/app/shortcuts/shortcuts.test.ts`, `ShortcutsProvider.test.tsx` / `ShortcutsHelpDialog.test.tsx` (**NUEVOS**) y `frontend/src/app/AppShell.test.tsx` | Tests de matcher, exclusiones, panel, interruptor/persistencia (D-4), navegación, búsqueda y botón de ayuda. |
-| 12 | `frontend/docs/issues/issue_d-14_atajos_teclado_ayuda.md` | Este issue (actualización en sitio por quien implementa). |
+| 5 | `frontend/src/shared/preferences/preferences.ts` y `frontend/src/shared/preferences/usePreference.ts` (**NUEVOS**) | Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults (`shortcutsEnabled: true`), lectura/escritura JSON tolerante a fallos en `localStorage` y hook `usePreference`; base para futuras preferencias. |
+| 6 | `frontend/src/app/AppShell.tsx` | Monta `ShortcutsProvider`; añade el `IconButton` de ayuda en `actions` (`:82-92`) con Tooltip/aria-label. Guard y navegación intactos. |
+| 7 | `frontend/src/features/traceability/components/SearchBar.tsx` | Registra su `/` en el provider (sustituyendo el listener propio o coexistiendo; O-4); conserva `isTypingTarget` y `<kbd>/</kbd>`; respeta el interruptor D-4. |
+| 8 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | Marca `data-shortcut-search` en el `TextField` «Buscar por documento» (`:189-195`). |
+| 9 | `frontend/src/features/history/components/ExecutionFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
+| 10 | `frontend/src/features/documents/components/DocumentFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
+| 11 | `frontend/src/features/traceability/components/SearchBar.tsx` | `data-shortcut-search` en el `<input>` de la búsqueda global (si se adopta O-5). |
+| 12 | `frontend/src/app/shortcuts/shortcuts.test.ts`, `ShortcutsProvider.test.tsx` / `ShortcutsHelpDialog.test.tsx`, `frontend/src/shared/preferences/preferences.test.ts` (**NUEVOS**) y `frontend/src/app/AppShell.test.tsx` | Tests de matcher, exclusiones, panel, preferencias/interruptor (D-4), navegación, búsqueda y botón de ayuda. |
+| 13 | `frontend/docs/issues/issue_d-14_atajos_teclado_ayuda.md` | Este issue (actualización en sitio por quien implementa). |
 
 **No se toca**
 
@@ -445,11 +461,18 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - Búsqueda: `Alt+/` enfoca el campo con `data-shortcut-search` (en las cuatro vistas); sin
   campo visible no pasa nada; `/` en Trazabilidad sigue enfocando la búsqueda global (test
   existente `SearchBar.test.tsx:181-210` en verde).
+- Módulo de preferencias (`preferences.test.ts`, puro): `readPreferences()` devuelve los
+  defaults con la clave ausente o JSON corrupto; ignora claves desconocidas y valores de
+  tipo incorrecto sin tirar las demás; `writePreference()` hace round-trip, no pisa otras
+  preferencias y no lanza si `localStorage` falla; añadir una segunda preferencia al tipo y
+  a los defaults no requiere tocar la lectura/escritura (`usePreference` se puede probar
+  con `renderHook` o a través del panel).
 - Interruptor y persistencia (D-4): por defecto los atajos están activados; al apagar el
-  interruptor del panel se guarda el valor en `localStorage` y `?`, `Ctrl/Cmd+/`,
-  `Alt+1..5`, `Alt+/` y el `/` de `SearchBar` dejan de ejecutarse; el botón «Atajos de
-  teclado» del topbar sigue abriendo el panel y desde ahí se reactivan; con valor
-  ausente/corrupto o `localStorage` que lanza excepción se asume activado y la UI no rompe.
+  interruptor del panel se guarda `shortcutsEnabled: false` en las preferencias y `?`,
+  `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de `SearchBar` dejan de ejecutarse; el botón
+  «Atajos de teclado» del topbar sigue abriendo el panel y desde ahí se reactivan; con
+  preferencia ausente/corrupta o `localStorage` que lanza excepción se asume activado y la
+  UI no rompe.
 - Cobertura: los archivos nuevos deben quedar cubiertos para no romper los umbrales de
   `vitest.config.ts:22-27` (hoy 95/90/95/95).
 
@@ -493,9 +516,10 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 
 1. El implementador parte de `origin/issue_d-14` (donde vive este .md) o de una rama nueva
    creada desde ella; **no trabaja en `main`**.
-2. Implementación en commits que compilen: (a) módulo de atajos, preferencia D-4 y tests;
-   (b) integración en `AppShell`, búsqueda y `SearchBar` + tests; actualizar este .md en
-   sitio (cabecera 🟡, checklist, §13 con evidencia real) en el mismo push.
+2. Implementación en commits que compilen: (a) módulo de preferencias (O-9), módulo de
+   atajos y tests; (b) integración en `AppShell`, búsqueda y `SearchBar` + tests;
+   actualizar este .md en sitio (cabecera 🟡, checklist, §13 con evidencia real) en el
+   mismo push.
 3. Handoff: `git show --stat` con el diff acotado a §6; pegar en §13 el output real de
    `npm run test`, `npm run test:coverage`, `npm run lint`, `npm run build` y
    `npm run perf:check`, más el resultado del checklist manual §7.2.
@@ -542,13 +566,37 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
   secciones «Navegación», «Ayuda» y «Búsqueda», descripciones cortas en español, teclas en
   `<kbd>`, interruptor «Atajos de la página» (D-4) y nota final «Con Vimium» (§5.4). No
   incluir atajos de tabla ni acciones destructivas.
-- **O-9 — Detalles de la preferencia D-4.** Recomendado: clave
-  `testgen.shortcuts_enabled` en `localStorage` (`"0"`/`"1"`, ausente = activada;
-  lectura/escritura con `try/catch` como `frontend/src/shared/api/accessToken.ts:8-32`),
-  `Switch` MUI con etiqueta «Atajos de la página» y texto de estado; aplica al instante y
-  no añade Snackbar (el propio interruptor es la señal). Alternativa: guardar solo en
-  memoria (se pierde al recargar; peor). El nombre exacto de la clave y el texto del
-  interruptor son del implementador; anotar en §13 si cambian.
+- **O-9 — Almacén de preferencias del navegador (D-4 y futuras preferencias).**
+  Recomendado: módulo pequeño y reutilizable en `frontend/src/shared/preferences/`
+  (`preferences.ts` + `usePreference.ts`), sin dependencias:
+  - tipo `AppPreferences` con las claves conocidas y `DEFAULT_PREFERENCES`
+    (`shortcutsEnabled: true`); añadir una preferencia nueva es añadir su campo, su default
+    y (si aplica) su control, sin tocar la lectura/escritura ni las demás preferencias
+    (p. ej. una futura `confirmBeforeDelete: boolean` solo añade el campo y su
+    `usePreference("confirmBeforeDelete")`);
+  - un único objeto JSON versionado en `localStorage` (clave propuesta
+    `testgen.preferences`; p. ej. `{"version":1,"values":{"shortcutsEnabled":true}}`),
+    leído y escrito con `try/catch` y fusionado con los defaults: clave ausente, JSON
+    corrupto o valor de tipo incorrecto caen al default de ese campo sin lanzar ni perder
+    los demás;
+  - `readPreferences()` / `writePreference(key, value)` / hook `usePreference(key)` con
+    estado React y persistencia; el `ShortcutsProvider` consume `shortcutsEnabled` desde
+    ahí;
+  - la clave `testgen.access_token` (`frontend/src/shared/api/accessToken.ts:8-32`) NO
+    entra en este objeto: es un secreto y sigue con su propia clave (mismo patrón de
+    `try/catch`);
+  - alcance: `localStorage` es por origen y navegador; no se sincroniza entre dispositivos
+    ni entre navegadores. Sin usuarios/auth (d-12) no hay almacenamiento por persona; si
+    el día de mañana hay cuentas, se sustituye solo el lector/escritor por un adaptador al
+    backend manteniendo `AppPreferences` y `usePreference` en los consumidores;
+  - UI: `Switch` MUI con etiqueta «Atajos de la página» y texto de estado; aplica al
+    instante y no añade Snackbar (el propio interruptor es la señal).
+  Alternativas: (a) una clave `localStorage` por preferencia
+  (`testgen.shortcuts_enabled = "0"/"1"`), más simple para una sola pero repite
+  `try/catch`, claves y validación con cada preferencia nueva (aceptable si se prefiere el
+  mínimo); (b) guardar solo en memoria (se pierde al recargar; peor). El nombre exacto de
+  la clave, el envoltorio JSON y los textos son del implementador; anotar en §13 si
+  cambian.
 
 ## 9. Riesgos
 
@@ -565,12 +613,13 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - **Foco y modales:** abrir la ayuda mientras hay un modal (borrado, descarga, etapa) puede
   superponer diálogos o robar el foco. Mitigación: no abrir con modal ajeno abierto y
   dejar Escape al modal correspondiente; cerrar el panel con Escape/`onClose` de MUI.
-- **Interruptor y persistencia (D-4):** si `localStorage` no está disponible (modo privado,
-  cuota) o el valor guardado está corrupto, la lectura debe caer en «activados» sin lanzar;
-  el interruptor no puede dejar al usuario sin salida: el botón del topbar abre el panel
-  con un clic y desde ahí se reactiva. Si `SearchBar` conserva su listener propio (O-4
-  conservadora), debe respetar el interruptor o `/` seguiría activo con los atajos
-  apagados. Probar apagar → recargar → reactivar.
+- **Preferencias e interruptor (D-4):** si `localStorage` no está disponible (modo
+  privado, cuota) o el JSON guardado está corrupto, la lectura debe caer en los defaults
+  («atajos activados») sin lanzar y sin tirar las demás preferencias válidas; el interruptor
+  no puede dejar al usuario sin salida: el botón del topbar abre el panel con un clic y
+  desde ahí se reactiva. Si `SearchBar` conserva su listener propio (O-4 conservadora),
+  debe respetar el interruptor o `/` seguiría activo con los atajos apagados. Probar
+  apagar → recargar → reactivar y añadir una segunda preferencia de prueba en los tests.
 - **Saltarse el guard de acceso:** un atajo de navegación mal conectado podría mostrar una
   vista privada sin clave. Mitigación: usar el mismo `navigate`/guard de `AppShell`
   (`AppShell.tsx:67-74`) y probar `needs_token` y `checking`.
@@ -599,15 +648,19 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
       y foco; abre con `?`, `Ctrl/Cmd+/` y el botón del topbar; cierra con `?`, Escape,
       botón Cerrar y clic fuera; `?` no se dispara en campos de escritura ni con otro modal
       abierto.
+- [ ] Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults y
+      lectura/escritura tolerante (clave ausente, JSON corrupto o valor inválido → default
+      del campo sin perder los demás; `localStorage` que falla no lanza); añadir una
+      preferencia nueva no obliga a tocar el almacén.
 - [ ] Interruptor «Atajos de la página» (D-4) en el panel: activado por defecto, persiste
-      en `localStorage`; apagado, ningún atajo del sitio se ejecuta (incluido el `/` de
+      como preferencia; apagado, ningún atajo del sitio se ejecuta (incluido el `/` de
       Trazabilidad) y el botón del topbar permite reactivarlos; probado apagar → recargar →
-      reactivar; tolerante a `localStorage` ausente o corrupto.
+      reactivar; tolerante a preferencia ausente o corrupta.
 - [ ] Navegación con `Alt+1..5` usando `ROUTES`/`NAV_ITEMS`; respeta `checking` y
       `needs_token` (guard existente).
 - [ ] `Alt+/` enfoca la búsqueda en las cuatro vistas; `/` de Trazabilidad sigue igual
       (test existente en verde).
-- [ ] Tests nuevos (matcher/exclusión, panel, interruptor/persistencia, navegación,
+- [ ] Tests nuevos (matcher/exclusión, panel, preferencias/interruptor, navegación,
       búsqueda) y `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage`
       y `npm run perf:check` verdes, con output real en §13.
 - [ ] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend
@@ -631,7 +684,7 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 | Campos de búsqueda | `frontend/src/features/generation/pages/GenerationsPage.tsx:189-195` · `frontend/src/features/history/components/ExecutionFiltersCard.tsx:34-40` · `frontend/src/features/documents/components/DocumentFiltersCard.tsx:34-40` |
 | Títulos de vistas | `frontend/src/features/generation/pages/GenerationPage.tsx:59-60` · `GenerationsPage.tsx:179` · `frontend/src/features/history/pages/HistoryPage.tsx:124` · `frontend/src/features/documents/pages/DocumentsPage.tsx:195-196` · `frontend/src/features/settings/pages/SettingsPage.tsx:54-55` · `frontend/src/features/history/pages/TraceabilityPage.tsx:59-60` · `frontend/src/features/generation/pages/ExecutionPage.tsx:293-313` |
 | Dependencias, scripts y tests | `frontend/package.json:8-14,16-25` · `frontend/vitest.config.ts:10-29` (umbrales 22-27) · `frontend/eslint.config.js:11-20` |
-| Preferencia local (patrón D-4) | `frontend/src/shared/api/accessToken.ts:8-32` (lectura/escritura de `localStorage` con `try/catch` y clave `testgen.*`) |
+| Preferencias locales (patrón D-4/O-9) | `frontend/src/shared/api/accessToken.ts:8-32` (lectura/escritura de `localStorage` con `try/catch` y clave `testgen.*`; el token no es una preferencia y va aparte) |
 | Rendimiento y CI | `frontend/scripts/perf-budget.mjs:31-34` · `frontend/docs/performance.md:29-36,75` · `.github/workflows/frontend-ci.yml:52-53,55-56,61-62,64-65` |
 | Antecedentes | `frontend/docs/issues/issue_d-10_trazabilidad_radial.md:123,339` (atajo `/`) · `frontend/docs/issues/issue_d-01-v2_vista_generacion.md:560` (teclado en tabs) |
 
@@ -642,6 +695,9 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - Paleta de comandos global y reasignación de atajos tecla por tecla (vista de
   configuración, almacenamiento local); el interruptor global de D-4 ya entra en este
   issue.
+- Vista de Preferencias en Configuración que reúna las preferencias del navegador (hoy el
+  interruptor vive en el panel de atajos) y, si algún día hay cuentas/auth, sincronizarlas
+  por usuario mediante un adaptador de `shared/preferences` (hoy no hay usuarios; d-12).
 - Documentar los atajos en el README del frontend o en una vista de ayuda si se pide.
 - Atajos de acciones destructivas (eliminar/cancelar) solo si se decide con confirmación
   explícita; hoy quedan fuera a propósito.
