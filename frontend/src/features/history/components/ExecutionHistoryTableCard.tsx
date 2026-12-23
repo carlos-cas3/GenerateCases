@@ -1,10 +1,8 @@
-import type { ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -22,13 +20,14 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { placeholderKeys } from "@/shared/utils/listKeys";
+import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
-import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { TruncatedFileName } from "./TruncatedFileName";
 
 export interface ExecutionHistoryTableCardProps {
@@ -137,48 +136,6 @@ function SortableHeader({
 }
 
 const count = (value: number | null) => value ?? "—";
-
-interface ActionButtonProps {
-    label: string;
-    ariaLabel: string;
-    icon: ReactNode;
-    onClick: () => void;
-    disabled?: boolean;
-    disabledReason?: string;
-    /** Verde = ver, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
-    color?: "default" | "primary" | "success" | "error";
-}
-
-function ActionButton({
-    label,
-    ariaLabel,
-    icon,
-    onClick,
-    disabled = false,
-    disabledReason,
-    color,
-}: ActionButtonProps) {
-    return (
-        // describeChild: el texto del tooltip es una descripción, no reemplaza el aria-label del botón.
-        <Tooltip
-            title={disabled && disabledReason ? disabledReason : label}
-            describeChild
-        >
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <IconButton
-                    size="small"
-                    color={color}
-                    aria-label={ariaLabel}
-                    disabled={disabled}
-                    onClick={onClick}
-                >
-                    {icon}
-                </IconButton>
-            </span>
-        </Tooltip>
-    );
-}
 
 function ClusteringChip({ enabled }: { enabled: boolean }) {
     return (
@@ -492,7 +449,7 @@ export function ExecutionHistoryTableCard({
                                                             gap: 0.5,
                                                         }}
                                                     >
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label="Ver resultados"
                                                             ariaLabel={`Ver resultados de ${record.documentName}, ${formatDateTime(record.completedAt ?? record.uploadedAt)}`}
                                                             icon={
@@ -509,7 +466,7 @@ export function ExecutionHistoryTableCard({
                                                                 onView(record)
                                                             }
                                                         />
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label={
                                                                 actionTargets.length >
                                                                 1
@@ -537,7 +494,7 @@ export function ExecutionHistoryTableCard({
                                                                 )
                                                             }
                                                         />
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label={
                                                                 actionTargets.length >
                                                                 1

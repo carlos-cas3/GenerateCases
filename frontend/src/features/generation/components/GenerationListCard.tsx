@@ -1,10 +1,8 @@
-import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
@@ -25,8 +23,10 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
+import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { isActiveStatus, isCancelling } from "../services/generationMappers";
 import type { Generation } from "../types";
 import { LIST_PAGE_SIZES } from "../utils/generationListQuery";
@@ -91,30 +91,6 @@ const progressColor = (status: Generation["status"]) => {
     return status === "cancelled" ? "inherit" : "primary";
 };
 
-interface RowActionProps {
-    /** Tooltip (describe la acción o, si está deshabilitada, por qué). */
-    title: string;
-    ariaLabel: string;
-    color: "primary" | "success" | "error";
-    disabled?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}
-
-/** Icono de acción de fila. Deshabilitado, MUI lo pinta gris y el tooltip explica el motivo. */
-function RowAction({ title, ariaLabel, color, disabled = false, onClick, children }: RowActionProps) {
-    return (
-        <Tooltip title={title} describeChild>
-            {/* Un botón deshabilitado no emite eventos: el span sostiene el tooltip. */}
-            <span>
-                <IconButton size="small" color={color} aria-label={ariaLabel} disabled={disabled} onClick={onClick}>
-                    {children}
-                </IconButton>
-            </span>
-        </Tooltip>
-    );
-}
-
 /**
  * X de «Cancelar»: siempre por fila; activa solo mientras la generación está en curso, no se ha
  * pedido cancelar y no hay varias filas marcadas.
@@ -132,27 +108,27 @@ function CancelAction({
 }) {
     const cancelling = isCancelling(generation);
     const isActive = isActiveStatus(generation.status);
-    const title = cancelling
+    const disabledReason = cancelling
         ? "Cancelando…"
         : multiSelection
           ? SINGLE_ONLY_REASON
-          : isActive
-            ? "Cancelar generación"
-            : "Solo disponible mientras la generación está en curso";
+          : "Solo disponible mientras la generación está en curso";
     return (
-        <RowAction
-            title={title}
+        <RowActionButton
+            label="Cancelar generación"
             color="error"
             ariaLabel={`${cancelling ? "Cancelando" : "Cancelar"} la generación de ${rowLabel}`}
+            icon={
+                cancelling ? (
+                    <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
+                ) : (
+                    <CloseRoundedIcon fontSize="small" />
+                )
+            }
             disabled={!isActive || cancelling || multiSelection}
+            disabledReason={disabledReason}
             onClick={onCancel}
-        >
-            {cancelling ? (
-                <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
-            ) : (
-                <CloseRoundedIcon fontSize="small" />
-            )}
-        </RowAction>
+        />
     );
 }
 
@@ -190,9 +166,8 @@ function GenerationRow({
     const createdAt = formatDateTime(generation.createdAt);
     const rowLabel = `${generation.documentName}, ${createdAt}`;
     const isSelected = selected.some(({ id }) => id === generation.id);
-    const multiSelection = selected.length >= 2;
-    // Mismo criterio que `getActionTargets` de Resultados: fila marcada → toda la selección.
-    const actionTargets = isSelected ? selected : [generation];
+    const multiSelection = isMultiSelection(selected);
+    const actionTargets = getActionTargets(generation, selected);
     const isBatch = actionTargets.length > 1;
     const deleteBlocked = deleteBlockedReason(actionTargets);
 
@@ -245,17 +220,17 @@ function GenerationRow({
                 </Tooltip>
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                <RowAction
-                    title={multiSelection ? SINGLE_ONLY_REASON : "Ver pipeline"}
+                <RowActionButton
+                    label="Ver pipeline"
                     color="success"
                     ariaLabel={`Ver pipeline de ${rowLabel}`}
+                    icon={<VisibilityOutlinedIcon fontSize="small" />}
                     disabled={multiSelection}
+                    disabledReason={SINGLE_ONLY_REASON}
                     onClick={onOpen}
-                >
-                    <VisibilityOutlinedIcon fontSize="small" />
-                </RowAction>
-                <RowAction
-                    title={
+                />
+                <RowActionButton
+                    label={
                         isBatch
                             ? `Descargar ${actionTargets.length} seleccionadas`
                             : "Descargar configuración y resultados"
@@ -266,20 +241,18 @@ function GenerationRow({
                             ? `Descargar las ${actionTargets.length} generaciones seleccionadas`
                             : `Descargar configuración y resultados de ${rowLabel}`
                     }
+                    icon={<FileDownloadOutlinedIcon fontSize="small" />}
                     onClick={() => onDownload(actionTargets)}
-                >
-                    <FileDownloadOutlinedIcon fontSize="small" />
-                </RowAction>
+                />
                 <CancelAction
                     generation={generation}
                     rowLabel={rowLabel}
                     multiSelection={multiSelection}
                     onCancel={onCancel}
                 />
-                <RowAction
-                    title={
-                        deleteBlocked ??
-                        (isDeleting ? "Eliminando…" : isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar")
+                <RowActionButton
+                    label={
+                        isDeleting ? "Eliminando…" : isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar"
                     }
                     color="error"
                     ariaLabel={
@@ -287,11 +260,11 @@ function GenerationRow({
                             ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
                             : `Eliminar la generación de ${rowLabel}`
                     }
+                    icon={<DeleteOutlineRoundedIcon fontSize="small" />}
                     disabled={deleteBlocked !== undefined || isDeleting}
+                    disabledReason={deleteBlocked}
                     onClick={() => onDelete(actionTargets)}
-                >
-                    <DeleteOutlineRoundedIcon fontSize="small" />
-                </RowAction>
+                />
             </TableCell>
         </TableRow>
     );
