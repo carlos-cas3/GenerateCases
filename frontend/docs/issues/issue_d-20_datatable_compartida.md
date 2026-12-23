@@ -1,29 +1,29 @@
 # Issue d-20 — DataTable compartida: cascarón de tabla con columnas y acciones configurables
 
-> **Estado:** 🔲 redactado (2026-12-22; pendiente de implementar)
-> **Rama:** este .md vive en `docs/issue-d-20`, empujada a `origin/docs/issue-d-20`
-> (base `main` `34b53c8`, 2026-12-22). El .md se mergea a `main`; la implementación parte de
-> `origin/main` cuando d-19 esté implementado y mergeado (o de la rama de d-19 si aún no).
+> **Estado:** 🔲 redactado (2026-12-22; actualizado 2026-12-23 tras mergear d-19; pendiente de
+> implementar).
+> **Rama:** este .md vive en `main` (PR #159); esta actualización va en `docs/issue-d-20`
+> (base `main` `2670ec8`, 2026-12-23). La implementación parte de `origin/main` en rama
+> nueva `issue_d-20` cuando este PR esté mergeado.
 > **Numeración:** d-20. **NO consume** d-15, d-16, d-17 ni d-18 (rama `docs/issues-d-15-a-d-18`,
-> PR #157) ni d-19 (rama `docs/issue-d-19`, PR #158); el siguiente libre es d-21. Comprobado
+> PR #157) ni d-19 (ya mergeado ✅, PR #160); el siguiente libre es d-21. Comprobado
 > el 2026-12-22 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
 > frontend/docs/issues/`): no existe d-20.
 > **Prioridad:** alta tras d-19 — deja el cascarón de tabla resuelto una vez para que d-15
 > (seleccionar/descargar/eliminar todo) y d-16 (columna Duración) se implementen como
 > configuración de columnas y no reescriban otra vez las tres tarjetas.
-> **Depende de:** d-19 🔲 (PR #158): `useIdSelection`, los helpers de selección y
-> `RowActionButton` en `shared/`. No entregar al implementador antes de que d-19 esté
-> implementado en `main`.
+> **Depende de:** d-19 ✅ (mergeado en `main`, PR #160): `useIdSelection`, los helpers de
+> selección y `RowActionButton` ya están en `shared/`. Prerrequisito cumplido; ya se puede
+> implementar.
 > **Tipo:** frontend (refactor sin cambio visible: componente `DataTable<T>` compartido +
 > migración de las tres tarjetas); sin backend, sin contrato, sin dependencias nuevas
-> **Nota de uso:** §2 y §5 son la recolección hecha al redactar, con refs verificadas sobre
-> `main` `34b53c8` el 2026-12-22, **antes** de implementar d-19: cuando d-19 entre, los
-> archivos citados de las tarjetas serán los mismos pero las líneas se habrán desplazado —
-> localizar los símbolos y contrastar §2 con el árbol vivo antes de tocar; si algo no
-> coincide (p. ej. cambian los textos o los aria-label), anotarlo en §13 y consultarlo, no
-> corregirlo en silencio. Sin sistema de fases (convención del frontend, 2026-12-10): el
-> estado 🔲/🟡/✅ vive solo en esta cabecera.
-> **Relacionado:** d-19 (base de selección y botón de fila) y d-15 / GitHub #139
+> **Nota de uso:** §2 y §5 son la recolección verificada sobre `main` `2670ec8` el
+> 2026-12-23, ya con d-19 mergeado (refs re-ancladas a las líneas actuales). Quien implementa
+> contrasta §2 con el árbol vivo antes de tocar; si algo no coincide (p. ej. cambian los
+> textos o los aria-label), lo anota en §13 y lo consulta, no lo corrige en silencio. Sin
+> sistema de fases (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en
+> esta cabecera.
+> **Relacionado:** d-19 (✅ base de selección y botón de fila, PR #160) y d-15 / GitHub #139
 > (seleccionar todo, descargar todo, eliminar todo), que se apoyarán en esta tabla. Decisión
 > del responsable (2026-12-22): la tabla genérica va en un issue aparte, después de d-19.
 
@@ -56,58 +56,58 @@ Las tres tarjetas pasan a ser configuración de esa tabla. Se conservan en cada 
 selección, diálogos y datos; y **no cambia nada observable**: mismos textos, `aria-label`,
 roles, tooltips, orden y alineación de columnas, estilos de cabecera/celda y estados. Las
 piezas de selección y el botón de fila vienen de d-19. La suite de tests actual (38 tests
-de tarjeta y 57 de página, §7.1) es la red de seguridad y debe pasar sin editar
+de tarjeta y 59 de página, §7.1) es la red de seguridad y debe pasar sin editar
 expectativas; se añaden tests propios de `DataTable`. Con esto, añadir una columna (d-16) o
 un control de cabecera (d-15) será tocar solo la configuración de esa vista.
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Refs verificadas sobre `main` `34b53c8` el 2026-12-22.
+Refs verificadas sobre `main` `2670ec8` el 2026-12-23 (tras mergear d-19).
 
 ### 2.1 El cascarón que hoy se escribe tres veces
 
-- **Documentos** (`frontend/src/features/documents/components/DocumentsTableCard.tsx`, 406
+- **Documentos** (`frontend/src/features/documents/components/DocumentsTableCard.tsx`, 380
   líneas):
-  - `TableContainer`/`Table` en `:204-205` (`size="medium"`, `aria-label="Documentos"`,
-    `minWidth: 760`), cabecera en `:206-231` con checkbox de cabecera (`:207-220`) y columnas
-    Documento, Tipo, Tamaño, Subido y Acciones (`:221-229`).
-  - Esqueleto en `:233-245` (`placeholderKeys(pageSize, "document-row")`, `aria-busy`,
+  - `TableContainer`/`Table` en `:178-179` (`size="medium"`, `aria-label="Documentos"`,
+    `minWidth: 760`), cabecera en `:180-205` con checkbox de cabecera (`:181-194`) y columnas
+    Documento, Tipo, Tamaño, Subido y Acciones (`:195-203`).
+  - Esqueleto en `:207-219` (`placeholderKeys(pageSize, "document-row")`, `aria-busy`,
     `Skeleton` de 24 px en la primera celda y «80 %» en el resto), estados vacíos en
-    `:247-273` usando el `EmptyState` privado de `:105-127` (icono, texto y acción opcional
+    `:221-247` usando el `EmptyState` privado de `:79-101` (icono, texto y acción opcional
     dentro de `<TableRow><TableCell colSpan={COLUMN_COUNT} sx={{ border: 0 }}>`), filas en
-    `:275-382` y `TablePagination` en `:387-399` (`[5,10]`, «Filas por página»,
+    `:249-356` y `TablePagination` en `:361-373` (`[5,10]`, «Filas por página»,
     `${from}–${to} de ${count}`).
-  - Checkbox de fila en `:283-291`; grupo de acciones en `:325-378`
+  - Checkbox de fila en `:257-265`; grupo de acciones en `:299-352`
     (`role="group" aria-label="Acciones de …"`, `inline-flex`, `gap: 0.5`).
 - **Resultados** (`frontend/src/features/history/components/ExecutionHistoryTableCard.tsx`,
-  620 líneas):
-  - `SortableHeader` privado en `:104-137` (`TableCell` con `align` según `numeric`,
+  577 líneas):
+  - `SortableHeader` privado en `:103-136` (`TableCell` con `align` según `numeric`,
   - `sortDirection`, `TableSortLabel` y `Tooltip` si hay `description`) y `SORTABLE` en
-    `:78-102`.
-  - `TableContainer`/`Table` en `:270-275` (`aria-label="Generaciones"`,
-  - `minWidth: 960`), cabecera en `:276-324` con texto oculto «Seleccionar para descargar o
-    eliminar» (`:278-285`), columnas ordenables Documento/Fecha/HU/RF/CP y fijas
+    `:77-101`.
+  - `TableContainer`/`Table` en `:227-232` (`aria-label="Generaciones"`,
+  - `minWidth: 960`), cabecera en `:233-281` con texto oculto «Seleccionar para descargar o
+    eliminar» (`:235-242`), columnas ordenables Documento/Fecha/HU/RF/CP y fijas
     Estado/Clustering/Acciones.
-  - Esqueleto en `:326-347` (mismo patrón `pageSize`, 24 px / «80 %»), vacío dentro de la
-    tabla en `:349-385` (icono `SearchOffOutlinedIcon`, texto según filtros y botón «Limpiar
-    filtros»), filas en `:388-567`, checkbox de fila en `:406-423`, grupo de acciones en
-    `:485-563`.
-  - `TablePagination` en `:572-604`: `[5,10]`, `showFirstButton`, `showLastButton`,
+  - Esqueleto en `:283-304` (mismo patrón `pageSize`, 24 px / «80 %»), vacío dentro de la
+    tabla en `:306-342` (icono `SearchOffOutlinedIcon`, texto según filtros y botón «Limpiar
+    filtros»), filas en `:345-524`, checkbox de fila en `:363-380`, grupo de acciones en
+    `:442-520`.
+  - `TablePagination` en `:529-561`: `[5,10]`, `showFirstButton`, `showLastButton`,
     `getItemAriaLabel` («Primera página», «Página anterior», «Página siguiente», «Última
     página») y `sx` con borde superior.
 - **Historial de generaciones**
-  (`frontend/src/features/generation/components/GenerationListCard.tsx`, 527 líneas):
+  (`frontend/src/features/generation/components/GenerationListCard.tsx`, 500 líneas):
   - `COLUMNS` / `COLUMN_COUNT` / `SKELETON_ROWS = 5` en `:69-71`; `GenerationRow` privado en
-    `:179-298` (checkbox en `:200-206`, celdas y acciones en `:208-295`); `ListHeader`
-    privado en `:304-367`.
-  - Error y vacío **fuera** de la tabla, en una caja `role="status"` en `:417-450`
+    `:155-271` (checkbox en `:175-181`, celdas y acciones en `:183-268`); `ListHeader`
+    privado en `:277-340`.
+  - Error y vacío **fuera** de la tabla, en una caja `role="status"` en `:390-423`
     (`CloudOffRoundedIcon`/`SearchOffOutlinedIcon`, texto y botón Reintentar/Limpiar
     filtros).
-  - `TableContainer`/`Table` en `:452-462` (`aria-label="Generaciones"`, `aria-busy`,
+  - `TableContainer`/`Table` en `:425-435` (`aria-label="Generaciones"`, `aria-busy`,
     `minWidth: 980`; contenedor con `opacity` y `pointerEvents` mientras `isRefreshing`),
-    cabecera en `:463-479` (texto oculto `:465-469` y columnas Documento, Fecha, Estado,
-    Progreso, Clustering, Acciones), esqueleto en `:480-504` (5 filas, `Skeleton` «80 %» en
-    todas las celdas), filas en `:491-503` y `TablePagination` en `:507-522` (`[5,10,25,50]`
+    cabecera en `:436-452` (texto oculto `:438-442` y columnas Documento, Fecha, Estado,
+    Progreso, Clustering, Acciones), esqueleto en `:453-477` (5 filas, `Skeleton` «80 %» en
+    todas las celdas), filas en `:464-476` y `TablePagination` en `:480-495` (`[5,10,25,50]`
     y `getItemAriaLabel` propia).
 - Además, cada tarjeta repite el markup de celda de checkbox/fila y el `<Box
   role="group">` de acciones; y el estado de selección y los botones ya salen de d-19
@@ -146,9 +146,9 @@ Esto es lo que `DataTable` debe dejar pasar por props/slots; **nada de esto se u
 - **Sin dependencias nuevas** (`frontend/package.json:6-15,27-47`).
 - **Textos en español** y accesibles: el DOM y los aria-label son parte del contrato; los
   tests existentes de las tarjetas y páginas los comprueban por rol y nombre.
-- **d-19 primero:** `useIdSelection`, `shared/utils/selection.ts` y `RowActionButton`
-  (`frontend/docs/issues/issue_d-19_base_compartida_seleccion_acciones.md`) deben estar
-  implementados antes de tocar las tarjetas.
+- **d-19 ya está en `main`:** `useIdSelection`, `shared/utils/selection.ts` y
+  `RowActionButton` están implementados y mergeados (✅, PR #160); se consumen tal cual
+  (`frontend/docs/issues/issue_d-19_base_compartida_seleccion_acciones.md` §5).
 
 ## 3. Objetivos medibles
 
@@ -166,7 +166,7 @@ Esto es lo que `DataTable` debe dejar pasar por props/slots; **nada de esto se u
    opciones, first/last, aria y borde). Solo se admiten las normalizaciones de §5.4.
 4. Añadir una columna (p. ej. Duración en Resultados, d-16) o un control de cabecera (d-15)
    se hace editando solo la configuración de esa vista; el cascarón no se copia.
-5. Los 38 tests de tarjeta y 57 de página existentes pasan **sin editar expectativas**
+5. Los 38 tests de tarjeta y 59 de página existentes pasan **sin editar expectativas**
    (solo se admite actualizar imports si algún test importa un helper movido); los tests
    nuevos de `DataTable` cubren sus ramas; `npm run lint`, `npm run build`, `npm run test`,
    `npm run test:coverage` y `npm run perf:check` en verde; umbrales y presupuesto intactos;
@@ -339,8 +339,8 @@ export function DataTable<T extends { id: string }, K extends string = string>(
 - `ariaLabel="Documentos"`, `minWidth={760}`, `isLoading`, `skeletonRows={pageSize}`.
 - `columns`:
   - Documento: `cell` = `Box` con `DocumentTypeIcon` + `Tooltip` + `Typography` actual
-    (`DocumentsTableCard.tsx:292-310`); `cellSx={{ maxWidth: 360 }}`.
-  - Tipo: `cell` = `Chip` `outlined` con `FILE_TYPE_LABEL[fileType]` (`:311-318`).
+    (`DocumentsTableCard.tsx:266-284`); `cellSx={{ maxWidth: 360 }}`.
+  - Tipo: `cell` = `Chip` `outlined` con `FILE_TYPE_LABEL[fileType]` (`:285-292`).
   - Tamaño: `align="right"`, `cellSx={{ whiteSpace: "nowrap", ...numericCell }}`, `cell` =
     `formatFileSize(sizeBytes)`.
   - Subido: `headerSx={{ whiteSpace: "nowrap" }}`, `cellSx={{ whiteSpace: "nowrap" }}`,
@@ -351,61 +351,61 @@ export function DataTable<T extends { id: string }, K extends string = string>(
   `disabled: isLoading || rows.length === 0`,
   `onChange: () => onTogglePage(rows, !allPageSelected)`,
   `ariaLabel: "Seleccionar todos los documentos de la página"` (mismos valores que
-  `:207-220`).
+  `:181-194`).
 - `actions`: los mismos 3 `RowActionButton` de hoy (Vista previa, Descargar, Eliminar; props
-  y textos idénticos a `:331-377`), `ariaLabel = (d) => \`Acciones de ${d.filename}\``.
+  y textos idénticos a `:305-351`), `ariaLabel = (d) => \`Acciones de ${d.filename}\``.
 - `empty`: el contenido del `EmptyState` actual según el caso (sin documentos cargados →
   icono `FolderOpenOutlinedIcon` + «Aún no hay documentos subidos.» + botón «Ir a Nueva
   generación» si `onCreateGeneration`; con `loadedCount>0` y `filteredCount===0` → icono
   `SearchOffOutlinedIcon` + «No se encontraron documentos con los filtros aplicados.» +
-  «Limpiar filtros» si `hasActiveFilters`) (`:247-273`).
+  «Limpiar filtros» si `hasActiveFilters`) (`:221-247`).
 - `pagination` solo si `!isLoading && filteredCount > 0`: `count={filteredCount}`, `page`,
   `pageSize`, `rowsPerPageOptions={PAGE_SIZE_OPTIONS}`, `onPageChange`, `onPageSizeChange`
-  (`:387-399`), sin extras.
+  (`:361-373`), sin extras.
 - Fuera de `DataTable`: `BaseCard`, `headerAction` del contador/«Limpiar selección», la
-  `Alert` de error y la de «Mostrando los primeros…» (`:181-202`), y los handlers.
+  `Alert` de error y la de «Mostrando los primeros…» (`:155-176`), y los handlers.
 
 **Resultados** (`ExecutionHistoryTableCard`)
 
 - `ariaLabel="Generaciones"`, `minWidth={960}`, `isLoading`, `skeletonRows={pageSize}`.
 - `columns`:
   - Documento: `sortKey="documentName"`, `cell = <TruncatedFileName name={documentName} />`,
-    `cellSx={{ minWidth: 240, maxWidth: 320 }}` (`:425-436`).
+    `cellSx={{ minWidth: 240, maxWidth: 320 }}` (`:382-393`).
   - Fecha de término: `sortKey="completedAt"`, `cellSx={{ whiteSpace: "nowrap" }}`, `cell` =
     `Tooltip title="Subida el …" describeChild` + `span` con `formatDateTime(completedAt)` o
-    «—» (`:437-454`).
+    «—» (`:394-411`).
   - Estado: `cell = <StatusChip status={...} />`.
   - HU / RF / CP: `align="right"`, `cellSx={numericCell}`, `sortKey="huCount" |
     "rfCount" | "cpCount"`, `headerTooltip="Historias de usuario" | "Requisitos
-    funcionales" | "Casos de prueba"` y `cell = count(…)` (`:460-477`).
-  - Clustering: `cell = <ClusteringChip enabled={...} />` (`:478-484`).
+    funcionales" | "Casos de prueba"` y `cell = count(…)` (`:417-434`).
+  - Clustering: `cell = <ClusteringChip enabled={...} />` (`:435-441`).
 - `sort`: `state = { key: sort.key, direction: sort.direction }` y `onChange = (k) =>
   onSortChange(k as SortKey)`; las columnas sin `sortKey` (Estado, Clustering) no son
   ordenables. `SortableHeader` y `SORTABLE` desaparecen.
 - `selection`: `selected`, `onToggle = onToggleSelect`, `getLabel = (r) =>
   \`Seleccionar ${r.documentName}, ${r.clustering ? "con" : "sin"} clustering\``; sin
   `headerCheckbox` (sale el texto oculto).
-- `actions`: los 3 `RowActionButton` actuales (`:495-562`) con
+- `actions`: los 3 `RowActionButton` actuales (`:452-519`) con
   `ariaLabel = (r) => \`Acciones de ${rowLabel}\`` donde
-  `rowLabel = \`${documentName} (${clustering ? "con" : "sin"} clustering)\`` (`:398`).
-- `empty`: la caja actual (`:355-383`) con `SearchOffOutlinedIcon`, texto
+  `rowLabel = \`${documentName} (${clustering ? "con" : "sin"} clustering)\`` (`:355`).
+- `empty`: la caja actual (`:312-340`) con `SearchOffOutlinedIcon`, texto
   `hasActiveFilters ? "No se encontraron generaciones con los filtros aplicados." : "Aún no
   hay generaciones registradas."` y botón «Limpiar filtros» si hay filtros.
 - `pagination` solo si `totalCount > 0`: `count={totalCount}`, `rowsPerPageOptions`, además
   `showFirstButton`, `showLastButton`, `getItemAriaLabel` con las 4 etiquetas actuales y
-  `sx={{ borderTop: "1px solid", borderColor: "divider" }}` (`:572-604`).
+  `sx={{ borderTop: "1px solid", borderColor: "divider" }}` (`:529-561`).
 - Fuera de `DataTable`: `BaseCard`, título/descripción/`headerAction`, `Alert` de error
-  (`:250-267`), `ClusteringChip`, `count` y handlers.
+  (`:207-224`), `ClusteringChip`, `count` y handlers.
 
 **Historial de generaciones** (`GenerationListCard`)
 
 - `ariaLabel="Generaciones"`, `minWidth={980}`, `isLoading`, `skeletonRows={5}`,
   `ariaBusy={isLoading || isRefreshing}`, `containerSx={{ transition: "opacity .15s",
-  ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }) }}` (`:452-462`).
+  ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }) }}` (`:425-435`).
 - `columns`: Documento (`Typography noWrap fontWeight 600`), Fecha (`formatDateTime`),
   Estado (`StatusChip`), Progreso (`Box` con `LinearProgress determinate` +
-  `aria-label={\`Progreso de ${documentName}\`}` + `%`, `:222-235`), Clustering (`Tooltip`
-  «Agrupación semántica» + `Chip Sí/No`, `:236-246`).
+  `aria-label={\`Progreso de ${documentName}\`}` + `%`, `:197-210`), Clustering (`Tooltip`
+  «Agrupación semántica» + `Chip Sí/No`, `:211-221`).
 - `selection`: `selected`, `onToggle = (g) => onToggleSelect(g.id)`, `getLabel = (g) =>
   \`Seleccionar ${g.documentName}, ${formatDateTime(g.createdAt)}\``; sin
   `headerCheckbox` (texto oculto).
@@ -416,13 +416,13 @@ export function DataTable<T extends { id: string }, K extends string = string>(
   y estados (`CancelAction` y `deleteBlockedReason` se conservan en el archivo); **sin**
   `ariaLabel` (hoy no hay grupo `role="group"`).
 - Sin `empty`: la tarjeta conserva la rama actual `errorMessage || isEmpty` que pinta la
-  caja `role="status"` fuera de la tabla (`:417-450`); en el `else` pinta `DataTable` +
+  caja `role="status"` fuera de la tabla (`:390-423`); en el `else` pinta `DataTable` +
   paginación.
 - `pagination` solo si `!isLoading`: `count={totalCount}`, `rowsPerPageOptions =
   LIST_PAGE_SIZES`, `getItemAriaLabel = (t) => t === "next" ? "Ir a la página siguiente" :
-  "Ir a la página anterior"` (`:507-522`).
+  "Ir a la página anterior"` (`:480-495`).
 - Fuera de `DataTable`: `BaseCard`, `ListHeader` (título, subtítulo, contador, «Limpiar
-  selección», «Actualizar»), la barra `LinearProgress` de refresco (`:410-415`), la rama de
+  selección», «Actualizar»), la barra `LinearProgress` de refresco (`:383-388`), la rama de
   error/vacío y los handlers. `GenerationRow` desaparece.
 
 ### 5.4 Normalizaciones pequeñas admitidas (anotar en §13)
@@ -468,9 +468,9 @@ recibe nodos y funciones.
 |---|---|---|
 | 1 | `frontend/src/shared/components/DataTable.tsx` | Nuevo: componente y tipos de §5.1 (cabecera ordenable, checkbox de cabecera/fila, esqueleto, fila vacía, celda de acciones, paginación). |
 | 2 | `frontend/src/shared/components/DataTable.test.tsx` | Nuevo: tests de §7.1. |
-| 3 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | Migrar a `DataTable`: tabla `:204-231`, esqueleto `:233-245`, vacíos `:247-273`, filas `:275-382` y paginación `:387-399`; borrar `EmptyState` local (`:105-127`); conservar `BaseCard`, `headerAction`, alertas y handlers. |
-| 4 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Migrar a `DataTable` (`:270-604`): columnas con `sortKey`/`headerTooltip`, `sort`, `empty`, paginación con first/last; borrar `SortableHeader`, `SORTABLE` y el `visuallyHidden` si queda sin uso; conservar `BaseCard`, `headerAction`, `Alert`, `ClusteringChip`, `count` y handlers. |
-| 5 | `frontend/src/features/generation/components/GenerationListCard.tsx` | Migrar a `DataTable` (`:452-522`): columnas, selección y acciones; borrar `GenerationRow` y `SKELETON_ROWS` si quedan sin uso; conservar `ListHeader`, barra de refresco, rama `errorMessage \|\| isEmpty` (`:417-450`), `deleteBlockedReason` y `CancelAction`. |
+| 3 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | Migrar a `DataTable`: tabla `:178-205`, esqueleto `:207-219`, vacíos `:221-247`, filas `:249-356` y paginación `:361-373`; borrar `EmptyState` local (`:79-101`); conservar `BaseCard`, `headerAction`, alertas y handlers. |
+| 4 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Migrar a `DataTable` (`:227-561`): columnas con `sortKey`/`headerTooltip`, `sort`, `empty`, paginación con first/last; borrar `SortableHeader`, `SORTABLE` y el `visuallyHidden` si queda sin uso; conservar `BaseCard`, `headerAction`, `Alert`, `ClusteringChip`, `count` y handlers. |
+| 5 | `frontend/src/features/generation/components/GenerationListCard.tsx` | Migrar a `DataTable` (`:425-495`): columnas, selección y acciones; borrar `GenerationRow` y `SKELETON_ROWS` si quedan sin uso; conservar `ListHeader`, barra de refresco, rama `errorMessage \|\| isEmpty` (`:390-423`), `deleteBlockedReason` y `CancelAction`. |
 | 6 | `frontend/docs/issues/issue_d-20_datatable_compartida.md` | Este issue (actualización en sitio por quien implementa). |
 
 **No se toca**
@@ -512,12 +512,12 @@ npm run perf:check        # sobre el dist/ recién construido
 ```
 
 **Red de seguridad existente — no se edita** (debe pasar tal cual; 38 tests de tarjeta +
-57 de página):
+59 de página):
 
 - `frontend/src/features/documents/components/DocumentsTableCard.test.tsx` (17 tests:
   cabeceras, esqueleto, error, vacíos, filas, selección de página, acciones, descarga en
   curso, paginación).
-- `frontend/src/features/documents/pages/DocumentsPage.test.tsx` (28 tests).
+- `frontend/src/features/documents/pages/DocumentsPage.test.tsx` (30 tests).
 - `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` (9 tests:
   esqueleto con `aria-busy`, error, vacíos, filas con estados/conteos/orden, selección y
   bloqueo de «Ver resultados», descargas bloqueadas, paginación).
@@ -576,8 +576,8 @@ que ya tenían.
 
 ### 7.3 Orden de trabajo, commits y handoff
 
-1. La implementación parte de `origin/main` con d-19 ya mergeado (si el PR de d-20 no está
-   mergeado, partir de `origin/docs/issue-d-20`); **no** se trabaja en `main`.
+1. La implementación parte de `origin/main` con d-19 ya mergeado y este .md refrescado
+   mergeado; rama nueva `issue_d-20`; **no** se trabaja en `main`.
 2. Commits que compilen: primero `DataTable` + sus tests, luego la migración de las tres
    tarjetas. Actualizar este .md en sitio en el mismo push que la implementación: cabecera
    🟡, checklist de §10 marcado y §13 con la evidencia real.
@@ -604,13 +604,14 @@ que ya tenían.
 ## 9. Riesgos
 
 - **Cambio silencioso de DOM/aria/textos:** es el riesgo principal. Los 6 archivos de tests
-  existentes (95 tests) buscan por rol, nombre y tooltip; cualquier diferencia los rompe.
+  existentes (97 tests) buscan por rol, nombre y tooltip; cualquier diferencia los rompe.
   No se editan expectativas: se corrige el componente.
-- **Dependencia de d-19:** si `useIdSelection`/`RowActionButton` no están implementados, el
-  implementador debe frenar y anotarlo en §13 (no reimplementar el kit dentro de las
-  tarjetas).
-- **Líneas desplazadas:** las refs de §2 son previas a d-19; localizar por símbolo
-  (`SortableHeader`, `GenerationRow`, `EmptyState`, etc.) y re-verificar en el árbol vivo.
+- **Dependencia de d-19:** ya está resuelta (d-19 ✅ en `main`, PR #160): `useIdSelection`,
+  `shared/utils/selection.ts` y `RowActionButton` existen y se consumen sin reimplementar el
+  kit dentro de las tarjetas.
+- **Líneas desplazadas:** las refs de §2 ya están re-ancladas sobre `main` `2670ec8` (tras
+  d-19); si otra rama toca las tarjetas antes, localizar por símbolo (`SortableHeader`,
+  `GenerationRow`, `EmptyState`, etc.) y re-verificar en el árbol vivo.
 - **Orden de columnas y `colSpan`:** el checkbox es la columna 0 y Acciones la última; el
   `colSpan` de esqueleto/vacío debe contar ambas cuando existan. Un `colSpan` corto rompe el
   layout y los tests de vacío/esqueleto.
@@ -642,7 +643,7 @@ que ya tenían.
       estados y paginación; `SortableHeader`/`SORTABLE`, `EmptyState` y `GenerationRow`
       locales eliminados.
 - [ ] Sin cambio observable salvo §5.4: textos, aria-label, roles, tooltips, columnas,
-      estilos y estados idénticos; los 95 tests existentes de tarjetas y páginas pasan sin
+      estilos y estados idénticos; los 97 tests existentes de tarjetas y páginas pasan sin
       editar expectativas (solo imports, si aplica).
 - [ ] Tests nuevos de `DataTable` cubren cabecera, selección (con/sin checkbox de cabecera),
       acciones (con/sin grupo), orden, esqueleto, vacío, paginación y atributos de tabla.
@@ -656,15 +657,15 @@ que ya tenían.
 
 ## 11. Referencias
 
-| Tema | Refs verificadas sobre `main` `34b53c8` (2026-12-22) |
+| Tema | Refs verificadas sobre `main` `2670ec8` (2026-12-23, tras d-19) |
 |---|---|
-| Documentos: tabla, esqueleto, vacíos, filas y paginación | `frontend/src/features/documents/components/DocumentsTableCard.tsx:105-127,204-231,233-245,247-273,275-382,387-399` |
-| Documentos: celdas, checkbox y acciones | `frontend/src/features/documents/components/DocumentsTableCard.tsx:283-291,292-324,325-378` |
-| Resultados: SortableHeader, columnas y tabla | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx:78-102,104-137,276-324` |
-| Resultados: esqueleto, vacío, filas, checkbox, acciones y paginación | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx:326-347,349-385,388-567,406-423,485-563,572-604` |
-| Historial: columnas, GenerationRow, tabla y paginación | `frontend/src/features/generation/components/GenerationListCard.tsx:69-71,179-298,452-479,480-504,507-522` |
-| Historial: rama de error/vacío y cabecera | `frontend/src/features/generation/components/GenerationListCard.tsx:417-450,304-367` |
-| Contrato d-19 (pendiente de mergear, PR #158) | `frontend/docs/issues/issue_d-19_base_compartida_seleccion_acciones.md` §5 |
+| Documentos: tabla, esqueleto, vacíos, filas y paginación | `frontend/src/features/documents/components/DocumentsTableCard.tsx:79-101,178-205,207-219,221-247,249-356,361-373` |
+| Documentos: celdas, checkbox y acciones | `frontend/src/features/documents/components/DocumentsTableCard.tsx:257-265,266-298,299-352` |
+| Resultados: SortableHeader, columnas y tabla | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx:77-101,103-136,233-281` |
+| Resultados: esqueleto, vacío, filas, checkbox, acciones y paginación | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx:283-304,306-342,345-524,363-380,442-520,529-561` |
+| Historial: columnas, GenerationRow, tabla y paginación | `frontend/src/features/generation/components/GenerationListCard.tsx:69-71,155-271,425-452,453-477,480-495` |
+| Historial: rama de error/vacío y cabecera | `frontend/src/features/generation/components/GenerationListCard.tsx:390-423,277-340` |
+| Contrato d-19 (✅ mergeado, PR #160) | `frontend/docs/issues/issue_d-19_base_compartida_seleccion_acciones.md` §5 |
 | Tests existentes (red de seguridad) | `frontend/src/features/documents/components/DocumentsTableCard.test.tsx` · `frontend/src/features/documents/pages/DocumentsPage.test.tsx` · `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` · `frontend/src/features/history/pages/HistoryPage.test.tsx` · `frontend/src/features/generation/components/GenerationListCard.test.tsx` · `frontend/src/features/generation/pages/GenerationsPage.test.tsx` |
 | Infra compartida ya existente | `frontend/src/shared/components/BaseCard.tsx` · `frontend/src/shared/utils/listKeys.ts` · `frontend/src/shared/hooks/useAsyncData.ts` |
 | Cobertura, CI y presupuesto | `frontend/vitest.config.ts:10-29` · `.github/workflows/frontend-ci.yml:52-65` · `frontend/scripts/perf-budget.mjs:31-34` · `frontend/package.json:6-15` |
@@ -684,14 +685,15 @@ que ya tenían.
 ## 13. Estado de implementación
 
 <!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22. -->
+test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
+refs de §2 actualizadas el 2026-12-23 sobre main 2670ec8 (tras d-19). -->
 
 **Estado:** 🔲 pendiente de implementar.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código (incluidas las líneas
-desplazadas tras implementar d-19). -->
+<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código (refs de §2
+verificadas el 2026-12-23 sobre main 2670ec8, ya con d-19 mergeado). -->
 
 ### 13.2 Evidencia de pruebas
 
