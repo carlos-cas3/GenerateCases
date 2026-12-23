@@ -5,7 +5,6 @@ import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -23,13 +22,14 @@ import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { RowActionButton } from "@/shared/components/RowActionButton";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { formatFileSize } from "@/shared/utils/formatFileSize";
 import { placeholderKeys } from "@/shared/utils/listKeys";
+import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { FILE_TYPE_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { DocumentRecord } from "../types";
-import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { DocumentTypeIcon } from "./DocumentTypeIcon";
 
 export interface DocumentsTableCardProps {
@@ -75,32 +75,6 @@ export interface DocumentsTableCardProps {
 }
 
 const COLUMN_COUNT = 6; // checkbox + documento, tipo, tamaño, subido + acciones
-
-interface ActionButtonProps {
-    label: string;
-    ariaLabel: string;
-    icon: ReactNode;
-    onClick: () => void;
-    disabled?: boolean;
-    /** Tooltip cuando está deshabilitado (si no, se mantiene `label`). */
-    disabledReason?: string;
-    /** Verde = ver, azul = descargar, rojo = eliminar. */
-    color?: "default" | "primary" | "success" | "error";
-}
-
-function ActionButton({ label, ariaLabel, icon, onClick, disabled = false, disabledReason, color }: ActionButtonProps) {
-    return (
-        // describeChild: el tooltip describe; el nombre accesible es el aria-label (incluye el archivo).
-        <Tooltip title={disabled && disabledReason ? disabledReason : label} describeChild>
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <IconButton size="small" color={color} aria-label={ariaLabel} disabled={disabled} onClick={onClick}>
-                    {icon}
-                </IconButton>
-            </span>
-        </Tooltip>
-    );
-}
 
 function EmptyState({ icon, text, action }: { icon: ReactNode; text: string; action?: ReactNode }) {
     return (
@@ -328,7 +302,7 @@ export function DocumentsTableCard({
                                                         aria-label={`Acciones de ${document.filename}`}
                                                         sx={{ display: "inline-flex", gap: 0.5 }}
                                                     >
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label="Vista previa"
                                                             ariaLabel={`Ver vista previa de ${document.filename}`}
                                                             icon={<VisibilityOutlinedIcon fontSize="small" />}
@@ -337,7 +311,7 @@ export function DocumentsTableCard({
                                                             disabledReason="Disponible solo con un documento a la vez"
                                                             onClick={() => onPreviewRequest(document)}
                                                         />
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label={
                                                                 downloading
                                                                     ? "Descargando…"
@@ -364,7 +338,7 @@ export function DocumentsTableCard({
                                                             disabledReason={downloading ? undefined : "Hay una descarga en curso"}
                                                             onClick={() => onDownloadRequest(actionTargets)}
                                                         />
-                                                        <ActionButton
+                                                        <RowActionButton
                                                             label={isBatch ? `Eliminar ${actionTargets.length} seleccionados` : "Eliminar"}
                                                             ariaLabel={
                                                                 isBatch

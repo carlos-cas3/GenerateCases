@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Generation } from '@/features/generation/types'
-import type { ExecutionRecord } from '../types'
 import { toExecutionRecord } from './executionDetail'
 import { splitFileName, truncateText } from './fileName'
-import { getActionTargets, isMultiSelection, toggleId } from './selection'
-
-const record = (id: string): ExecutionRecord => ({
-    id,
-    documentName: `${id}.pdf`,
-    uploadedAt: '2026-01-01T00:00:00Z',
-    completedAt: null,
-    status: 'completed',
-    huCount: null,
-    rfCount: null,
-    cpCount: null,
-    clustering: true,
-})
 
 const generation = (partial: Partial<Generation> = {}): Generation => ({
     id: 'g1',
@@ -42,23 +28,6 @@ describe('fileName', () => {
     it('truncateText corta y agrega elipsis solo si supera el máximo', () => {
         expect(truncateText('corto', 10)).toBe('corto')
         expect(truncateText('hola mundo', 5)).toBe('hola…')
-    })
-})
-
-describe('selection del historial', () => {
-    it('toggleId agrega o quita sin mutar', () => {
-        expect(toggleId([], 'a')).toEqual(['a'])
-        expect(toggleId(['a', 'b'], 'a')).toEqual(['b'])
-        expect(toggleId(['a'], 'b')).toEqual(['a', 'b'])
-    })
-
-    it('isMultiSelection y getActionTargets', () => {
-        const a = record('a')
-        const b = record('b')
-        expect(isMultiSelection([a])).toBe(false)
-        expect(isMultiSelection([a, b])).toBe(true)
-        expect(getActionTargets(a, [a, b])).toEqual([a, b])
-        expect(getActionTargets(a, [b])).toEqual([a])
     })
 })
 

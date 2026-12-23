@@ -13,6 +13,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { isApiError } from "@/shared/api";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { STATUS_FILTER_OPTIONS } from "@/shared/components/statusConfig";
+import { useIdSelection } from "@/shared/hooks/useIdSelection";
 import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
 import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
 import { ConfirmDeleteGenerationDialog } from "../components/ConfirmDeleteGenerationDialog";
@@ -112,13 +113,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
 
     // Se guardan ids y se derivan las generaciones: al recargar, la selección no queda obsoleta.
     // Se conserva al cambiar de página o de filtros.
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const selected = useMemo(
-        () => generations.filter(({ id }) => selectedIds.includes(id)),
-        [generations, selectedIds],
-    );
-    const toggleSelect = (id: string) =>
-        setSelectedIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
+    const selection = useIdSelection(generations);
 
     // Los destinos se conservan al cerrar cada diálogo para no vaciar su animación de salida.
     const [downloadTargets, setDownloadTargets] = useState<Generation[]>([]);
@@ -146,7 +141,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
         setIsDeleting(false);
         if (deletedIds.length > 0) {
             // Se quitan de la selección para no resucitarla si la lista los vuelve a traer.
-            setSelectedIds((ids) => ids.filter((id) => !deletedIds.includes(id)));
+            selection.toggleMany(deletedIds, false);
             reload();
         }
         if (failures.length === 0) {
@@ -242,9 +237,9 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     }}
                     hasActiveFilters={hasActiveFilters}
                     onClearFilters={clearFilters}
-                    selected={selected}
-                    onToggleSelect={toggleSelect}
-                    onClearSelection={() => setSelectedIds([])}
+                    selected={selection.selected}
+                    onToggleSelect={selection.toggle}
+                    onClearSelection={selection.clear}
                     onOpen={onOpenExecution}
                     onDownload={(targets) => {
                         setDownloadTargets(targets);

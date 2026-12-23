@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
+import { useIdSelection } from "@/shared/hooks/useIdSelection";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
 import { ConfirmDownloadDialog } from "../components/ConfirmDownloadDialog";
 import { ExecutionFiltersCard } from "../components/ExecutionFiltersCard";
@@ -12,7 +13,6 @@ import { useDownloadExecutions } from "../hooks/useDownloadExecutions";
 import { useExecutions } from "../hooks/useExecutions";
 import { useHistoryQuery } from "../hooks/useHistoryQuery";
 import type { ExecutionRecord } from "../types";
-import { toggleId } from "../utils/selection";
 
 export interface HistoryPageProps {
     /** La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes). */
@@ -26,11 +26,7 @@ export function HistoryPage({ onView }: HistoryPageProps) {
 
     // Se guardan ids y se derivan los registros: si se elimina o actualiza uno, la selección no queda obsoleta.
     // La selección se conserva al cambiar de página o de filtros.
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const selected = useMemo(
-        () => records.filter((r) => selectedIds.includes(r.id)),
-        [records, selectedIds],
-    );
+    const selection = useIdSelection(records);
 
     const [deleteTargets, setDeleteTargets] = useState<ExecutionRecord[]>([]);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -89,8 +85,9 @@ export function HistoryPage({ onView }: HistoryPageProps) {
         setDeleteError(undefined);
         try {
             await remove(deleteTargets);
-            setSelectedIds((ids) =>
-                ids.filter((id) => !deleteTargets.some((t) => t.id === id)),
+            selection.toggleMany(
+                deleteTargets.map((t) => t.id),
+                false,
             );
             setDeleteOpen(false);
         } catch {
@@ -153,11 +150,9 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     pageSize={query.pageSize}
                     onPageChange={query.setPage}
                     onPageSizeChange={query.changePageSize}
-                    selected={selected}
-                    onToggleSelect={(record) =>
-                        setSelectedIds((ids) => toggleId(ids, record.id))
-                    }
-                    onClearSelection={() => setSelectedIds([])}
+                    selected={selection.selected}
+                    onToggleSelect={(record) => selection.toggle(record.id)}
+                    onClearSelection={selection.clear}
                     // «Ver resultados» lo conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
                     onDeleteRequest={requestDelete}
