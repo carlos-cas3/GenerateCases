@@ -1,10 +1,10 @@
 # Issue d-20 — DataTable compartida: cascarón de tabla con columnas y acciones configurables
 
-> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-20` (base `main` `da80884`);
-> pendiente de revisión y cierre del responsable. Evidencia en §13.
-> **Rama:** este .md vive en `main` (PR #159); esta actualización va en `docs/issue-d-20`
-> (base `main` `2670ec8`, 2026-12-23). La implementación parte de `origin/main` en rama
-> nueva `issue_d-20` cuando este PR esté mergeado.
+> **Estado:** ✅ cerrado (2026-12-23): revisión conforme y prueba manual del responsable en
+> local sobre la rama. Evidencia en §13.
+> **Rama:** este .md vive en `main` (PR #159 y refresco #161); la implementación vive en
+> `issue_d-20`, empujada a `origin/issue_d-20` (base `main` `da80884`, PR #162). Al mergear,
+> main recibe código, tests y este .md cerrado.
 > **Numeración:** d-20. **NO consume** d-15, d-16, d-17 ni d-18 (rama `docs/issues-d-15-a-d-18`,
 > PR #157) ni d-19 (ya mergeado ✅, PR #160); el siguiente libre es d-21. Comprobado
 > el 2026-12-22 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
@@ -684,9 +684,10 @@ que ya tenían.
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-20` (base `main` `da80884`), en dos
-commits: `DataTable` con sus tests (`9cf22f8`) y la migración de las tres tarjetas junto con
-este .md. Pendiente de revisión y cierre del responsable.
+**Estado:** ✅ cerrado el 2026-12-23. Implementación en la rama `issue_d-20` (base `main`
+`da80884`), en dos commits: `DataTable` con sus tests (`9cf22f8`) y la migración de las tres
+tarjetas junto con este .md (`c7f4c8d`); revisión y prueba manual del responsable en local
+conformes; evidencia abajo y en «Revisión y cierre».
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -937,3 +938,24 @@ atributos, texto, posición, tamaño y estilos calculados, además del texto de 
 **No se recorrió en el navegador:** abrir la vista previa, abrir el diálogo de cancelar ni confirmar
 borrados. Los handlers son los mismos y los cubren los tests de página existentes. Queda para el
 responsable una pasada a mano contra el backend real.
+
+### 13.4 Revisión y cierre
+
+**Revisión (2026-12-23):** sobre la rama `issue_d-20` (`c7f4c8d`), en worktree temporal fuera de
+OneDrive con Node 24.22.1 (la CI usa Node 24).
+
+- `git diff main...origin/issue_d-20 --stat`: 6 archivos, exactamente la tabla de §6; nada del «No
+  se toca»; sin dependencias nuevas (`package.json`/`package-lock.json` intactos).
+- `npm run lint` OK; `npm run build` OK (855 módulos; mismos chunks y hashes que §13.2);
+  `npm run test -- --maxWorkers=3`: 73 archivos / 619 tests verdes; `npm run test:coverage --
+  --maxWorkers=3`: 98.69 / 96.61 / 98.77 / 99.28 (umbrales 95/90/95/95 intactos; única diferencia
+  con §13.2: +0,05 pp en ramas por la corrida, una rama de `shared/api/http.ts`, archivo no
+  tocado); `npm run perf:check`: 218.9 kB gzip inicial, igual que la base.
+- Código: mismo DOM, textos, `aria-label`, roles, tooltips, colSpan (6/9/7), checkbox de cabecera,
+  vacíos, orden y paginación; solo las normalizaciones de §5.4. En las tarjetas no quedan
+  `Table*`, `Checkbox`, `Skeleton`, `EmptyState`, `SortableHeader`/`SORTABLE` ni `GenerationRow`.
+- Sin cambios en tests existentes, archivos de d-19, contrato ni configuración.
+
+**Prueba manual:** el responsable recorrió en local el checklist §7.2 sobre la rama `issue_d-20`
+(backend local en 127.0.0.1:8000 y SPA en 127.0.0.1:5173) y lo dio por conforme (2026-12-23).
+PR #162 abierto; queda su merge.
