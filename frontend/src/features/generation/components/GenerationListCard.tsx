@@ -1,17 +1,8 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
-import Skeleton from "@mui/material/Skeleton";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TablePagination from "@mui/material/TablePagination";
-import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { keyframes } from "@mui/material/styles";
@@ -23,6 +14,8 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { DataTable } from "@/shared/components/DataTable";
+import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
@@ -65,20 +58,6 @@ export interface GenerationListCardProps {
     /** Reintento tras un error de carga (vuelve al esqueleto). */
     onRetry: () => void;
 }
-
-const COLUMNS = ["Documento", "Fecha", "Estado", "Progreso", "Clustering"];
-const COLUMN_COUNT = COLUMNS.length + 2; // checkbox + columnas + acciones
-const SKELETON_ROWS = 5;
-
-/** Texto solo para lectores de pantalla. */
-const VISUALLY_HIDDEN_SX = {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    overflow: "hidden",
-    clip: "rect(0 0 0 0)",
-    whiteSpace: "nowrap",
-} as const;
 
 /** Con 2 o más marcadas, las acciones de a una (ver pipeline, cancelar) se bloquean, como en Resultados. */
 const SINGLE_ONLY_REASON = "Disponible solo con una generación a la vez";
@@ -140,135 +119,77 @@ function deleteBlockedReason(targets: Generation[]): string | undefined {
         : "Solo disponible cuando la generación ha terminado";
 }
 
-interface GenerationRowProps {
-    generation: Generation;
-    /** Selección completa: decide los destinos de Descargar/Eliminar y el bloqueo con 2 o más. */
-    selected: Generation[];
-    isDeleting: boolean;
-    onToggleSelect: () => void;
-    onOpen: () => void;
-    onDownload: (targets: Generation[]) => void;
-    onCancel: () => void;
-    onDelete: (targets: Generation[]) => void;
-}
+const getRowLabel = (generation: Generation) =>
+    `${generation.documentName}, ${formatDateTime(generation.createdAt)}`;
 
-function GenerationRow({
-    generation,
-    selected,
-    isDeleting,
-    onToggleSelect,
-    onOpen,
-    onDownload,
-    onCancel,
-    onDelete,
-}: GenerationRowProps) {
-    const progress = stageProgress(generation.stages);
-    const createdAt = formatDateTime(generation.createdAt);
-    const rowLabel = `${generation.documentName}, ${createdAt}`;
-    const isSelected = selected.some(({ id }) => id === generation.id);
-    const multiSelection = isMultiSelection(selected);
-    const actionTargets = getActionTargets(generation, selected);
-    const isBatch = actionTargets.length > 1;
-    const deleteBlocked = deleteBlockedReason(actionTargets);
-
-    return (
-        <TableRow hover selected={isSelected}>
-            <TableCell padding="checkbox">
-                <Checkbox
-                    checked={isSelected}
-                    onChange={onToggleSelect}
-                    slotProps={{ input: { "aria-label": `Seleccionar ${rowLabel}` } }}
-                />
-            </TableCell>
-            <TableCell sx={{ maxWidth: 280 }}>
-                <Typography variant="body2" noWrap title={generation.documentName} sx={{ fontWeight: 600 }}>
-                    {generation.documentName}
-                </Typography>
-            </TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>{createdAt}</TableCell>
-            <TableCell>
+const COLUMNS: DataTableColumn<Generation>[] = [
+    {
+        key: "document",
+        header: "Documento",
+        cellSx: { maxWidth: 280 },
+        cell: (generation) => (
+            <Typography variant="body2" noWrap title={generation.documentName} sx={{ fontWeight: 600 }}>
+                {generation.documentName}
+            </Typography>
+        ),
+    },
+    {
+        key: "date",
+        header: "Fecha",
+        cellSx: { whiteSpace: "nowrap" },
+        cell: (generation) => formatDateTime(generation.createdAt),
+    },
+    {
+        key: "status",
+        header: "Estado",
+        cell: (generation) => (
+            <>
                 <StatusChip status={generation.status} />
                 {isCancelling(generation) && (
                     <Typography variant="caption" component="p" color="text.secondary" sx={{ m: 0, mt: 0.5 }}>
                         Cancelando…
                     </Typography>
                 )}
-            </TableCell>
-            <TableCell>
+            </>
+        ),
+    },
+    {
+        key: "progress",
+        header: "Progreso",
+        cell: (generation) => {
+            const { percent } = stageProgress(generation.stages);
+            return (
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <LinearProgress
                         variant="determinate"
-                        value={progress.percent}
+                        value={percent}
                         color={progressColor(generation.status)}
                         aria-label={`Progreso de ${generation.documentName}`}
                         sx={{ width: 72, height: 6, borderRadius: 3, bgcolor: "divider", color: "text.secondary" }}
                     />
                     <Typography variant="caption" color="text.secondary">
-                        {progress.percent} %
+                        {percent} %
                     </Typography>
                 </Box>
-            </TableCell>
-            <TableCell>
-                <Tooltip title="Agrupación semántica">
-                    <Chip
-                        size="small"
-                        label={generation.semanticGrouping ? "Sí" : "No"}
-                        color={generation.semanticGrouping ? "primary" : "default"}
-                        variant={generation.semanticGrouping ? "filled" : "outlined"}
-                        sx={{ minWidth: 44 }}
-                    />
-                </Tooltip>
-            </TableCell>
-            <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                <RowActionButton
-                    label="Ver pipeline"
-                    color="success"
-                    ariaLabel={`Ver pipeline de ${rowLabel}`}
-                    icon={<VisibilityOutlinedIcon fontSize="small" />}
-                    disabled={multiSelection}
-                    disabledReason={SINGLE_ONLY_REASON}
-                    onClick={onOpen}
+            );
+        },
+    },
+    {
+        key: "clustering",
+        header: "Clustering",
+        cell: (generation) => (
+            <Tooltip title="Agrupación semántica">
+                <Chip
+                    size="small"
+                    label={generation.semanticGrouping ? "Sí" : "No"}
+                    color={generation.semanticGrouping ? "primary" : "default"}
+                    variant={generation.semanticGrouping ? "filled" : "outlined"}
+                    sx={{ minWidth: 44 }}
                 />
-                <RowActionButton
-                    label={
-                        isBatch
-                            ? `Descargar ${actionTargets.length} seleccionadas`
-                            : "Descargar configuración y resultados"
-                    }
-                    color="primary"
-                    ariaLabel={
-                        isBatch
-                            ? `Descargar las ${actionTargets.length} generaciones seleccionadas`
-                            : `Descargar configuración y resultados de ${rowLabel}`
-                    }
-                    icon={<FileDownloadOutlinedIcon fontSize="small" />}
-                    onClick={() => onDownload(actionTargets)}
-                />
-                <CancelAction
-                    generation={generation}
-                    rowLabel={rowLabel}
-                    multiSelection={multiSelection}
-                    onCancel={onCancel}
-                />
-                <RowActionButton
-                    label={
-                        isDeleting ? "Eliminando…" : isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar"
-                    }
-                    color="error"
-                    ariaLabel={
-                        isBatch
-                            ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
-                            : `Eliminar la generación de ${rowLabel}`
-                    }
-                    icon={<DeleteOutlineRoundedIcon fontSize="small" />}
-                    disabled={deleteBlocked !== undefined || isDeleting}
-                    disabledReason={deleteBlocked}
-                    onClick={() => onDelete(actionTargets)}
-                />
-            </TableCell>
-        </TableRow>
-    );
-}
+            </Tooltip>
+        ),
+    },
+];
 
 /**
  * Cabecera en dos bloques: texto a la izquierda y, a la derecha, el conteo de la selección,
@@ -365,6 +286,63 @@ export function GenerationListCard({
     onRetry,
 }: GenerationListCardProps) {
     const isEmpty = !isLoading && rows.length === 0;
+    const multiSelection = isMultiSelection(selected);
+
+    const renderActions = (generation: Generation) => {
+        const rowLabel = getRowLabel(generation);
+        const actionTargets = getActionTargets(generation, selected);
+        const isBatch = actionTargets.length > 1;
+        const deleteBlocked = deleteBlockedReason(actionTargets);
+        return (
+            <>
+                <RowActionButton
+                    label="Ver pipeline"
+                    color="success"
+                    ariaLabel={`Ver pipeline de ${rowLabel}`}
+                    icon={<VisibilityOutlinedIcon fontSize="small" />}
+                    disabled={multiSelection}
+                    disabledReason={SINGLE_ONLY_REASON}
+                    onClick={() => onOpen(generation.id)}
+                />
+                <RowActionButton
+                    label={
+                        isBatch
+                            ? `Descargar ${actionTargets.length} seleccionadas`
+                            : "Descargar configuración y resultados"
+                    }
+                    color="primary"
+                    ariaLabel={
+                        isBatch
+                            ? `Descargar las ${actionTargets.length} generaciones seleccionadas`
+                            : `Descargar configuración y resultados de ${rowLabel}`
+                    }
+                    icon={<FileDownloadOutlinedIcon fontSize="small" />}
+                    onClick={() => onDownload(actionTargets)}
+                />
+                <CancelAction
+                    generation={generation}
+                    rowLabel={rowLabel}
+                    multiSelection={multiSelection}
+                    onCancel={() => onCancel(generation)}
+                />
+                <RowActionButton
+                    label={
+                        isDeleting ? "Eliminando…" : isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar"
+                    }
+                    color="error"
+                    ariaLabel={
+                        isBatch
+                            ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
+                            : `Eliminar la generación de ${rowLabel}`
+                    }
+                    icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+                    disabled={deleteBlocked !== undefined || isDeleting}
+                    disabledReason={deleteBlocked}
+                    onClick={() => onDelete(actionTargets)}
+                />
+            </>
+        );
+    };
 
     return (
         <BaseCard
@@ -421,79 +399,39 @@ export function GenerationListCard({
                     )}
                 </Box>
             ) : (
-                <>
-                    <TableContainer
-                        sx={{
-                            transition: "opacity .15s",
-                            ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
-                        }}
-                    >
-                        <Table
-                            aria-label="Generaciones"
-                            aria-busy={isLoading || isRefreshing}
-                            sx={{ minWidth: 980 }}
-                        >
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell padding="checkbox">
-                                        <Box component="span" sx={VISUALLY_HIDDEN_SX}>
-                                            Seleccionar para descargar o eliminar
-                                        </Box>
-                                    </TableCell>
-                                    {COLUMNS.map((label) => (
-                                        <TableCell key={label} sx={{ fontWeight: 600 }}>
-                                            {label}
-                                        </TableCell>
-                                    ))}
-                                    <TableCell align="right" sx={{ fontWeight: 600 }}>
-                                        Acciones
-                                    </TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {isLoading
-                                    ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
-                                          <TableRow key={i}>
-                                              {Array.from({ length: COLUMN_COUNT }, (__, j) => (
-                                                  <TableCell key={j}>
-                                                      <Skeleton width="80%" />
-                                                  </TableCell>
-                                              ))}
-                                          </TableRow>
-                                      ))
-                                    : rows.map((generation) => (
-                                          <GenerationRow
-                                              key={generation.id}
-                                              generation={generation}
-                                              selected={selected}
-                                              isDeleting={isDeleting}
-                                              onToggleSelect={() => onToggleSelect(generation.id)}
-                                              onOpen={() => onOpen(generation.id)}
-                                              onDownload={onDownload}
-                                              onCancel={() => onCancel(generation)}
-                                              onDelete={onDelete}
-                                          />
-                                      ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                    {!isLoading && (
-                        <TablePagination
-                            component="div"
-                            count={totalCount}
-                            page={page}
-                            rowsPerPage={pageSize}
-                            rowsPerPageOptions={[...LIST_PAGE_SIZES]}
-                            onPageChange={(_, next) => onPageChange(next)}
-                            onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value))}
-                            labelRowsPerPage="Filas por página"
-                            labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
-                            getItemAriaLabel={(type) =>
-                                type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior"
-                            }
-                        />
-                    )}
-                </>
+                <DataTable
+                    ariaLabel="Generaciones"
+                    ariaBusy={isLoading || isRefreshing}
+                    minWidth={980}
+                    containerSx={{
+                        transition: "opacity .15s",
+                        ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
+                    }}
+                    rows={rows}
+                    columns={COLUMNS}
+                    isLoading={isLoading}
+                    skeletonRows={5}
+                    selection={{
+                        selected,
+                        onToggle: (generation) => onToggleSelect(generation.id),
+                        getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
+                    }}
+                    actions={{ render: renderActions }}
+                    pagination={
+                        isLoading
+                            ? undefined
+                            : {
+                                  count: totalCount,
+                                  page,
+                                  pageSize,
+                                  rowsPerPageOptions: LIST_PAGE_SIZES,
+                                  onPageChange,
+                                  onPageSizeChange,
+                                  getItemAriaLabel: (type) =>
+                                      type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
+                              }
+                    }
+                />
             )}
         </BaseCard>
     );
