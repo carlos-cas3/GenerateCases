@@ -1,7 +1,7 @@
 # Issue d-20 — DataTable compartida: cascarón de tabla con columnas y acciones configurables
 
-> **Estado:** 🔲 redactado (2026-12-22; actualizado 2026-12-23 tras mergear d-19; pendiente de
-> implementar).
+> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-20` (base `main` `da80884`);
+> pendiente de revisión y cierre del responsable. Evidencia en §13.
 > **Rama:** este .md vive en `main` (PR #159); esta actualización va en `docs/issue-d-20`
 > (base `main` `2670ec8`, 2026-12-23). La implementación parte de `origin/main` en rama
 > nueva `issue_d-20` cuando este PR esté mergeado.
@@ -636,23 +636,23 @@ que ya tenían.
 
 ## 10. Criterios de cierre
 
-- [ ] `frontend/src/shared/components/DataTable.tsx` con el contrato de §5.1 y su test;
+- [x] `frontend/src/shared/components/DataTable.tsx` con el contrato de §5.1 y su test;
       `TableContainer`/`Table`/`TableHead`/`TableBody`/`TablePagination`/`TableSortLabel`/
       esqueleto/checkbox de fila ya no se escriben en ninguna de las tres tarjetas.
-- [ ] Las tres tarjetas configuran columnas, selección, acciones, orden (solo Resultados),
+- [x] Las tres tarjetas configuran columnas, selección, acciones, orden (solo Resultados),
       estados y paginación; `SortableHeader`/`SORTABLE`, `EmptyState` y `GenerationRow`
       locales eliminados.
-- [ ] Sin cambio observable salvo §5.4: textos, aria-label, roles, tooltips, columnas,
+- [x] Sin cambio observable salvo §5.4: textos, aria-label, roles, tooltips, columnas,
       estilos y estados idénticos; los 97 tests existentes de tarjetas y páginas pasan sin
       editar expectativas (solo imports, si aplica).
-- [ ] Tests nuevos de `DataTable` cubren cabecera, selección (con/sin checkbox de cabecera),
+- [x] Tests nuevos de `DataTable` cubren cabecera, selección (con/sin checkbox de cabecera),
       acciones (con/sin grupo), orden, esqueleto, vacío, paginación y atributos de tabla.
-- [ ] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+- [x] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` verdes con output real en §13; umbrales intactos; sin dependencias
       nuevas; `git show --stat` acotado a §6.
-- [ ] Backend, contrato, diálogos, filtros, cabeceras, selección (d-19) y hooks de datos
+- [x] Backend, contrato, diálogos, filtros, cabeceras, selección (d-19) y hooks de datos
       intactos; checklist manual §7.2 corrido y anotado en §13.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist marcado, §13
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist marcado, §13
       con evidencia real, rama/commit empujados); el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -684,22 +684,256 @@ que ya tenían.
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-refs de §2 actualizadas el 2026-12-23 sobre main 2670ec8 (tras d-19). -->
-
-**Estado:** 🔲 pendiente de implementar.
+**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-20` (base `main` `da80884`), en dos
+commits: `DataTable` con sus tests (`9cf22f8`) y la migración de las tres tarjetas junto con
+este .md. Pendiente de revisión y cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código (refs de §2
-verificadas el 2026-12-23 sobre main 2670ec8, ya con d-19 mergeado). -->
+- Entre `2670ec8` (refs de §2) y `da80884` (base de la rama) solo cambia este .md: las líneas,
+  textos, `aria-label` y tooltips citados coinciden. Nada que consultar.
+- O-1, O-2 y O-3 se resolvieron según lo recomendado. Contrato de §5.1 sin cambios.
+- **Caso no descrito en §5.3 (Documentos):** la tarjeta decidía el vacío con `loadedCount` y
+  `filteredCount`, no con `rows`. Para conservarlo, no pasa `empty` si hay coincidencias pero la
+  página actual no trae filas.
+- **Tooltip en cabecera no ordenable:** el contrato lo permite y ninguna vista lo usa; se resolvió
+  envolviendo el texto en un `<span>` y tiene test.
+- Los tests existentes no se tocaron, ni siquiera los imports. Sin dependencias nuevas ni cambios
+  fuera de §6.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. Indicar las normalizaciones §5.4 vistas. -->
+Windows 11, **Node 24.24.0** (la CI usa Node 24). El Node instalado en el equipo es 22.12.0 y con él
+los tests no arrancan, tampoco en la base: `undici` (dependencia de jsdom) exige ≥ 22.19 y jsdom
+≥ 22.22.2. Se usó un Node 24 portátil, sin cambiar la instalación ni el repo.
+
+Los tests se corrieron con `--maxWorkers=3`, como en d-19, por la memoria del equipo (8 GB, menos de
+1 GB libre). Los 97 tests de la red de seguridad se pasaron también en la base, antes de tocar nada:
+97/97. La suite sube de 597 a 619 tests: los 22 nuevos son de `DataTable.test.tsx`.
+
+`npm run lint`
+
+```text
+> generatecases@0.0.0 lint
+> eslint .
+
+exit 0
+```
+
+`npm run build`
+
+```text
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 855 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
+dist/assets/HistoryRoute-B6H27qX5.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/ExecutionDetailRoute-C43cFexW.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-BJNreFpo.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
+dist/assets/SettingsRoute-XwGGLGTg.js           2.24 kB │ gzip:   1.16 kB
+dist/assets/RowActionButton-CX2ptqIJ.js         4.14 kB │ gzip:   1.88 kB
+dist/assets/stageProgress-W4B3LSVC.js           8.53 kB │ gzip:   3.63 kB
+dist/assets/GenerationsRoute-lpT_6gBp.js       12.58 kB │ gzip:   4.86 kB
+dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
+dist/assets/history-Br4lgd7Y.js                18.29 kB │ gzip:   6.57 kB
+dist/assets/DocumentsRoute-ChqrTRz6.js         22.51 kB │ gzip:   7.95 kB
+dist/assets/generation-L7SslCj1.js             31.09 kB │ gzip:   9.87 kB
+dist/assets/index-l2HWVi6P.js                  34.19 kB │ gzip:  12.46 kB
+dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
+dist/assets/vendor-mui-B0BvvpIP.js            373.55 kB │ gzip: 115.82 kB
+dist/assets/traceability-FhUtOIUn.js          481.74 kB │ gzip: 152.76 kB
+
+✓ built in 2.26s
+exit 0
+```
+
+`npm run test -- --maxWorkers=3`
+
+```text
+> generatecases@0.0.0 test
+> vitest run --maxWorkers=3
+
+
+ RUN  v5.1.2 …/GenerateCases/frontend
+
+
+ Test Files  73 passed (73)
+      Tests  619 passed (619)
+   Start at  17:44:51
+   Duration  91.37s (environment 41%, tests 30%, import 17%, setup 9%, transform 2%)
+
+Environment  jsdom was created 73 times · 103.36s total, 41% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0
+```
+
+`npm run test:coverage -- --maxWorkers=3`
+
+```text
+> generatecases@0.0.0 test:coverage
+> vitest run --coverage --maxWorkers=3
+
+
+ RUN  v5.1.2 …/GenerateCases/frontend
+      Coverage enabled with v8
+
+
+ Test Files  73 passed (73)
+      Tests  619 passed (619)
+   Start at  17:52:08
+   Duration  204.65s (environment 38%, tests 33%, import 17%, setup 10%, worker 1%, transform 1%)
+
+Environment  jsdom was created 73 times · 209.41s total, 38% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.69 |    96.56 |   98.77 |   99.28 |
+ app               |   98.75 |    95.83 |   97.43 |   98.52 |
+  App.tsx          |       0 |      100 |       0 |       0 | 6
+  AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
+ app/providers     |   97.01 |      100 |   94.11 |   96.55 |
+  AppProviders.tsx |       0 |      100 |       0 |       0 | 9
+  theme.ts         |       0 |      100 |     100 |       0 | 8
+ components/layout |   73.68 |    94.44 |      60 |   73.68 |
+  AppLayout.tsx    |   73.68 |    94.44 |      60 |   73.68 | ...02,177-195,212
+ ...ocuments/hooks |   95.93 |    89.83 |   95.45 |   97.11 |
+  ...ntDownload.ts |     100 |    91.66 |     100 |     100 | 78
+  ...entPreview.ts |   91.52 |     87.5 |    90.9 |   93.75 | 76-77,95
+ ...ocuments/pages |   99.01 |    95.65 |     100 |     100 |
+  ...mentsPage.tsx |   99.01 |    95.65 |     100 |     100 | 157,257
+ ...ocuments/utils |     100 |       96 |     100 |     100 |
+  ...entPreview.ts |     100 |       95 |     100 |     100 | 34
+  messages.ts      |     100 |    95.83 |     100 |     100 | 36
+ ...ion/components |   99.65 |    98.37 |   99.13 |     100 |
+  ...ploadCard.tsx |     100 |    98.75 |     100 |     100 | 58
+  ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
+ ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
+  ...onProgress.ts |     100 |    93.75 |     100 |     100 | 28
+  ...Generation.ts |   98.85 |    93.18 |     100 |     100 | 44,94,126
+ ...neration/pages |   99.48 |     97.2 |     100 |     100 |
+  ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
+  ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
+  ...tionsPage.tsx |     100 |    94.44 |     100 |     100 | 89-90
+ ...ory/components |    87.3 |    87.34 |   91.17 |   89.65 |
+  ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
+  ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
+ .../history/hooks |     100 |       90 |     100 |     100 |
+  ...storyQuery.ts |     100 |       75 |     100 |     100 | 57
+ .../history/utils |   97.61 |       95 |     100 |     100 |
+  historyQuery.ts  |   97.22 |    93.47 |     100 |     100 | 36,70-71
+ ...ity/components |      99 |    96.89 |     100 |     100 |
+  GraphView.tsx    |   98.15 |    93.44 |     100 |     100 | ...28,358,416-426
+  ...yExplorer.tsx |   98.68 |    93.33 |     100 |     100 | 140-147,163,194
+ ...ability/layout |   97.19 |    93.61 |     100 |     100 |
+  radial.ts        |   97.19 |    93.61 |     100 |     100 | 161-180,188
+ ...ility/services |   99.26 |    94.76 |     100 |   99.55 |
+  ...ilityGraph.ts |    98.8 |     93.6 |     100 |   99.24 | 37
+  ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
+ shared/api        |   98.85 |    95.31 |     100 |     100 |
+  http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
+ shared/components |   98.18 |    93.13 |     100 |     100 |
+  BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
+  StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
+ shared/hooks      |     100 |    98.59 |     100 |     100 |
+  useAsyncData.ts  |     100 |    98.59 |     100 |     100 | 176
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.69% ( 2885/2923 )
+Branches     : 96.56% ( 2138/2214 )
+Functions    : 98.77% ( 885/896 )
+Lines        : 99.28% ( 2507/2525 )
+================================================================================
+exit 0
+```
+
+`npm run perf:check`
+
+```text
+> generatecases@0.0.0 perf:check
+> node scripts/perf-budget.mjs
+
+
+Carga inicial de «/» (●) y chunks diferidos — kB
+
+  archivo                                     crudo     gzip   brotli
+  traceability-FhUtOIUn.js                    470.5    147.8    125.2
+● vendor-mui-B0BvvpIP.js                      364.8    112.1     93.1
+● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
+● index-l2HWVi6P.js                            33.4     12.1     10.9
+  generation-L7SslCj1.js                       30.4      9.6      8.7
+  DocumentsRoute-ChqrTRz6.js                     22      7.7        7
+  history-Br4lgd7Y.js                          17.9      6.4      5.8
+  browser-BYE00aQ2.js                          12.9      6.3      5.7
+  GenerationsRoute-lpT_6gBp.js                 12.3      4.7      4.3
+  traceability-Cev67ez4.css                    17.2      3.6      3.1
+  stageProgress-W4B3LSVC.js                     8.3      3.5      3.2
+  RowActionButton-CX2ptqIJ.js                     4      1.8      1.6
+  SettingsRoute-XwGGLGTg.js                     2.2      1.1        1
+● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
+  saveBlob-Ch_XW-tm.js                          0.3      0.3      0.2
+  ExecutionRoute-BJNreFpo.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-C43cFexW.js              0.3      0.2      0.2
+  HistoryRoute-B6H27qX5.js                      0.2      0.2      0.1
+
+TOTAL inicial: 4 archivos JS, 701.9 kB crudo / 218.9 kB gzip / 186.2 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
+Chunk diferido más pesado: traceability-FhUtOIUn.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+
+Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
+
+Dentro del presupuesto.
+exit 0
+```
+
+**Carga inicial:** 218.9 kB gzip, igual que en la base. `DataTable` viaja en el chunk diferido que ya
+compartían las tres vistas (`RowActionButton-*.js`, de 0.6 a 1.8 kB gzip); los de las tres vistas
+bajan: Documentos 8.0 → 7.7, Resultados 6.8 → 6.4 e Historial 5.1 → 4.7 kB.
+
+**Normalizaciones de §5.4 observadas** (comparación de §13.3):
+
+1. `size="medium"` explícito: sin efecto en el DOM.
+2. Esqueleto de Historial: primera celda de 24 px y `aria-busy` en las filas. Efecto lateral, solo
+   durante la carga: la columna del checkbox mide 56 px en vez de 48 y las demás se reajustan 1-2 px.
+3. `white-space: nowrap` en la celda de acciones de Resultados: sin cambio de posición ni tamaño.
+4. `overflow-x: auto` en el contenedor de Historial: sin efecto, ya lo aplicaba MUI.
 
 ### 13.3 Prueba manual
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+El checklist §7.2 se corrió **automatizado, no a mano**: Chrome headless contra dos builds, el de la
+base y el de esta rama, con una **API simulada** (12 documentos y 12 generaciones en distintos
+estados), no contra el backend real. En cada paso se compararon, elemento a elemento, etiqueta,
+atributos, texto, posición, tamaño y estilos calculados, además del texto de los tooltips.
+
+**Resultado: 70 capturas. 47 idénticas; 22 de Resultados difieren solo en la normalización 3; 1
+(Historial cargando) solo en la 2. 0 errores o avisos en consola en ambos builds** (sin contar el
+500 provocado para ver el estado de error).
+
+1. **Documentos:** cabecera que marca y desmarca la página, indeterminada y deshabilitada cargando o
+   sin filas; tooltips y bloqueos con 0, 1 y 2 seleccionados; esqueleto, error, los dos vacíos y
+   «Limpiar filtros»; paginación 5/10; descarga en curso; diálogos de descarga y borrado en lote. ✔
+2. **Resultados:** orden por las cinco columnas en ambos sentidos; tooltips de HU/RF/CP; «Ver
+   resultados» bloqueado con 2; vacío con y sin filtros; primera/última página, sus etiquetas y el
+   borde superior; diálogos en lote. ✔
+3. **Historial de generaciones:** progreso, «Cancelando…» y acciones con sus tooltips; error y vacío
+   en su caja; paginación 5/10/25/50; «Actualizando…» con opacidad y bloqueo; diálogos en lote. ✔
+4. **390 px:** sin desbordes nuevos. Resultados e Historial ya desbordaban en la base y miden lo
+   mismo ahora (412 px de contenido para 375 px útiles); no se toca aquí.
+
+**No se recorrió en el navegador:** abrir la vista previa, abrir el diálogo de cancelar ni confirmar
+borrados. Los handlers son los mismos y los cubren los tests de página existentes. Queda para el
+responsable una pasada a mano contra el backend real.
