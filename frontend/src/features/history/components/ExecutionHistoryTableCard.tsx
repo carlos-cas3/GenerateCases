@@ -1,19 +1,7 @@
-import type { ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
-import Skeleton from "@mui/material/Skeleton";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TablePagination from "@mui/material/TablePagination";
-import TableRow from "@mui/material/TableRow";
-import TableSortLabel from "@mui/material/TableSortLabel";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -22,13 +10,15 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { DataTable } from "@/shared/components/DataTable";
+import type { DataTableColumn } from "@/shared/components/DataTable";
+import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
-import { placeholderKeys } from "@/shared/utils/listKeys";
+import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { ExecutionRecord, SortKey, SortState } from "../types";
-import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { TruncatedFileName } from "./TruncatedFileName";
 
 export interface ExecutionHistoryTableCardProps {
@@ -65,120 +55,7 @@ export interface ExecutionHistoryTableCardProps {
     sx?: SxProps<Theme>;
 }
 
-interface SortableColumn {
-    key: SortKey;
-    label: string;
-    /** Texto accesible para las abreviaturas. */
-    description?: string;
-    numeric?: boolean;
-}
-
-const COLUMN_COUNT = 9; // checkbox + 7 columnas + acciones
-
-const SORTABLE: Record<
-    "document" | "date" | "hu" | "rf" | "cp",
-    SortableColumn
-> = {
-    document: { key: "documentName", label: "Documento" },
-    date: { key: "completedAt", label: "Fecha de término" },
-    hu: {
-        key: "huCount",
-        label: "HU",
-        description: "Historias de usuario",
-        numeric: true,
-    },
-    rf: {
-        key: "rfCount",
-        label: "RF",
-        description: "Requisitos funcionales",
-        numeric: true,
-    },
-    cp: {
-        key: "cpCount",
-        label: "CP",
-        description: "Casos de prueba",
-        numeric: true,
-    },
-};
-
-function SortableHeader({
-    column,
-    sort,
-    onSortChange,
-}: {
-    column: SortableColumn;
-    sort: SortState;
-    onSortChange: (key: SortKey) => void;
-}) {
-    const active = sort.key === column.key;
-    const label = (
-        <TableSortLabel
-            active={active}
-            direction={active ? sort.direction : "asc"}
-            onClick={() => onSortChange(column.key)}
-        >
-            {column.label}
-        </TableSortLabel>
-    );
-
-    return (
-        <TableCell
-            align={column.numeric ? "right" : "left"}
-            sortDirection={active ? sort.direction : false}
-            sx={{ whiteSpace: "nowrap", fontWeight: 600 }}
-        >
-            {column.description ? (
-                <Tooltip title={column.description}>{label}</Tooltip>
-            ) : (
-                label
-            )}
-        </TableCell>
-    );
-}
-
 const count = (value: number | null) => value ?? "—";
-
-interface ActionButtonProps {
-    label: string;
-    ariaLabel: string;
-    icon: ReactNode;
-    onClick: () => void;
-    disabled?: boolean;
-    disabledReason?: string;
-    /** Verde = ver, rojo = eliminar, azul/gris = descargar. Al deshabilitarse, MUI lo pinta gris. */
-    color?: "default" | "primary" | "success" | "error";
-}
-
-function ActionButton({
-    label,
-    ariaLabel,
-    icon,
-    onClick,
-    disabled = false,
-    disabledReason,
-    color,
-}: ActionButtonProps) {
-    return (
-        // describeChild: el texto del tooltip es una descripción, no reemplaza el aria-label del botón.
-        <Tooltip
-            title={disabled && disabledReason ? disabledReason : label}
-            describeChild
-        >
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <IconButton
-                    size="small"
-                    color={color}
-                    aria-label={ariaLabel}
-                    disabled={disabled}
-                    onClick={onClick}
-                >
-                    {icon}
-                </IconButton>
-            </span>
-        </Tooltip>
-    );
-}
 
 function ClusteringChip({ enabled }: { enabled: boolean }) {
     return (
@@ -191,6 +68,78 @@ function ClusteringChip({ enabled }: { enabled: boolean }) {
         />
     );
 }
+
+const numericCell = { fontVariantNumeric: "tabular-nums" } as const;
+
+const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
+    {
+        key: "document",
+        header: "Documento",
+        sortKey: "documentName",
+        cellSx: { minWidth: 240, maxWidth: 320 },
+        cell: (record) => <TruncatedFileName name={record.documentName} />,
+    },
+    {
+        key: "date",
+        header: "Fecha de término",
+        sortKey: "completedAt",
+        cellSx: { whiteSpace: "nowrap" },
+        cell: (record) => (
+            <Tooltip title={`Subida el ${formatDateTime(record.uploadedAt)}`} describeChild>
+                <span>{record.completedAt ? formatDateTime(record.completedAt) : "—"}</span>
+            </Tooltip>
+        ),
+    },
+    {
+        key: "status",
+        header: "Estado",
+        cell: (record) => <StatusChip status={record.status} />,
+    },
+    {
+        key: "hu",
+        header: "HU",
+        headerTooltip: "Historias de usuario",
+        sortKey: "huCount",
+        align: "right",
+        cellSx: numericCell,
+        cell: (record) => count(record.huCount),
+    },
+    {
+        key: "rf",
+        header: "RF",
+        headerTooltip: "Requisitos funcionales",
+        sortKey: "rfCount",
+        align: "right",
+        cellSx: numericCell,
+        cell: (record) => count(record.rfCount),
+    },
+    {
+        key: "cp",
+        header: "CP",
+        headerTooltip: "Casos de prueba",
+        sortKey: "cpCount",
+        align: "right",
+        cellSx: numericCell,
+        cell: (record) => count(record.cpCount),
+    },
+    {
+        key: "clustering",
+        header: "Clustering",
+        cell: (record) => <ClusteringChip enabled={record.clustering} />,
+    },
+];
+
+const PAGINATION_LABELS = {
+    first: "Primera página",
+    previous: "Página anterior",
+    next: "Página siguiente",
+    last: "Última página",
+} as const;
+
+const clusteringLabel = (record: ExecutionRecord) => `${record.clustering ? "con" : "sin"} clustering`;
+
+/** Nombre accesible único: dos filas pueden tener el mismo documento (con y sin clustering). */
+const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clusteringLabel(record)})`;
 
 export function ExecutionHistoryTableCard({
     rows,
@@ -218,6 +167,75 @@ export function ExecutionHistoryTableCard({
     // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
     const singleOnlyReason = "Disponible solo con una generación a la vez";
+
+    const renderActions = (record: ExecutionRecord) => {
+        const actionTargets = getActionTargets(record, selected);
+        const isBatch = actionTargets.length > 1;
+        const rowLabel = getRowLabel(record);
+        return (
+            <>
+                <RowActionButton
+                    label="Ver resultados"
+                    ariaLabel={`Ver resultados de ${record.documentName}, ${formatDateTime(record.completedAt ?? record.uploadedAt)}`}
+                    icon={<VisibilityOutlinedIcon fontSize="small" />}
+                    color="success"
+                    disabled={multiSelection}
+                    disabledReason={singleOnlyReason}
+                    onClick={() => onView(record)}
+                />
+                <RowActionButton
+                    label={isBatch ? `Descargar ${actionTargets.length} seleccionados` : "Descargar"}
+                    ariaLabel={
+                        isBatch
+                            ? `Descargar los ${actionTargets.length} documentos seleccionados`
+                            : `Descargar ${rowLabel}`
+                    }
+                    icon={<FileDownloadOutlinedIcon fontSize="small" />}
+                    color="primary"
+                    disabled={isDownloadBusy}
+                    disabledReason="Espera unos segundos para volver a descargar"
+                    onClick={() => onDownloadRequest(actionTargets)}
+                />
+                <RowActionButton
+                    label={isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar"}
+                    ariaLabel={
+                        isBatch
+                            ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
+                            : `Eliminar ${rowLabel}`
+                    }
+                    icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+                    color="error"
+                    onClick={() => onDeleteRequest(actionTargets)}
+                />
+            </>
+        );
+    };
+
+    const empty = (
+        <Box
+            sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 1,
+                py: 5,
+                textAlign: "center",
+                color: "text.secondary",
+            }}
+        >
+            <SearchOffOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />
+            <Typography variant="body2">
+                {hasActiveFilters
+                    ? "No se encontraron generaciones con los filtros aplicados."
+                    : "Aún no hay generaciones registradas."}
+            </Typography>
+            {hasActiveFilters && (
+                <Button size="small" onClick={onClearFilters}>
+                    Limpiar filtros
+                </Button>
+            )}
+        </Box>
+    );
 
     return (
         <BaseCard
@@ -266,355 +284,42 @@ export function ExecutionHistoryTableCard({
                     {errorMessage}
                 </Alert>
             ) : (
-                <>
-                    <TableContainer sx={{ overflowX: "auto" }}>
-                        <Table
-                            size="medium"
-                            aria-label="Generaciones"
-                            sx={{ minWidth: 960 }}
-                        >
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell padding="checkbox">
-                                        <Box
-                                            component="span"
-                                            sx={visuallyHidden}
-                                        >
-                                            Seleccionar para descargar o eliminar
-                                        </Box>
-                                    </TableCell>
-                                    <SortableHeader
-                                        column={SORTABLE.document}
-                                        sort={sort}
-                                        onSortChange={onSortChange}
-                                    />
-                                    <SortableHeader
-                                        column={SORTABLE.date}
-                                        sort={sort}
-                                        onSortChange={onSortChange}
-                                    />
-                                    <TableCell sx={{ fontWeight: 600 }}>
-                                        Estado
-                                    </TableCell>
-                                    <SortableHeader
-                                        column={SORTABLE.hu}
-                                        sort={sort}
-                                        onSortChange={onSortChange}
-                                    />
-                                    <SortableHeader
-                                        column={SORTABLE.rf}
-                                        sort={sort}
-                                        onSortChange={onSortChange}
-                                    />
-                                    <SortableHeader
-                                        column={SORTABLE.cp}
-                                        sort={sort}
-                                        onSortChange={onSortChange}
-                                    />
-                                    <TableCell sx={{ fontWeight: 600 }}>
-                                        Clustering
-                                    </TableCell>
-                                    <TableCell
-                                        align="right"
-                                        sx={{ fontWeight: 600 }}
-                                    >
-                                        Acciones
-                                    </TableCell>
-                                </TableRow>
-                            </TableHead>
-
-                            <TableBody>
-                                {isLoading &&
-                                    placeholderKeys(pageSize, "history-row").map(
-                                        (rowKey) => (
-                                            <TableRow key={rowKey} aria-busy="true">
-                                                {placeholderKeys(
-                                                    COLUMN_COUNT,
-                                                    "history-col",
-                                                ).map((colKey, j) => (
-                                                    <TableCell key={colKey}>
-                                                        <Skeleton
-                                                            width={
-                                                                j === 0
-                                                                    ? 24
-                                                                    : "80%"
-                                                            }
-                                                        />
-                                                    </TableCell>
-                                                ))}
-                                            </TableRow>
-                                        ),
-                                    )}
-
-                                {!isLoading && rows.length === 0 && (
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={COLUMN_COUNT}
-                                            sx={{ border: 0 }}
-                                        >
-                                            <Box
-                                                sx={{
-                                                    display: "flex",
-                                                    flexDirection: "column",
-                                                    alignItems: "center",
-                                                    gap: 1,
-                                                    py: 5,
-                                                    textAlign: "center",
-                                                    color: "text.secondary",
-                                                }}
-                                            >
-                                                <SearchOffOutlinedIcon
-                                                    sx={{ fontSize: 36 }}
-                                                    aria-hidden
-                                                />
-                                                <Typography variant="body2">
-                                                    {hasActiveFilters
-                                                        ? "No se encontraron generaciones con los filtros aplicados."
-                                                        : "Aún no hay generaciones registradas."}
-                                                </Typography>
-                                                {hasActiveFilters && (
-                                                    <Button
-                                                        size="small"
-                                                        onClick={onClearFilters}
-                                                    >
-                                                        Limpiar filtros
-                                                    </Button>
-                                                )}
-                                            </Box>
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-
-                                {!isLoading &&
-                                    rows.map((record) => {
-                                        const isSelected = selected.some(
-                                            (item) => item.id === record.id,
-                                        );
-                                        const actionTargets = getActionTargets(
-                                            record,
-                                            selected,
-                                        );
-                                        // Nombre accesible único: dos filas pueden tener el mismo documento (con y sin clustering).
-                                        const rowLabel = `${record.documentName} (${record.clustering ? "con" : "sin"} clustering)`;
-
-                                        return (
-                                            <TableRow
-                                                key={record.id}
-                                                hover
-                                                selected={isSelected}
-                                            >
-                                                <TableCell padding="checkbox">
-                                                    <Checkbox
-                                                        checked={isSelected}
-                                                        onChange={() =>
-                                                            onToggleSelect(
-                                                                record,
-                                                            )
-                                                        }
-                                                        slotProps={{
-                                                            input: {
-                                                                "aria-label": `Seleccionar ${record.documentName}, ${
-                                                                    record.clustering
-                                                                        ? "con"
-                                                                        : "sin"
-                                                                } clustering`,
-                                                            },
-                                                        }}
-                                                    />
-                                                </TableCell>
-                                                <TableCell
-                                                    sx={{
-                                                        minWidth: 240,
-                                                        maxWidth: 320,
-                                                    }}
-                                                >
-                                                    <TruncatedFileName
-                                                        name={
-                                                            record.documentName
-                                                        }
-                                                    />
-                                                </TableCell>
-                                                <TableCell
-                                                    sx={{
-                                                        whiteSpace: "nowrap",
-                                                    }}
-                                                >
-                                                    <Tooltip
-                                                        title={`Subida el ${formatDateTime(record.uploadedAt)}`}
-                                                        describeChild
-                                                    >
-                                                        <span>
-                                                            {record.completedAt
-                                                                ? formatDateTime(
-                                                                      record.completedAt,
-                                                                  )
-                                                                : "—"}
-                                                        </span>
-                                                    </Tooltip>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <StatusChip
-                                                        status={record.status}
-                                                    />
-                                                </TableCell>
-                                                <TableCell
-                                                    align="right"
-                                                    sx={numericCell}
-                                                >
-                                                    {count(record.huCount)}
-                                                </TableCell>
-                                                <TableCell
-                                                    align="right"
-                                                    sx={numericCell}
-                                                >
-                                                    {count(record.rfCount)}
-                                                </TableCell>
-                                                <TableCell
-                                                    align="right"
-                                                    sx={numericCell}
-                                                >
-                                                    {count(record.cpCount)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <ClusteringChip
-                                                        enabled={
-                                                            record.clustering
-                                                        }
-                                                    />
-                                                </TableCell>
-                                                <TableCell align="right">
-                                                    <Box
-                                                        role="group"
-                                                        aria-label={`Acciones de ${rowLabel}`}
-                                                        sx={{
-                                                            display:
-                                                                "inline-flex",
-                                                            gap: 0.5,
-                                                        }}
-                                                    >
-                                                        <ActionButton
-                                                            label="Ver resultados"
-                                                            ariaLabel={`Ver resultados de ${record.documentName}, ${formatDateTime(record.completedAt ?? record.uploadedAt)}`}
-                                                            icon={
-                                                                <VisibilityOutlinedIcon fontSize="small" />
-                                                            }
-                                                            color="success"
-                                                            disabled={
-                                                                multiSelection
-                                                            }
-                                                            disabledReason={
-                                                                singleOnlyReason
-                                                            }
-                                                            onClick={() =>
-                                                                onView(record)
-                                                            }
-                                                        />
-                                                        <ActionButton
-                                                            label={
-                                                                actionTargets.length >
-                                                                1
-                                                                    ? `Descargar ${actionTargets.length} seleccionados`
-                                                                    : "Descargar"
-                                                            }
-                                                            ariaLabel={
-                                                                actionTargets.length >
-                                                                1
-                                                                    ? `Descargar los ${actionTargets.length} documentos seleccionados`
-                                                                    : `Descargar ${rowLabel}`
-                                                            }
-                                                            icon={
-                                                                <FileDownloadOutlinedIcon fontSize="small" />
-                                                            }
-                                                            // Azul solo si la fila está seleccionada en su checkbox; si no, gris.
-                                                            color="primary"
-                                                            disabled={
-                                                                isDownloadBusy
-                                                            }
-                                                            disabledReason="Espera unos segundos para volver a descargar"
-                                                            onClick={() =>
-                                                                onDownloadRequest(
-                                                                    actionTargets,
-                                                                )
-                                                            }
-                                                        />
-                                                        <ActionButton
-                                                            label={
-                                                                actionTargets.length >
-                                                                1
-                                                                    ? `Eliminar ${actionTargets.length} seleccionadas`
-                                                                    : "Eliminar"
-                                                            }
-                                                            ariaLabel={
-                                                                actionTargets.length >
-                                                                1
-                                                                    ? `Eliminar las ${actionTargets.length} generaciones seleccionadas`
-                                                                    : `Eliminar ${rowLabel}`
-                                                            }
-                                                            icon={
-                                                                <DeleteOutlineRoundedIcon fontSize="small" />
-                                                            }
-                                                            color="error"
-                                                            onClick={() =>
-                                                                onDeleteRequest(
-                                                                    actionTargets,
-                                                                )
-                                                            }
-                                                        />
-                                                    </Box>
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-
-                    {totalCount > 0 && (
-                        <TablePagination
-                            component="div"
-                            count={totalCount}
-                            page={page}
-                            rowsPerPage={pageSize}
-                            rowsPerPageOptions={[...PAGE_SIZE_OPTIONS]}
-                            onPageChange={(_, next) => onPageChange(next)}
-                            onRowsPerPageChange={(e) =>
-                                onPageSizeChange(
-                                    Number(e.target.value) as PageSize,
-                                )
-                            }
-                            labelRowsPerPage="Filas por página"
-                            labelDisplayedRows={({ from, to, count: total }) =>
-                                `${from}–${to} de ${total}`
-                            }
-                            getItemAriaLabel={(type) =>
-                                ({
-                                    first: "Primera página",
-                                    previous: "Página anterior",
-                                    next: "Página siguiente",
-                                    last: "Última página",
-                                })[type]
-                            }
-                            showFirstButton
-                            showLastButton
-                            sx={{
-                                borderTop: "1px solid",
-                                borderColor: "divider",
-                            }}
-                        />
-                    )}
-                </>
+                <DataTable
+                    ariaLabel="Generaciones"
+                    minWidth={960}
+                    rows={rows}
+                    columns={COLUMNS}
+                    isLoading={isLoading}
+                    skeletonRows={pageSize}
+                    empty={empty}
+                    sort={{ state: sort, onChange: onSortChange }}
+                    selection={{
+                        selected,
+                        onToggle: onToggleSelect,
+                        getLabel: (record) => `Seleccionar ${record.documentName}, ${clusteringLabel(record)}`,
+                    }}
+                    actions={{
+                        render: renderActions,
+                        ariaLabel: (record) => `Acciones de ${getRowLabel(record)}`,
+                    }}
+                    pagination={
+                        totalCount > 0
+                            ? {
+                                  count: totalCount,
+                                  page,
+                                  pageSize,
+                                  rowsPerPageOptions: PAGE_SIZE_OPTIONS,
+                                  onPageChange,
+                                  onPageSizeChange: (size) => onPageSizeChange(size as PageSize),
+                                  showFirstButton: true,
+                                  showLastButton: true,
+                                  getItemAriaLabel: (type) => PAGINATION_LABELS[type],
+                                  sx: { borderTop: "1px solid", borderColor: "divider" },
+                              }
+                            : undefined
+                    }
+                />
             )}
         </BaseCard>
     );
 }
-
-const numericCell = { fontVariantNumeric: "tabular-nums" } as const;
-
-const visuallyHidden = {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    overflow: "hidden",
-    clip: "rect(0 0 0 0)",
-    whiteSpace: "nowrap",
-} as const;

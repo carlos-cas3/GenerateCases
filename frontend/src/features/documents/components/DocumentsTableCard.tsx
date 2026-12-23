@@ -2,18 +2,8 @@ import type { ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
-import Skeleton from "@mui/material/Skeleton";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TablePagination from "@mui/material/TablePagination";
-import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -23,13 +13,15 @@ import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { DataTable } from "@/shared/components/DataTable";
+import type { DataTableColumn } from "@/shared/components/DataTable";
+import { RowActionButton } from "@/shared/components/RowActionButton";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { formatFileSize } from "@/shared/utils/formatFileSize";
-import { placeholderKeys } from "@/shared/utils/listKeys";
+import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { FILE_TYPE_LABEL, PAGE_SIZE_OPTIONS } from "../constants";
 import type { PageSize } from "../constants";
 import type { DocumentRecord } from "../types";
-import { getActionTargets, isMultiSelection } from "../utils/selection";
 import { DocumentTypeIcon } from "./DocumentTypeIcon";
 
 export interface DocumentsTableCardProps {
@@ -74,55 +66,79 @@ export interface DocumentsTableCardProps {
     sx?: SxProps<Theme>;
 }
 
-const COLUMN_COUNT = 6; // checkbox + documento, tipo, tamaño, subido + acciones
+const numericCell = { fontVariantNumeric: "tabular-nums" } as const;
 
-interface ActionButtonProps {
-    label: string;
-    ariaLabel: string;
-    icon: ReactNode;
-    onClick: () => void;
-    disabled?: boolean;
-    /** Tooltip cuando está deshabilitado (si no, se mantiene `label`). */
-    disabledReason?: string;
-    /** Verde = ver, azul = descargar, rojo = eliminar. */
-    color?: "default" | "primary" | "success" | "error";
-}
+const COLUMNS: DataTableColumn<DocumentRecord>[] = [
+    {
+        key: "document",
+        header: "Documento",
+        cellSx: { maxWidth: 360 },
+        cell: (document) => (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                <DocumentTypeIcon fileType={document.fileType} />
+                <Tooltip title={document.filename}>
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            fontWeight: 500,
+                            minWidth: 0,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                        }}
+                    >
+                        {document.filename}
+                    </Typography>
+                </Tooltip>
+            </Box>
+        ),
+    },
+    {
+        key: "type",
+        header: "Tipo",
+        cell: (document) => (
+            <Chip
+                size="small"
+                variant="outlined"
+                label={FILE_TYPE_LABEL[document.fileType]}
+                sx={{ minWidth: 52 }}
+            />
+        ),
+    },
+    {
+        key: "size",
+        header: "Tamaño",
+        align: "right",
+        cellSx: { whiteSpace: "nowrap", ...numericCell },
+        cell: (document) => formatFileSize(document.sizeBytes),
+    },
+    {
+        key: "uploadedAt",
+        header: "Subido",
+        headerSx: { whiteSpace: "nowrap" },
+        cellSx: { whiteSpace: "nowrap" },
+        cell: (document) => formatDateTime(document.uploadedAt),
+    },
+];
 
-function ActionButton({ label, ariaLabel, icon, onClick, disabled = false, disabledReason, color }: ActionButtonProps) {
+/** Contenido de la fila vacía de la tabla. */
+function emptyContent(icon: ReactNode, text: string, action?: ReactNode) {
     return (
-        // describeChild: el tooltip describe; el nombre accesible es el aria-label (incluye el archivo).
-        <Tooltip title={disabled && disabledReason ? disabledReason : label} describeChild>
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <IconButton size="small" color={color} aria-label={ariaLabel} disabled={disabled} onClick={onClick}>
-                    {icon}
-                </IconButton>
-            </span>
-        </Tooltip>
-    );
-}
-
-function EmptyState({ icon, text, action }: { icon: ReactNode; text: string; action?: ReactNode }) {
-    return (
-        <TableRow>
-            <TableCell colSpan={COLUMN_COUNT} sx={{ border: 0 }}>
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: 1,
-                        py: 5,
-                        textAlign: "center",
-                        color: "text.secondary",
-                    }}
-                >
-                    {icon}
-                    <Typography variant="body2">{text}</Typography>
-                    {action}
-                </Box>
-            </TableCell>
-        </TableRow>
+        <Box
+            sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 1,
+                py: 5,
+                textAlign: "center",
+                color: "text.secondary",
+            }}
+        >
+            {icon}
+            <Typography variant="body2">{text}</Typography>
+            {action}
+        </Box>
     );
 }
 
@@ -158,6 +174,88 @@ export function DocumentsTableCard({
     // Mientras hay una descarga en curso, los demás botones Descargar quedan deshabilitados (gris),
     // igual que la guarda `busy` del hook que ignora un segundo clic: el clic no puede "desaparecer".
     const downloadInProgress = downloadingIds.length > 0;
+
+    const renderActions = (document: DocumentRecord) => {
+        const actionTargets = getActionTargets(document, selected);
+        const isBatch = actionTargets.length > 1;
+        const downloading = downloadingIds.includes(document.id);
+        return (
+            <>
+                <RowActionButton
+                    label="Vista previa"
+                    ariaLabel={`Ver vista previa de ${document.filename}`}
+                    icon={<VisibilityOutlinedIcon fontSize="small" />}
+                    color="success"
+                    disabled={multiSelection}
+                    disabledReason="Disponible solo con un documento a la vez"
+                    onClick={() => onPreviewRequest(document)}
+                />
+                <RowActionButton
+                    label={
+                        downloading
+                            ? "Descargando…"
+                            : isBatch
+                              ? `Descargar ${actionTargets.length} seleccionados`
+                              : "Descargar"
+                    }
+                    ariaLabel={
+                        downloading
+                            ? `Descargando ${document.filename}`
+                            : isBatch
+                              ? `Descargar los ${actionTargets.length} documentos seleccionados`
+                              : `Descargar ${document.filename}`
+                    }
+                    icon={
+                        downloading ? (
+                            <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
+                        ) : (
+                            <FileDownloadOutlinedIcon fontSize="small" />
+                        )
+                    }
+                    color="primary"
+                    disabled={downloadInProgress}
+                    disabledReason={downloading ? undefined : "Hay una descarga en curso"}
+                    onClick={() => onDownloadRequest(actionTargets)}
+                />
+                <RowActionButton
+                    label={isBatch ? `Eliminar ${actionTargets.length} seleccionados` : "Eliminar"}
+                    ariaLabel={
+                        isBatch
+                            ? `Eliminar los ${actionTargets.length} documentos seleccionados`
+                            : `Eliminar ${document.filename}`
+                    }
+                    icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+                    color="error"
+                    onClick={() => onDeleteRequest(actionTargets)}
+                />
+            </>
+        );
+    };
+
+    const renderEmpty = () => {
+        if (loadedCount === 0) {
+            return emptyContent(
+                <FolderOpenOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />,
+                "Aún no hay documentos subidos.",
+                onCreateGeneration && (
+                    <Button size="small" variant="contained" onClick={onCreateGeneration}>
+                        Ir a Nueva generación
+                    </Button>
+                ),
+            );
+        }
+        // Con coincidencias en otra página no hay fila vacía.
+        if (filteredCount > 0) return undefined;
+        return emptyContent(
+            <SearchOffOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />,
+            "No se encontraron documentos con los filtros aplicados.",
+            hasActiveFilters && (
+                <Button size="small" onClick={onClearFilters}>
+                    Limpiar filtros
+                </Button>
+            ),
+        );
+    };
 
     return (
         <BaseCard
@@ -201,206 +299,45 @@ export function DocumentsTableCard({
                         </Alert>
                     )}
 
-                    <TableContainer sx={{ overflowX: "auto" }}>
-                        <Table size="medium" aria-label="Documentos" sx={{ minWidth: 760 }}>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell padding="checkbox">
-                                        <Checkbox
-                                            checked={allPageSelected}
-                                            indeterminate={pageSelectedCount > 0 && !allPageSelected}
-                                            disabled={isLoading || rows.length === 0}
-                                            onChange={() => onTogglePage(rows, !allPageSelected)}
-                                            slotProps={{
-                                                input: {
-                                                    "aria-label": "Seleccionar todos los documentos de la página",
-                                                },
-                                            }}
-                                        />
-                                    </TableCell>
-                                    <TableCell sx={{ fontWeight: 600 }}>Documento</TableCell>
-                                    <TableCell sx={{ fontWeight: 600 }}>Tipo</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 600 }}>
-                                        Tamaño
-                                    </TableCell>
-                                    <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>Subido</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 600 }}>
-                                        Acciones
-                                    </TableCell>
-                                </TableRow>
-                            </TableHead>
-
-                            <TableBody>
-                                {isLoading &&
-                                    placeholderKeys(pageSize, "document-row").map((rowKey) => (
-                                        <TableRow key={rowKey} aria-busy="true">
-                                            {placeholderKeys(COLUMN_COUNT, "document-col").map(
-                                                (colKey, j) => (
-                                                    <TableCell key={colKey}>
-                                                        <Skeleton width={j === 0 ? 24 : "80%"} />
-                                                    </TableCell>
-                                                ),
-                                            )}
-                                        </TableRow>
-                                    ))}
-
-                                {!isLoading && loadedCount === 0 && (
-                                    <EmptyState
-                                        icon={<FolderOpenOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />}
-                                        text="Aún no hay documentos subidos."
-                                        action={
-                                            onCreateGeneration && (
-                                                <Button size="small" variant="contained" onClick={onCreateGeneration}>
-                                                    Ir a Nueva generación
-                                                </Button>
-                                            )
-                                        }
-                                    />
-                                )}
-
-                                {!isLoading && loadedCount > 0 && filteredCount === 0 && (
-                                    <EmptyState
-                                        icon={<SearchOffOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />}
-                                        text="No se encontraron documentos con los filtros aplicados."
-                                        action={
-                                            hasActiveFilters && (
-                                                <Button size="small" onClick={onClearFilters}>
-                                                    Limpiar filtros
-                                                </Button>
-                                            )
-                                        }
-                                    />
-                                )}
-
-                                {!isLoading &&
-                                    rows.map((document) => {
-                                        const checked = isSelected(document);
-                                        const actionTargets = getActionTargets(document, selected);
-                                        const isBatch = actionTargets.length > 1;
-                                        const downloading = downloadingIds.includes(document.id);
-                                        return (
-                                            <TableRow key={document.id} hover selected={checked}>
-                                                <TableCell padding="checkbox">
-                                                    <Checkbox
-                                                        checked={checked}
-                                                        onChange={() => onToggleSelect(document)}
-                                                        slotProps={{
-                                                            input: { "aria-label": `Seleccionar ${document.filename}` },
-                                                        }}
-                                                    />
-                                                </TableCell>
-                                                <TableCell sx={{ maxWidth: 360 }}>
-                                                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                                                        <DocumentTypeIcon fileType={document.fileType} />
-                                                        <Tooltip title={document.filename}>
-                                                            <Typography
-                                                                variant="body2"
-                                                                sx={{
-                                                                    fontWeight: 500,
-                                                                    minWidth: 0,
-                                                                    overflow: "hidden",
-                                                                    textOverflow: "ellipsis",
-                                                                    whiteSpace: "nowrap",
-                                                                }}
-                                                            >
-                                                                {document.filename}
-                                                            </Typography>
-                                                        </Tooltip>
-                                                    </Box>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Chip
-                                                        size="small"
-                                                        variant="outlined"
-                                                        label={FILE_TYPE_LABEL[document.fileType]}
-                                                        sx={{ minWidth: 52 }}
-                                                    />
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ whiteSpace: "nowrap", ...numericCell }}>
-                                                    {formatFileSize(document.sizeBytes)}
-                                                </TableCell>
-                                                <TableCell sx={{ whiteSpace: "nowrap" }}>
-                                                    {formatDateTime(document.uploadedAt)}
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                                                    <Box
-                                                        role="group"
-                                                        aria-label={`Acciones de ${document.filename}`}
-                                                        sx={{ display: "inline-flex", gap: 0.5 }}
-                                                    >
-                                                        <ActionButton
-                                                            label="Vista previa"
-                                                            ariaLabel={`Ver vista previa de ${document.filename}`}
-                                                            icon={<VisibilityOutlinedIcon fontSize="small" />}
-                                                            color="success"
-                                                            disabled={multiSelection}
-                                                            disabledReason="Disponible solo con un documento a la vez"
-                                                            onClick={() => onPreviewRequest(document)}
-                                                        />
-                                                        <ActionButton
-                                                            label={
-                                                                downloading
-                                                                    ? "Descargando…"
-                                                                    : isBatch
-                                                                      ? `Descargar ${actionTargets.length} seleccionados`
-                                                                      : "Descargar"
-                                                            }
-                                                            ariaLabel={
-                                                                downloading
-                                                                    ? `Descargando ${document.filename}`
-                                                                    : isBatch
-                                                                      ? `Descargar los ${actionTargets.length} documentos seleccionados`
-                                                                      : `Descargar ${document.filename}`
-                                                            }
-                                                            icon={
-                                                                downloading ? (
-                                                                    <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
-                                                                ) : (
-                                                                    <FileDownloadOutlinedIcon fontSize="small" />
-                                                                )
-                                                            }
-                                                            color="primary"
-                                                            disabled={downloadInProgress}
-                                                            disabledReason={downloading ? undefined : "Hay una descarga en curso"}
-                                                            onClick={() => onDownloadRequest(actionTargets)}
-                                                        />
-                                                        <ActionButton
-                                                            label={isBatch ? `Eliminar ${actionTargets.length} seleccionados` : "Eliminar"}
-                                                            ariaLabel={
-                                                                isBatch
-                                                                    ? `Eliminar los ${actionTargets.length} documentos seleccionados`
-                                                                    : `Eliminar ${document.filename}`
-                                                            }
-                                                            icon={<DeleteOutlineRoundedIcon fontSize="small" />}
-                                                            color="error"
-                                                            onClick={() => onDeleteRequest(actionTargets)}
-                                                        />
-                                                    </Box>
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-
-                    {!isLoading && filteredCount > 0 && (
-                        <TablePagination
-                            component="div"
-                            count={filteredCount}
-                            page={page}
-                            rowsPerPage={pageSize}
-                            rowsPerPageOptions={[...PAGE_SIZE_OPTIONS]}
-                            onPageChange={(_, next) => onPageChange(next)}
-                            onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value) as PageSize)}
-                            labelRowsPerPage="Filas por página"
-                            labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
-                        />
-                    )}
+                    <DataTable
+                        ariaLabel="Documentos"
+                        minWidth={760}
+                        rows={rows}
+                        columns={COLUMNS}
+                        isLoading={isLoading}
+                        skeletonRows={pageSize}
+                        empty={renderEmpty()}
+                        selection={{
+                            selected,
+                            onToggle: onToggleSelect,
+                            getLabel: (document) => `Seleccionar ${document.filename}`,
+                            headerCheckbox: {
+                                checked: allPageSelected,
+                                indeterminate: pageSelectedCount > 0 && !allPageSelected,
+                                disabled: isLoading || rows.length === 0,
+                                onChange: () => onTogglePage(rows, !allPageSelected),
+                                ariaLabel: "Seleccionar todos los documentos de la página",
+                            },
+                        }}
+                        actions={{
+                            render: renderActions,
+                            ariaLabel: (document) => `Acciones de ${document.filename}`,
+                        }}
+                        pagination={
+                            !isLoading && filteredCount > 0
+                                ? {
+                                      count: filteredCount,
+                                      page,
+                                      pageSize,
+                                      rowsPerPageOptions: PAGE_SIZE_OPTIONS,
+                                      onPageChange,
+                                      onPageSizeChange: (size) => onPageSizeChange(size as PageSize),
+                                  }
+                                : undefined
+                        }
+                    />
                 </>
             )}
         </BaseCard>
     );
 }
-
-const numericCell = { fontVariantNumeric: "tabular-nums" } as const;

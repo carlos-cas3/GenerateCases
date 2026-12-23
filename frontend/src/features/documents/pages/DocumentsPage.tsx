@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
+import { useIdSelection } from "@/shared/hooks/useIdSelection";
 import { normalize } from "@/shared/utils/textSearch";
 import { ConfirmDeleteDocumentDialog } from "../components/ConfirmDeleteDocumentDialog";
 import type { DeleteDialogError } from "../components/ConfirmDeleteDocumentDialog";
@@ -88,23 +89,10 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
     const clearFilters = () => changeFilters(DEFAULT_DOCUMENT_FILTERS);
 
     // ---- Selección por ids (sobrevive a filtros y página; se deriva de la lista vigente) ----
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const selected = useMemo(
-        () => documents.filter((d) => selectedIds.includes(d.id)),
-        [documents, selectedIds],
-    );
-    const toggleSelect = (document: DocumentRecord) =>
-        setSelectedIds((ids) =>
-            ids.includes(document.id) ? ids.filter((id) => id !== document.id) : [...ids, document.id],
-        );
-    const togglePage = (pageRows: DocumentRecord[], select: boolean) => {
-        const pageIds = pageRows.map((d) => d.id);
-        setSelectedIds((ids) =>
-            select
-                ? [...ids, ...pageIds.filter((id) => !ids.includes(id))]
-                : ids.filter((id) => !pageIds.includes(id)),
-        );
-    };
+    const selection = useIdSelection(documents);
+    const toggleSelect = (document: DocumentRecord) => selection.toggle(document.id);
+    const togglePage = (pageRows: DocumentRecord[], select: boolean) =>
+        selection.toggleMany(pageRows.map((d) => d.id), select);
 
     const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -172,7 +160,7 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
         try {
             const attempted = deleteTargets.length;
             const { deletedIds, failed } = await removeDocuments(deleteTargets);
-            setSelectedIds((ids) => ids.filter((id) => !deletedIds.includes(id)));
+            selection.toggleMany(deletedIds, false);
             if (failed.length === 0) {
                 setDeleteOpen(false);
                 setNotice({
@@ -221,10 +209,10 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                         setPageSize(size);
                         setPage(0);
                     }}
-                    selected={selected}
+                    selected={selection.selected}
                     onToggleSelect={toggleSelect}
                     onTogglePage={togglePage}
-                    onClearSelection={() => setSelectedIds([])}
+                    onClearSelection={selection.clear}
                     onDownloadRequest={requestDownload}
                     onDeleteRequest={requestDelete}
                     onPreviewRequest={requestPreview}
