@@ -1,10 +1,10 @@
 # Issue d-19 — Base compartida de selección y acciones de fila para las tres tablas
 
-> **Estado:** 🟡 implementado (2026-12-23, rama `issue_d-19`); pendiente de revisión y cierre del
-> responsable. Evidencia en §13.
-> **Rama:** este .md vive en `docs/issue-d-19`, empujada a `origin/docs/issue-d-19`
-> (base `main` `34b53c8`, 2026-12-22). El .md se mergea primero a `main`; la implementación
-> parte de `origin/main` en rama nueva (o de esta rama si el PR aún no está mergeado).
+> **Estado:** ✅ cerrado (2026-12-23): revisión conforme y prueba manual del responsable en
+> local sobre la rama. Evidencia en §13.
+> **Rama:** el .md se mergeó a `main` (PR #158) y la implementación vive en `issue_d-19`,
+> empujada a `origin/issue_d-19` (base `main` `99a944e`, PR #160). Al mergear, main recibe
+> código, tests y este .md cerrado.
 > **Numeración:** d-19. **NO consume** d-15, d-16, d-17 ni d-18 (redactados en la rama
 > `docs/issues-d-15-a-d-18`, PR #157, pendientes de implementar); el siguiente libre es d-20.
 > Comprobado el 2026-12-22 en todas las ramas remotas (`git ls-tree --name-only
@@ -632,8 +632,9 @@ Casos mínimos de los tests nuevos:
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-19` (base `main` `99a944e`), código y
-.md en el mismo commit. Falta la revisión del responsable, que es quien cierra (✅).
+**Estado:** ✅ cerrado el 2026-12-23. Implementación en la rama `issue_d-19` (base `main`
+`99a944e`), código y este .md en el mismo commit; revisión y prueba manual del responsable
+en local conformes; evidencia abajo y en «Revisión y cierre».
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -880,3 +881,26 @@ puntero.
 No se recorrieron en el navegador los tooltips de «Cancelando…», «Eliminando…» ni los de descarga
 en curso: su texto sigue el mapeo de §5.3 y se revisó en el código, pero ningún test lo comprueba
 de forma explícita (los tests sí cubren botones deshabilitados y `aria-label` en esos estados).
+
+### 13.4 Revisión y cierre
+
+**Revisión (2026-12-23):** sobre la rama `issue_d-19` (`3575a88`), en copia limpia fuera de
+OneDrive (el `tsc` nativo 7 omite en esta máquina los archivos marcados `ReparsePoint` de
+OneDrive; no es del commit).
+
+- `git show --stat 3575a88`: 17 archivos, exactamente la tabla §6; nada del «No se toca»; sin
+  dependencias nuevas (`package.json` intacto).
+- `verify_refs.py` y `verify_refs_basenames.py`: sin fallos (solo los 3 NOFILE esperados de los
+  `selection.ts` movidos; 14/14 basenames resueltos).
+- `npm run lint` OK; `npm run build` OK (854 módulos; mismos chunks y hashes que §13.2);
+  `npm run test -- --maxWorkers=3`: 72 archivos / 597 tests verdes;
+  `npm run test:coverage -- --maxWorkers=3`: 98.68 / 96.58 / 98.74 / 99.27 (umbrales 95/90/95/95
+  intactos; única diferencia con §13.2: +0.05 pp en ramas por la corrida);
+  `npm run perf:check`: 218.9 kB gzip inicial, dentro del presupuesto.
+- Código: mismo DOM, textos, `aria-label`, tooltips, colores y estados; la limpieza de selección
+  al borrar es equivalente (`toggleMany(..., false)`); `useIdSelection` deriva `selected` igual y
+  conserva referencias.
+
+**Prueba manual:** el responsable probó en local sobre la rama `issue_d-19` (Documentos,
+Resultados e Historial: selección, contador, acciones de fila, bloqueos con 2+ y tooltips) y
+quedó conforme (2026-12-23). PR #160 abierto, fast-forward sobre `main`; queda su merge.
