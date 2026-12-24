@@ -108,8 +108,8 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (d-19 y d-20 no tocan los 
 ## 3. Objetivos medibles
 
 1. Existe una función pura `nextAvailableFilename(name, existingNames)` que devuelve el mismo
-   nombre si está libre o `stem (k)ext` con el menor `k ≥ 1` libre; compara sin distinguir
-   mayúsculas/minúsculas y conserva la extensión.
+   nombre si está libre o `stem (k)ext` con el menor `k ≥ 1` libre; compara distinguiendo
+   mayúsculas/minúsculas (O-4, decisión del responsable del 2026-12-23) y conserva la extensión.
 2. Antes de subir, el frontend obtiene **todos** los nombres existentes paginando
    `GET /documents?limit=100&offset=…` hasta `pagination.total` (con corte si una página viene
    vacía), con el mismo `AbortSignal` de la subida.
@@ -158,14 +158,16 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (d-19 y d-20 no tocan los 
 ```ts
 /**
  * Devuelve `name` si no existe en `existing`; si existe, el menor `stem (k)ext` (k = 1, 2, …)
- * libre. Compara sin distinguir mayúsculas/minúsculas; conserva la extensión tras el último
+ * libre. La comparación distingue mayúsculas/minúsculas; conserva la extensión tras el último
  * punto y no toca el nombre si no hay colisión.
  */
 export function nextAvailableFilename(name: string, existing: Iterable<string>): string
 ```
 
-- Normalización para comparar: `trim()` y `toLowerCase()` de ambos lados (no quitar acentos ni
-  normalizar Unicode: «Acta.pdf» y «acta.pdf» colisionan; «acta.pdf» y «actá.pdf» no).
+- Normalización para comparar (O-4, cerrada el 2026-12-23 por el responsable como sensible a
+  mayúsculas): `trim()` de ambos lados y comparación que distingue mayúsculas/minúsculas
+  («Acta.pdf» y «acta.pdf» no colisionan); no se quitan acentos ni se normaliza Unicode
+  («acta.pdf» y «actá.pdf» tampoco colisionan).
 - `stem`/`ext`: separar en el **último** punto (`"acta.v2.docx"` → stem `"acta.v2"`, ext
   `".docx"`); si no hay punto o es inicial, ext vacía.
 - Candidatos: `name`, luego `${stem} (${k})${ext}` con `k = 1, 2, 3…` hasta el primero no
@@ -280,8 +282,9 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
     hueco intermedio (`informe.pdf`, `informe (2).pdf` existen) → `informe (1).pdf`;
   - extensión tras el último punto: `"acta.v2.docx"` → `"acta.v2 (1).docx"`;
   - nombre sin extensión: `"notas"` → `"notas (1)"`; extensión vacía no añade punto;
-  - mayúsculas/minúsculas: existe `"Historia.PDF"`, subir `"historia.pdf"` →
-    `"historia (1).pdf"` (conserva el nombre entrado);
+  - mayúsculas: existe `"Historia.PDF"`, subir `"historia.pdf"` → `"historia.pdf"` (no
+    colisionan; se conserva el nombre entrado); con `"Historia.PDF"` y `"Historia (1).PDF"`
+    existentes, subir `"Historia.PDF"` → `"Historia (2).PDF"`;
   - nombre que ya trae sufijo: existe `"informe (1).pdf"`, subir `"informe (1).pdf"` →
     `"informe (1) (1).pdf"`;
   - no muta la lista de existentes y es determinista.
@@ -315,9 +318,8 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
    archivo como `informe (1).pdf`.
 3. Subir un tercero `informe.pdf` → `informe (2).pdf`; si se borra el `(1)` y se sube otro →
    ocupa `informe (1).pdf` (menor hueco libre).
-4. Subir `Historia.PDF` existiendo `historia.pdf` → se guarda `Historia (1).PDF` o el nombre
-   con sufijo que corresponda según la comparación insensible; verificar que no se pisan en la
-   lista.
+4. Subir `Historia.PDF` existiendo `historia.pdf` → se guarda tal cual `Historia.PDF` (la
+   comparación distingue mayúsculas); subir otra vez `Historia.PDF` → `Historia (1).PDF`.
 5. Subir un archivo con nombre libre (p. ej. `otro.pdf`) → sin sufijo, sin llamadas extra
    visibles al usuario.
 6. Cortar la red antes de subir: la consulta de nombres falla, la subida intenta el nombre
@@ -359,10 +361,11 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
   ve en Documentos y en la generación. Alternativa: aviso breve «Se subió como «informe
   (1).pdf»» tras crear la generación; requiere propagar el nombre devuelto por el POST
   (`DocumentDto.filename`), que hoy `uploadDocument` descarta (`documentService.ts:22-25`).
-- **O-4 — Comparación de nombres.** Recomendado: `trim` + minúsculas (insensible a
-  mayúsculas), sin quitar acentos ni normalizar formas Unicode. Alternativa estricta:
-  sensible a mayúsculas; peor porque Windows/OneDrive ya tratan `Acta.pdf` y `acta.pdf` como
-  iguales y el usuario las vería duplicadas.
+- **O-4 — Comparación de nombres (cerrada por el responsable el 2026-12-23: estricta).**
+  Sensible a mayúsculas/minúsculas con `trim` de los extremos y sin quitar acentos ni
+  normalizar Unicode: «Acta.pdf» y «acta.pdf» no colisionan (se guardan tal cual); solo el
+  duplicado exacto recibe sufijo. En Windows/OneDrive ambos nombres se ven casi iguales en la
+  lista y, si se descargan a la misma carpeta del sistema, el segundo puede pedir confirmación.
 - **O-5 — Fallo de la consulta de nombres.** Recomendado: best-effort (subir con nombre
   original si falla el listado, sin bloquear la generación); alternativa estricta: abortar la
   subida si no se pueden leer los nombres (más seguro contra duplicados, peor UX y un fallo de
@@ -396,7 +399,7 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 - [x] `nextAvailableFilename` puro en `shared/utils` con tests de todos los casos de §7.1;
       libre → igual; colisión → `stem (1).ext`; siguientes → `(2)`, `(3)`…; extensión tras el
-      último punto; comparación sin mayúsculas.
+      último punto; comparación que distingue mayúsculas (ignora espacios en los extremos).
 - [x] `listDocumentFilenames` pagina `GET /documents?limit=100&offset=…` hasta `total`, corta
       con página vacía, respeta el `signal` y tiene tests.
 - [x] `generationService.uploadDocument` consulta, renombra el `File` si hay colisión y sube
@@ -442,9 +445,10 @@ Pendiente de revisión y cierre del responsable.
 ### 13.1 Contraste de §2 con el árbol vivo
 
 - `6c130b4` solo añade los .md de la serie sobre `8810ebc`: las referencias de §2 coinciden.
-- **O-1 a O-5** resueltas según lo recomendado: sufijo desde «(1)», composición en `generationService`,
-  sin aviso de renombrado, comparación sin mayúsculas ni espacios extremos y, si falla la consulta de
-  nombres, se sube con el nombre original.
+- **O-1 a O-3 y O-5** resueltas según lo recomendado: sufijo desde «(1)», composición en
+  `generationService`, sin aviso de renombrado y, si falla la consulta de nombres, se sube con el
+  nombre original. **O-4** la cerró el responsable el 2026-12-23 como sensible a mayúsculas (ver
+  «Revisión del agente y ajuste posterior» al final de §13).
 - **Límite conocido:** la comprobación es del cliente. Dos subidas simultáneas del mismo nombre, o una
   consulta fallida, pueden dejar duplicados; evitarlo del todo exigiría el backend.
 - `useStartGeneration` y su test no se tocaron: la firma no cambia.
@@ -662,3 +666,34 @@ con una **API simulada**, no contra el backend real. Queda para el responsable u
 8. **Consola:** sin errores. ✔
 
 Se probó con TXT; PDF y DOCX siguen el mismo camino. No se probó el corte de red completo.
+
+### 13.4 Revisión del agente y ajuste posterior (2026-12-23)
+
+**Revisión de cierre (agente, 2026-12-23):** diff de `7c3b4ab` acotado a §6 (6 archivos de código
++ este .md; «No se toca» con diff vacío), conducta cotejada con el código (paginado con
+`offset = filenames.length`, corte por página vacía o `total`, `AbortError` se propaga, fallo no
+abort sube el nombre original, único consumidor `useStartGeneration`) y suite reproducida en
+copia fuera de OneDrive con Node 24.22.1: `lint` exit 0; `build` 856 módulos con los mismos
+hashes que §13.2; `test -- --maxWorkers=3` 74 archivos / 640 tests; `test:coverage`
+98.71/96.59/98.77/99.29 (igual que §13.2); `perf:check` 219.2 kB gzip inicial.
+
+**Ajuste pedido por el responsable en la revisión (2026-12-23, O-4):** la comparación de nombres
+pasa a **distinguir mayúsculas/minúsculas** (alternativa estricta): con `informe.pdf` ya
+existente, subir `Informe.pdf` se guarda tal cual; solo el duplicado exacto recibe `(1)`, `(2)`…
+Se mantiene `trim` en los extremos y no se normalizan acentos. Cambian:
+
+| # | Archivo | Cambio |
+|---|---|---|
+| 1 | `frontend/src/shared/utils/nextAvailableFilename.ts` | `toComparable` queda en `trim()` (sin `toLowerCase`); comentarios actualizados. |
+| 2 | `frontend/src/shared/utils/nextAvailableFilename.test.ts` | Los 2 casos de mayúsculas: `historia.pdf` frente a `Historia.PDF` → sin sufijo; `Historia.PDF` con `Historia.PDF` y `Historia (1).PDF` → `Historia (2).PDF`. |
+| 3 | este .md | §3, §5.1, §7.1, §7.2 (punto 4), §8 (O-4 cerrada), §10 y §13.1 alineados. |
+
+Evidencia del árbol con el ajuste (sin commitear; el commit `7c3b4ab` y su tabla de §13.2 quedan
+como históricos del implementador): `npm run lint` exit 0 · `npm run build` 856 módulos,
+`generation-GzQ77eVx.js` (gzip 9.87) e `index-Bt0xCk1o.js` (gzip 12.75); el resto de chunks lazy
+cambia de hash por la cascada del chunk compartido · `npm run test -- --maxWorkers=3` 74 archivos
+/ 640 tests verdes · `npm run test:coverage -- --maxWorkers=3` 98.71 % sentencias / 96.59 % ramas
+/ 98.77 % funciones / 99.29 % líneas · `npm run perf:check` TOTAL inicial 219.2 kB gzip (186.5
+brotli), diferido más pesado `traceability-7r-Dk2UK.js` 147.8 kB gzip. El punto 3 de §13.3
+(«Mayúsculas: Informe.TXT → Informe (3).TXT») describe el comportamiento anterior al ajuste.
+

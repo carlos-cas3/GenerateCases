@@ -1,10 +1,10 @@
-/** Forma con la que se comparan los nombres: sin espacios en los extremos ni mayúsculas. */
-const toComparable = (name: string) => name.trim().toLowerCase();
+/** Forma con la que se comparan los nombres: sin espacios en los extremos; distingue mayúsculas. */
+const toComparable = (name: string) => name.trim();
 
 /**
  * Devuelve `name` si no existe en `existing`; si existe, el menor `stem (k)ext` (k = 1, 2, …)
- * libre. Compara sin distinguir mayúsculas/minúsculas; conserva la extensión tras el último
- * punto y no toca el nombre si no hay colisión.
+ * libre. La comparación distingue mayúsculas/minúsculas («Acta.pdf» y «acta.pdf» no chocan);
+ * conserva la extensión tras el último punto y no toca el nombre si no hay colisión.
  */
 export function nextAvailableFilename(name: string, existing: Iterable<string>): string {
     const taken = new Set(Array.from(existing, toComparable));
