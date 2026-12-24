@@ -1,22 +1,29 @@
-# Issue d-14 — Atajos de teclado nativos de la SPA y panel de ayuda (`?`)
+# Issue d-14 — Atajos de teclado nativos de la SPA, panel de ayuda (`?`) y vista «Ajustes»
 
-> **Estado:** 🔲 redactado (2026-12-22; pendiente de implementar)
-> **Rama:** este .md vive en `issue_d-14`, empujada a `origin/issue_d-14` (base `main`
-> `f2aa847`, 2026-12-21). La implementación parte de esta rama (o de una nueva creada desde
-> ella) para que el .md y el código viajen juntos; `main` no se toca.
-> **Numeración:** d-14. **NO consume** d-15+ (pendientes de la serie). Comprobado el
-> 2026-12-22 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
-> frontend/docs/issues/`) y en GitHub (`gh issue list -R carlos-cas3/GenerateCases --state
-> all`): no existe d-14 ni otro issue de atajos de teclado. Relacionados en GitHub: ninguno
-> específico; el atajo `/` de la vista de Trazabilidad (d-10) se conserva sin regresión (§2.2).
+> **Estado:** 🔲 redactado (2026-12-22; actualizado el 2026-12-24 con las decisiones del
+> responsable; pendiente de implementar)
+> **Rama:** este `.md` vive en la rama `issue_d-14` (base `origin/main` `4da4e09`,
+> 2026-12-24), empujada a `origin/issue_d-14` con la PR #170 (solo de documentación) → `main`,
+> y se mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
+> creada desde `main` una vez mergeada la PR de docs (el nombre queda libre al borrarse la
+> rama del PR). Detalle en §7.3.
+> **Numeración:** d-14. **NO consume** d-15+ (pendientes de la serie); el siguiente libre es
+> d-23. Comprobado el 2026-12-24 en todas las ramas remotas (`git ls-tree --name-only
+> origin/<rama> frontend/docs/issues/`; hoy el remoto solo tiene `origin/main` y
+> `origin/issue_d-22`) y en GitHub (`gh issue list -R carlos-cas3/GenerateCases --state
+> all`): no existe otro issue de atajos de teclado. Relacionados en GitHub: ninguno
+> específico; el atajo `/` de la vista de Trazabilidad (d-10) se conserva sin regresión (§2.2)
+> y no se amplía la accesibilidad de esa vista (D-8).
 > **Prioridad:** media · **Depende de:** nada funcional (se apoya en `NAV_ITEMS`, `ROUTES`,
-> `AppShell` y el router ya existentes) · **Tipo:** frontend (sistema de atajos de teclado,
-> panel de ayuda y tests); sin backend, sin contrato, sin dependencias nuevas
-> **Nota de uso:** §2 y §5 son la recolección hecha al redactar, con refs verificadas sobre
-> `main` (`f2aa847`) el 2026-12-22. Quien implementa contrasta §2 con el árbol vivo antes de
-> tocar; si algo no coincide (p. ej. cambian `NAV_ITEMS` o las rutas), lo anota en §13 y lo
-> consulta, no lo corrige en silencio. Sin sistema de fases (convención del frontend,
-> 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
+> `AppShell`, `SettingsPage`/`SettingsRoute` y el router ya existentes) · **Tipo:** frontend
+> (sistema de atajos de teclado, panel de ayuda, vista «Ajustes» con «Acceso» y
+> «Preferencias», almacén de preferencias del navegador y tests); sin backend, sin contrato,
+> sin dependencias nuevas
+> **Nota de uso:** §2 y §5 son la recolección hecha al redactar, refrescada y verificada
+> sobre `main` (`4da4e09`) el 2026-12-24. Quien implementa contrasta §2 con el árbol vivo
+> antes de tocar; si algo no coincide (p. ej. cambian `NAV_ITEMS` o las rutas), lo anota en
+> §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases (convención del
+> frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
 > **Decisiones del responsable fijadas (2026-12-22):** D-1 atajos nativos de la SPA (sin
 > extensión ni librería de hotkeys); D-2 `?` (Shift+/) abre un panel de ayuda con la lista
 > de atajos, al estilo de la documentación; D-3 convivencia con Vimium (no depender de la
@@ -24,6 +31,22 @@
 > panel de ayuda lleva un interruptor manual «Atajos de la página» (activado por defecto,
 > persistido en `localStorage`) para desactivar o reactivar todos los atajos del sitio. El
 > atajo `/` de la vista de Trazabilidad (d-10) se conserva sin regresión.
+> **Decisiones del responsable fijadas (2026-12-24):** D-5 la vista hoy titulada
+> «Configuración» se llama «Ajustes» en todos los textos visibles (título, tooltip,
+> aria-label, ayuda y referencias de la SPA); la URL `/settings` y los nombres internos de
+> archivos/rutas no cambian, para no romper enlaces guardados. «Ajustes» se organiza en dos
+> columnas: «Acceso» (la clave de acceso actual, con su comportamiento intacto) y
+> «Preferencias» (donde vive el interruptor «Atajos de la página», el mismo del panel de
+> ayuda). D-6 las preferencias se guardan en el navegador (`localStorage`) con el mismo
+> patrón tolerante a fallos que la clave de acceso, en un almacén separado del token (la
+> clave nunca entra en las preferencias). D-7 el mapa de teclas sigue el uso convencional
+> de los sitios de documentación (para que lo aprendido sea transferible): `?` ayuda,
+> `Ctrl/Cmd+/` ayuda alternativa, `Alt+1`…`Alt+4` vistas, `Alt+5` Ajustes, `Alt+/` búsqueda
+> de la vista y `/` en Trazabilidad; nada de letras sueltas ni secuencias `g`+letra que
+> peleen con Vimium. D-8 la accesibilidad por teclado del grafo de Trazabilidad (foco entre
+> nodos, grupos, minimapa) queda fuera: se decide cuando se cierre la presentación de los
+> resultados; no se toca esa vista salvo el registro del `/` existente en el sistema de
+> atajos para que respete el interruptor.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -42,10 +65,18 @@ O-9) que guarda el interruptor manual para activar o desactivar los atajos del s
 este navegador (D-4), y tests en vitest. Los atajos de navegación usan `NAV_ITEMS` y
 `ROUTES` como fuente
 única y llevan modificador (`Alt+1..5`), salvo `?`, para no chocar con Vimium ni con la
-escritura. No se detecta ninguna extensión: el responsable descartó esa vía (una página no
-puede saber de forma fiable qué extensiones tiene el navegador; §5.5) y prefirió un
-interruptor de encendido/apagado. No cambia el backend ni la lógica de las vistas; todas
+escritura (D-7). No se detecta ninguna extensión: el responsable descartó esa vía (una
+página no puede saber de forma fiable qué extensiones tiene el navegador; §5.5) y prefirió
+un interruptor de encendido/apagado. No cambia el backend ni la lógica de las vistas; todas
 las acciones siguen disponibles con ratón y teclado estándar.
+
+Además, la vista hoy llamada «Configuración» pasa a titularse **«Ajustes»** en los textos
+visibles (la URL `/settings` no cambia, D-5) y se divide en dos columnas: **«Acceso»** (la
+clave de acceso actual, sin cambios de comportamiento) y **«Preferencias»**, donde vive el
+mismo interruptor «Atajos de la página» que el panel de ayuda; las preferencias se guardan
+en el navegador con el mismo patrón que la clave, en almacén separado (D-6, O-9). La
+accesibilidad por teclado del grafo de Trazabilidad queda fuera de este issue (D-8): solo se
+integra su atajo `/` existente para que respete el interruptor.
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
@@ -58,13 +89,15 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
   `/documents`, `/settings`.
 - `NAV_ITEMS` (`frontend/src/app/navigation.tsx:9-34`) define las cuatro opciones del
   topbar: Nueva generación, Historial de generaciones, Resultados y Documentos.
-  Configuración **no** está en `NAV_ITEMS`: es un `IconButton` aparte en `AppShell`
-  (`frontend/src/app/AppShell.tsx:83-91`).
+  La vista de Configuración (nombre visible que este issue cambia a «Ajustes», D-5) **no**
+  está en `NAV_ITEMS`: es un `IconButton` aparte en `AppShell`
+  (`frontend/src/app/AppShell.tsx:83-91`, Tooltip y `aria-label` «Configuración»).
 - `AppShell` (`AppShell.tsx:48-97`) es la ruta «layout»: topbar + `Outlet`. `handleNavigate`
   (`:61-65`) busca el `href` en `NAV_ITEMS` y navega; el guard de acceso (`:67-74`) monta
-  `AccessCheck` en `checking`, redirige a Configuración si `status === "needs_token"` y no
-  se está ya en `/settings`, y en el resto monta `Outlet`. El layout se renderiza con
-  `AppLayout` (`:76-96`) y sus `actions` llevan el botón de Configuración.
+  `AccessCheck` en `checking`, redirige a Configuración (→ «Ajustes», D-5) si
+  `status === "needs_token"` y no se está ya en `/settings`, y en el resto monta `Outlet`.
+  El layout se renderiza con `AppLayout` (`:76-96`) y sus `actions` llevan el botón de esa
+  vista.
 - `AppLayout` (`frontend/src/components/layout/AppLayout.tsx:81-172`) pinta el topbar con
   la navegación (`:117-167`), el hueco de `actions` (`:170`) y el drawer móvil (`:174-228`).
 - `App` (`frontend/src/app/App.tsx:6-10`) monta `AppProviders` y `RouterProvider`. Los
@@ -127,6 +160,26 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
   `.tsx`; no mezclar exports de helpers y componentes en el mismo archivo.
 - **Idioma:** textos visibles, aria-labels y mensajes en español, como el resto de la SPA.
 
+### 2.5 Vista actual «Configuración» (pasa a «Ajustes», D-5/D-6)
+
+- `SettingsPage` (`frontend/src/features/settings/pages/SettingsPage.tsx:32-115`) es una
+  vista presentacional con props (`mode`, `notice`, `hasToken`, `onSubmit`, `onSignOut`,
+  `onSignedIn`): `Container maxWidth="sm"` (`:52`), H1 «Configuración» (`:54-56`), subtítulo
+  «Acceso a la API de esta instancia.» (`:57-59`) y un único `Paper` con el aviso de acceso
+  desactivado (`:63-65`) o el formulario de la clave (`:66-110`). No tiene preferencias ni
+  interruptores.
+- `SettingsRoute` (`frontend/src/app/SettingsRoute.tsx:6-22`) compone la vista con
+  `useAuth` y le pasa esas props; al entrar navega a `ROUTES.generation`. Al montarse dentro
+  de `AppShell` quedará dentro del router y del `ShortcutsProvider`.
+- El botón del topbar tiene Tooltip y `aria-label` «Configuración»
+  (`frontend/src/app/AppShell.tsx:83-91`); guard y comentarios usan ese nombre.
+- Tests que fijan el texto viejo: `SettingsPage.test.tsx:27-28` (H1 «Configuración» y
+  subtítulo) y `AppShell.test.tsx:66,131-135` (botón accesible «Configuración»);
+  `routes.test.tsx:328-370` prueba `SettingsRoute` con un `SettingsPage` sustituido y sin
+  `ShortcutsProvider`, así que al cablear la preferencia hay que actualizar esas pruebas.
+- README raíz (líneas 176, 236-240 y 316) y la captura `docs/img/captura-acceso-clave.png` hablan de
+  «Configuración» y de una sola columna: quedan fuera de este issue (§12).
+
 ## 3. Objetivos medibles
 
 1. En cualquier vista de la SPA (sin foco en campo de escritura y sin otro diálogo modal
@@ -134,9 +187,9 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
    (Navegación, Ayuda, Búsqueda) y cada tecla en `<kbd>`. Se cierra con `?` otra vez, con
    Escape, con el botón Cerrar o con clic fuera.
 2. Los atajos globales de navegación `Alt+1`…`Alt+5` llevan a Nueva generación, Historial
-   de generaciones, Resultados, Documentos y Configuración usando `ROUTES`/`NAV_ITEMS` (sin
-   URLs duplicadas) y respetan el guard de `AppShell`: con `checking` no navegan; con
-   `needs_token` no se sale de Configuración.
+   de generaciones, Resultados, Documentos y Ajustes (`/settings`) usando
+   `ROUTES`/`NAV_ITEMS` (sin URLs duplicadas) y respetan el guard de `AppShell`: con
+   `checking` no navegan; con `needs_token` no se sale de Ajustes.
 3. Existe un atajo con modificador para abrir el panel de ayuda, `Ctrl+/` (`Cmd+/` en
    macOS), que no colisiona con los mapeos por defecto de Vimium; el propio panel explica
    la convivencia con Vimium (§5.5).
@@ -153,8 +206,10 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
    panel y funciona con ratón y con teclado; no es la única vía (el atajo y el botón
    conviven).
 7. Tests nuevos en vitest cubren el matcher y las exclusiones, el panel, las preferencias
-   del navegador, la navegación y la búsqueda; los tests existentes (en particular
-   `SearchBar.test.tsx:181-210`) siguen en verde. `npm run lint`, `npm run build`,
+   del navegador, la navegación, la búsqueda y la vista «Ajustes»; los tests existentes que
+   afirman «Configuración» (`SettingsPage.test.tsx:27-28`, `AppShell.test.tsx:66,131-135`)
+   se actualizan a «Ajustes» y `routes.test.tsx:328-370` se ajusta al estado de atajos;
+   `SearchBar.test.tsx:181-210` sigue en verde. `npm run lint`, `npm run build`,
    `npm run test`, `npm run test:coverage` y `npm run perf:check` pasan.
 8. Sin dependencias nuevas (`package.json`/`package-lock.json` intactos), sin cambios de
    backend ni de contrato, sin errores de consola en la prueba manual.
@@ -164,6 +219,15 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
    sitio se ejecuta (incluidos `?`, `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de
    Trazabilidad); el botón del topbar sigue abriendo el panel (es un clic) y desde ahí se
    reactivan; con preferencia ausente o corrupta se asume activado sin errores de consola.
+   El mismo interruptor está en Ajustes → Preferencias y refleja el mismo estado: cambiar en
+   un sitio se ve en el otro sin recargar (D-5, D-6).
+10. La vista hoy «Configuración» se llama «Ajustes» (H1, Tooltip y `aria-label` del botón
+    del topbar; D-5) y conserva la URL `/settings`; muestra dos columnas, «Acceso» (los
+    mismos avisos, formulario y botones que hoy, sin cambios de comportamiento) y
+    «Preferencias» (interruptor «Atajos de la página» con estado «Activados»/«Desactivados»),
+    apiladas en pantallas estrechas. El título «Ajustes» y las dos columnas son visibles en
+    todos los modos de acceso (`disabled`, `needs_token`, `ready`). El token sigue en
+    `testgen.access_token` y las preferencias en su almacén separado (D-6).
 
 ## 4. Alcance
 
@@ -172,24 +236,37 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
 - Módulo nuevo de atajos del frontend (ubicación recomendada `frontend/src/app/shortcuts/`,
   ver O-2): catálogo/definición, utilidades puras de coincidencia y exclusión, provider
   con el listener global, hook de atajos de página, diálogo de ayuda y sus tests.
-- `AppShell`: montar el provider y añadir el botón de ayuda en `actions`.
+- `AppShell`: montar el provider, añadir el botón de ayuda en `actions` y renombrar a
+  «Ajustes» el Tooltip/`aria-label` del botón de la vista (D-5).
 - Módulo de preferencias del navegador (`frontend/src/shared/preferences/`, O-9) con la
-  preferencia `shortcutsEnabled` (por defecto activada) e interruptor «Atajos de la
-  página» en el panel de ayuda, cableado al provider y a `SearchBar` (D-4, §5.2 y §5.4).
+  preferencia `shortcutsEnabled` (por defecto activada); interruptor «Atajos de la página»
+  en el panel de ayuda y en la tarjeta «Preferencias» de Ajustes, ambos cableados al mismo
+  estado del provider y a `SearchBar` (D-4, D-6, §5.2, §5.4 y §5.7).
+- Vista «Ajustes» (antes «Configuración», misma ruta `/settings`): H1 y textos visibles con
+  el nombre nuevo y dos columnas «Acceso» (formulario actual intacto) y «Preferencias» (el
+  interruptor), apiladas en pantallas estrechas (D-5, §5.7).
 - Integración de la búsqueda: marcar los cuatro campos de búsqueda y registrar el atajo de
   foco (`Alt+/`); integrar `SearchBar` (Trazabilidad) con el registro común conservando `/`.
-- Tests vitest y actualización de este issue en sitio.
+- Tests vitest (nuevos y actualización de los que citan «Configuración») y actualización de
+  este issue en sitio.
 
 **Fuera (NO hacerlo aquí)**
 
 - Reasignación o personalización tecla por tecla (distinta del interruptor global de D-4),
-  paleta de comandos (`Ctrl+K` u otra), atajos de selección/edición en tablas, atajos para
-  descargar/cancelar/eliminar ni navegación por el grafo de Trazabilidad (§12).
+  paleta de comandos (`Ctrl+K` u otra), atajos de selección/edición en tablas y atajos para
+  descargar/cancelar/eliminar.
+- Accesibilidad por teclado del grafo de Trazabilidad (nodos, grupos, minimapa, foco de sus
+  paneles de detalle y huecos): fuera por D-8; se decide cuando se cierre la presentación
+  de resultados (§12). De esa vista solo se toca `SearchBar` para que su `/` existente
+  respete el interruptor.
 - Cualquier cambio en backend, API, `openapi.yaml`, `schema.sql` o despliegues.
 - Dependencias nuevas en `package.json`/`package-lock.json` (ni librerías de hotkeys ni
   iconos importados por el barril).
 - Cambiar rutas, `NAV_ITEMS` o el comportamiento actual de Escape de los diálogos, drawers
-  y paneles existentes; renombrar vistas o etiquetas.
+  y paneles existentes; renombrar otras vistas o etiquetas fuera del paso «Configuración» →
+  «Ajustes» (D-5). La URL `/settings` se conserva; no hay redirección.
+- Actualizar `README.md` o las capturas (hablan de «Configuración» y de una sola columna):
+  es documentación del repo y va aparte (§12).
 - Traducir textos a otro idioma. Detectar extensiones de mapeo (Vimium, Vimium C,
   Surfingkeys, Tridactyl u otras) o interactuar con ellas (DOM, `chrome-extension://`,
   heurísticas de teclado): no es fiable y queda excluido por D-4; la vía es el interruptor
@@ -218,7 +295,8 @@ Refs verificadas sobre `main` `f2aa847` el 2026-12-22.
   extensión. El panel de ayuda ofrece un interruptor manual para activar o desactivar los
   atajos del sitio en el navegador; con el interruptor apagado el listener no ejecuta nada
   (ni `?` ni `Ctrl/Cmd+/`), pero el botón del topbar sigue abriendo el panel para volver a
-  activarlos.
+  activarlos. El mismo interruptor está en Ajustes → Preferencias (D-5) y ambos comparten
+  el estado del provider (§5.7).
 
 Cómo se dispara, en corto: un `keydown` global comprueba primero si los atajos están
 activados (D-4); después, si el objetivo es editable, si hay un modal abierto y si
@@ -231,8 +309,8 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
 - `frontend/src/app/shortcuts/shortcuts.ts` (**NUEVO**, `.ts` puro, testeable sin React):
   - tipos del catálogo (`ShortcutGroup`, `ShortcutDefinition`, acción/contexto);
   - lista de atajos globales: los cuatro de navegación derivados de `NAV_ITEMS` en su orden
-    (Alt+1…Alt+4), Configuración (Alt+5), ayuda (`?` y Ctrl/Cmd+/), búsqueda de la vista
-    (`Alt+/`) y el `/` de Trazabilidad;
+    (Alt+1…Alt+4), Ajustes (Alt+5, ruta `/settings`; la ayuda lo llama «Ajustes»), ayuda
+    (`?` y Ctrl/Cmd+/), búsqueda de la vista (`Alt+/`) y el `/` de Trazabilidad;
   - helpers puros: `matchesShortcut(eventLike, shortcut)` (o normalización de evento),
     `isEditableTarget(element)`, `hasOpenModal(document)`, `isRepeat`/comprobación de
     `defaultPrevented`, y el matcher de `?` y de `Alt+…`/`Ctrl+…`. La preferencia de
@@ -255,9 +333,11 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
   listener global en `window` montado una vez con limpieza; resuelve la navegación con
   `NAV_ITEMS`/`ROUTES` y el guard de acceso. Lee `shortcutsEnabled` del módulo de
   preferencias (O-9) y lo guarda al cambiarlo; con `shortcutsEnabled === false` el listener
-  sale sin hacer nada (el botón del topbar y el propio interruptor del diálogo funcionan
-  porque son clics, no atajos).
-  Monta `ShortcutsHelpDialog` y expone el contexto a las vistas.
+  sale sin hacer nada (el botón del topbar y los interruptores del diálogo y de Ajustes
+  funcionan porque son clics, no atajos).
+  Monta `ShortcutsHelpDialog` y expone el contexto a las vistas: el propio diálogo y
+  `SettingsRoute` consumen `shortcutsEnabled`/`setShortcutsEnabled` de esta única fuente,
+  de modo que el interruptor de Ajustes y el del panel reflejan el mismo estado.
 - `frontend/src/app/shortcuts/ShortcutsHelpDialog.tsx` (**NUEVO**): diálogo MUI de ayuda
   (§5.4), con el interruptor «Atajos de la página» cableado al contexto.
 - `frontend/src/app/shortcuts/usePageShortcut.ts` (**NUEVO**): hook para que una vista
@@ -266,8 +346,16 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
 - `frontend/src/app/AppShell.tsx`: envuelve el contenido con `ShortcutsProvider` (dentro
   del router, que es donde viven `useNavigate` y `useLocation`) y añade a `actions`
   (`:82-92`) el `IconButton` de ayuda con `KeyboardOutlinedIcon` (o `KeyboardRounded`),
-  `aria-label="Atajos de teclado"` y Tooltip «Atajos de teclado (?)». No se reimplementa el
-  guard: los handlers de navegación usan el mismo `navigate` que el menú.
+  `aria-label="Atajos de teclado"` y Tooltip «Atajos de teclado (?)». El `IconButton` de la
+  vista pasa de Tooltip/`aria-label` «Configuración» a «Ajustes» (D-5). No se reimplementa
+  el guard: los handlers de navegación usan el mismo `navigate` que el menú.
+- `frontend/src/features/settings/pages/SettingsPage.tsx` y
+  `frontend/src/app/SettingsRoute.tsx` (modificados): H1 «Ajustes», dos columnas «Acceso» y
+  «Preferencias» (§5.7). `SettingsPage` sigue siendo presentacional: recibe
+  `shortcutsEnabled` y `onShortcutsChange` (props nuevas) desde `SettingsRoute`, que los
+  toma del contexto de `ShortcutsProvider` (o del hook de preferencias si se opta por un
+  store con suscriptores; O-9); el interruptor de Ajustes y el del panel de ayuda deben
+  compartir estado en caliente.
 - `frontend/src/app/shortcuts/index.ts` (opcional): barrel de la carpeta; no es necesario
   si las importaciones directas son cortas.
 - `SearchBar.tsx`: sustituir el listener propio por `usePageShortcut` conservando
@@ -278,7 +366,7 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
   `TextField` o en el `<input>` de `SearchBar`) y que el handler de `Alt+/` enfoque el
   primer `[data-shortcut-search]` visible (`.focus()`); sin coincidencia, no hace nada.
 
-### 5.3 Mapa de atajos recomendado (O-1: propuesta; el responsable no fijó las teclas)
+### 5.3 Mapa de atajos (D-7: convencional, para que sea transferible)
 
 | Grupo | Atajo | Acción | Notas |
 |---|---|---|---|
@@ -286,11 +374,16 @@ acción; si no, no toca el evento (el navegador o la extensión siguen con lo su
 | Navegación | `Alt+2` | Ir a Historial de generaciones (`/generations`) | derivado de `NAV_ITEMS[1]` |
 | Navegación | `Alt+3` | Ir a Resultados (`/results`) | derivado de `NAV_ITEMS[2]` |
 | Navegación | `Alt+4` | Ir a Documentos (`/documents`) | derivado de `NAV_ITEMS[3]` |
-| Navegación | `Alt+5` | Ir a Configuración (`/settings`) | botón de `AppShell`, fuera de `NAV_ITEMS` |
+| Navegación | `Alt+5` | Ir a Ajustes (`/settings`) | botón de `AppShell`, fuera de `NAV_ITEMS` |
 | Ayuda | `?` (Shift+/) | Abrir/cerrar «Atajos de teclado» | D-2; con Vimium puede capturarlo Vimium |
 | Ayuda | `Ctrl+/` (`Cmd+/` en macOS) | Abrir «Atajos de teclado» | alternativa con modificador para Vimium |
 | Búsqueda | `Alt+/` | Enfocar la búsqueda de la vista activa | en Trazabilidad, la búsqueda global |
 | Trazabilidad | `/` | Enfocar la búsqueda global de artefactos | comportamiento actual (d-10); no regresión |
+
+Mapa cerrado por D-7 (2026-12-24): son las teclas usuales en documentación y navegación por
+teclado (`?`, `/`, modificador + dígito) y las que no chocan con el navegador ni con
+Vimium; no se usan letras sueltas ni secuencias `g`+letra. Si en el futuro se cambia alguna
+tecla se actualiza el catálogo (la ayuda sale de él) y se prueba en los cuatro navegadores.
 
 Reglas de resolución:
 
@@ -312,8 +405,8 @@ Reglas de resolución:
   panel; si el modal abierto es el propio panel de ayuda, `?`, `Ctrl/Cmd+/` y Escape lo
   cierran (toggle). Escape se deja siempre al diálogo MUI correspondiente.
 - Guard de acceso: si `status === "checking"`, los atajos de navegación no hacen nada; con
-  `needs_token` el guard existente de `AppShell` (`AppShell.tsx:67-74`) redirige a
-  Configuración. No se duplica esa lógica.
+  `needs_token` el guard existente de `AppShell` (`AppShell.tsx:67-74`) redirige a Ajustes.
+  No se duplica esa lógica.
 - El listener se registra una sola vez al montar el provider y se retira al desmontar; los
   atajos de página se quitan al desmontar la vista.
 
@@ -339,7 +432,9 @@ Reglas de resolución:
   interruptor indica «Activados»/«Desactivados»; si está desactivado, una línea explica
   que el botón de teclado del topbar seguirá abriendo este panel para volver a activarlos.
   Solo se muestra el estado del interruptor; no hace falta Snackbar ni aviso adicional
-  (decisión del responsable: solo activar/desactivar).
+  (decisión del responsable: solo activar/desactivar). El mismo `Switch` con la etiqueta
+  «Atajos de la página» y los estados «Activados»/«Desactivados» está en Ajustes →
+  Preferencias (§5.7), cableado al mismo estado del provider.
 - Accesibilidad: `aria-labelledby` al título, ids con `useId()`, teclas sin `aria-hidden`,
   foco atrapado por MUI; el botón del topbar (`aria-label="Atajos de teclado"`, Tooltip)
   abre el mismo panel.
@@ -374,7 +469,7 @@ Reglas de resolución:
 - **No usar combinaciones reservadas:** `Ctrl+K` (omnibox/búsqueda del navegador),
   `Ctrl+L`, `Ctrl+T`, `Ctrl+W`, `Ctrl+N`, `Ctrl+1..9` (pestañas), `Alt+F4`, `Alt+Tab`,
   `Alt+←/→` (atrás/adelante), `F1`, `F5`, `Ctrl+R`. `Alt+1..5` y `Alt+/` no están
-  reservadas en Chrome/Edge/Firefox actuales; si se cambia el mapa (O-1), comprobar antes
+  reservadas en Chrome/Edge/Firefox actuales; si en el futuro se cambia el mapa, comprobar antes
   en los cuatro navegadores.
 - **Teclado español/latinoamericano y AltGr:** usar `event.code` para dígitos y `/`, y
   `event.key === "?"` para la ayuda; exigir modificadores exactos para que AltGr
@@ -382,7 +477,7 @@ Reglas de resolución:
 - El atajo `/` de `SearchBar` mantiene su condición actual: `key === "/"`, sin
   Ctrl/Meta/Alt y con `isTypingTarget` (`SearchBar.tsx:29-35`).
 
-### 5.6 Decisiones cerradas (responsable, 2026-12-22)
+### 5.6 Decisiones cerradas (responsable, 2026-12-22 y 2026-12-24)
 
 | D | Decisión | Estado |
 |---|---|---|
@@ -390,24 +485,67 @@ Reglas de resolución:
 | D-2 | `?` (Shift+/) abre/cierra un panel de ayuda con la lista de atajos, al estilo de la documentación. | Cerrada (responsable) |
 | D-3 | Convivencia con Vimium: los atajos del sitio no chocan con sus mapeos por defecto (nada de letras sueltas sin modificador), hay alternativa con modificador para la ayuda y el panel documenta la convivencia; no se depende de la extensión. | Cerrada (responsable) |
 | D-4 | Sin detección automática de extensiones. El panel de ayuda lleva un interruptor manual «Atajos de la página» (activado por defecto, guardado como preferencia del navegador en `localStorage`) que apaga o reactiva todos los atajos del sitio en este navegador; desactivado, el botón del topbar sigue abriendo el panel para reactivarlos. Sin notificación aparte: el estado del interruptor es la señal. | Cerrada (responsable, 2026-12-22) |
+| D-5 | La vista hoy «Configuración» pasa a llamarse «Ajustes» en todos los textos visibles (H1, Tooltip/`aria-label` del botón, ayuda); la URL `/settings` y los nombres internos no cambian. Se organiza en dos columnas: «Acceso» (clave de acceso actual, comportamiento intacto) y «Preferencias» (interruptor «Atajos de la página», mismo estado que el del panel de ayuda). | Cerrada (responsable, 2026-12-24) |
+| D-6 | Las preferencias se guardan en el navegador (`localStorage`) con el mismo patrón tolerante a fallos que la clave de acceso, en un almacén separado del token (`testgen.preferences` frente a `testgen.access_token`); la clave nunca entra en las preferencias. | Cerrada (responsable, 2026-12-24) |
+| D-7 | Mapa de teclas convencional para que sea transferible: `?` ayuda, `Ctrl/Cmd+/` ayuda alternativa, `Alt+1`…`Alt+4` vistas, `Alt+5` Ajustes, `Alt+/` búsqueda de la vista y `/` en Trazabilidad; sin letras sueltas ni `g`+letra. | Cerrada (responsable, 2026-12-24) |
+| D-8 | La accesibilidad por teclado del grafo de Trazabilidad (foco entre nodos, expansión de grupos, minimapa, foco de drawer/panel) queda fuera; se decide cuando se cierre la presentación de resultados (d-10 §12). De esa vista solo se adapta el `/` existente de `SearchBar` al interruptor. | Cerrada (responsable, 2026-12-24) |
+
+### 5.7 Vista «Ajustes»: «Acceso» y «Preferencias» (D-5, D-6)
+
+- **Nombre visible:** «Ajustes» en el H1, en el Tooltip y el `aria-label` del `IconButton`
+  del topbar (`AppShell.tsx:83-91`) y en cualquier texto/ayuda que nombre la vista (p. ej.
+  la fila `Alt+5` del panel). La ruta `/settings` (`ROUTES.settings`, `paths.ts:11`) y los
+  nombres internos (`SettingsPage`, `SettingsRoute`, `features/settings`) no cambian: no hay
+  redirección ni URL nueva (D-5). Subtítulo propuesto: «Acceso a la API y preferencias de
+  este navegador.».
+- **Maquetación en dos columnas:** ampliar el `Container` actual (`maxWidth="sm"`, `:52`)
+  a uno que quepa en dos columnas (p. ej. `maxWidth="md"`) y usar un `Stack`
+  `direction={{ xs: "column", md: "row" }}` con `spacing={2}` (o grid equivalente) y dos
+  `Paper variant="outlined"` que crecen por igual (`flex: 1`): «Acceso» a la izquierda y
+  «Preferencias» a la derecha en escritorio; apiladas en pantallas estrechas, conservando
+  el orden del DOM (título, Acceso, Preferencias). Cada tarjeta lleva un encabezado
+  semántico `h2` («Acceso» y «Preferencias»); el H1 de la página es «Ajustes». Si se usan
+  `<section>`, asociarlas a su título con `aria-labelledby`.
+- **Columna «Acceso»:** la actual, sin cambios de comportamiento: aviso de acceso
+  desactivado (`mode === "disabled"`), avisos de clave requerida/expirada, formulario de
+  clave, «Salir» y «Guardar y probar» con sus estados (`SettingsPage.tsx:62-112`). La clave
+  sigue guardándose en `testgen.access_token` (`shared/api/accessToken.ts:8-32`), fuera de
+  las preferencias.
+- **Columna «Preferencias»:** visible en todos los modos de acceso (`disabled`,
+  `needs_token`, `ready`). Contiene el interruptor «Atajos de la página»: `Switch` MUI con
+  `FormControlLabel` (nombre accesible), estados «Activados»/«Desactivados», activado por
+  defecto, y una línea breve que explica qué controla (los atajos de la página y que `?` o
+  el botón de teclado del topbar abren la ayuda). Es la misma preferencia `shortcutsEnabled`
+  del panel de ayuda (D-4): ambos controles muestran el mismo estado y cambiarlo en uno se
+  ve en el otro sin recargar (estado único en `ShortcutsProvider`); al cambiarlo se aplica
+  al instante y se guarda en el navegador. Sin Snackbar ni aviso adicional. La tarjeta
+  queda preparada para sumar más preferencias (cada una: campo en `AppPreferences`, default
+  y su control).
+- **Persistencia (D-6, O-9):** `localStorage` del origen, con el mismo patrón `try/catch`
+  que `accessToken.ts:8-32` pero en un almacén propio (`testgen.preferences`, JSON
+  versionado); la clave de acceso nunca entra en ese objeto. Sin usuarios/auth no hay
+  sincronización entre navegadores; si un día hay cuentas se sustituye el lector/escritor
+  por un adaptador backend sin cambiar los consumidores.
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
 | 1 | `frontend/src/app/shortcuts/shortcuts.ts` (**NUEVO**) | Catálogo/definición de atajos (grupos, teclas, descripción) y helpers puros: coincidencia, exclusión de campos editables/modales y modificadores exactos. |
-| 2 | `frontend/src/app/shortcuts/ShortcutsProvider.tsx` (**NUEVO**) | Contexto, listener global `keydown`, estado del panel y del interruptor (`shortcutsEnabled`, vía módulo de preferencias O-9), registro de atajos de página, navegación con `useNavigate` y `ROUTES`/`NAV_ITEMS`; con el interruptor apagado el listener no ejecuta nada. |
+| 2 | `frontend/src/app/shortcuts/ShortcutsProvider.tsx` (**NUEVO**) | Contexto, listener global `keydown`, estado del panel y de la preferencia `shortcutsEnabled` (vía módulo de preferencias O-9), registro de atajos de página, navegación con `useNavigate` y `ROUTES`/`NAV_ITEMS`; expone `shortcutsEnabled`/`setShortcutsEnabled` para el panel y Ajustes; con el interruptor apagado el listener no ejecuta nada. |
 | 3 | `frontend/src/app/shortcuts/ShortcutsHelpDialog.tsx` (**NUEVO**) | Diálogo MUI «Atajos de teclado» agrupado, `<kbd>`, nota de Vimium, interruptor «Atajos de la página» (D-4) y botón Cerrar. |
 | 4 | `frontend/src/app/shortcuts/usePageShortcut.ts` (**NUEVO**) | Hook para registrar un atajo de vista mientras está montada (lo usa `SearchBar`). |
-| 5 | `frontend/src/shared/preferences/preferences.ts` y `frontend/src/shared/preferences/usePreference.ts` (**NUEVOS**) | Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults (`shortcutsEnabled: true`), lectura/escritura JSON tolerante a fallos en `localStorage` y hook `usePreference`; base para futuras preferencias. |
-| 6 | `frontend/src/app/AppShell.tsx` | Monta `ShortcutsProvider`; añade el `IconButton` de ayuda en `actions` (`:82-92`) con Tooltip/aria-label. Guard y navegación intactos. |
-| 7 | `frontend/src/features/traceability/components/SearchBar.tsx` | Registra su `/` en el provider (sustituyendo el listener propio o coexistiendo; O-4); conserva `isTypingTarget` y `<kbd>/</kbd>`; respeta el interruptor D-4. |
+| 5 | `frontend/src/shared/preferences/preferences.ts` y `frontend/src/shared/preferences/usePreference.ts` (**NUEVOS**) | Almacén de preferencias del navegador (O-9, D-6): tipo `AppPreferences` + defaults (`shortcutsEnabled: true`), lectura/escritura JSON tolerante a fallos en `localStorage` y hook `usePreference`; base para futuras preferencias; sin la clave de acceso dentro. |
+| 6 | `frontend/src/app/AppShell.tsx` | Monta `ShortcutsProvider`; añade el `IconButton` de ayuda en `actions` (`:82-92`) con Tooltip/aria-label; cambia «Configuración» por «Ajustes» en el Tooltip y el `aria-label` del `IconButton` de la vista (D-5). Guard y navegación intactos. |
+| 7 | `frontend/src/features/traceability/components/SearchBar.tsx` | Registra su `/` en el provider (sustituyendo el listener propio o coexistiendo; O-4); conserva `isTypingTarget` y `<kbd>/</kbd>`; respeta el interruptor D-4. Nada más de la vista de Trazabilidad se toca (D-8). |
 | 8 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | Marca `data-shortcut-search` en el `TextField` «Buscar por documento» (`:189-195`). |
 | 9 | `frontend/src/features/history/components/ExecutionFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
 | 10 | `frontend/src/features/documents/components/DocumentFiltersCard.tsx` | Marca `data-shortcut-search` en el `TextField` de búsqueda (`:38-40`). |
 | 11 | `frontend/src/features/traceability/components/SearchBar.tsx` | `data-shortcut-search` en el `<input>` de la búsqueda global (si se adopta O-5). |
-| 12 | `frontend/src/app/shortcuts/shortcuts.test.ts`, `ShortcutsProvider.test.tsx` / `ShortcutsHelpDialog.test.tsx`, `frontend/src/shared/preferences/preferences.test.ts` (**NUEVOS**) y `frontend/src/app/AppShell.test.tsx` | Tests de matcher, exclusiones, panel, preferencias/interruptor (D-4), navegación, búsqueda y botón de ayuda. |
-| 13 | `frontend/docs/issues/issue_d-14_atajos_teclado_ayuda.md` | Este issue (actualización en sitio por quien implementa). |
+| 12 | `frontend/src/features/settings/pages/SettingsPage.tsx` | H1 «Ajustes», subtítulo nuevo y maquetación en dos columnas «Acceso» (formulario y avisos actuales intactos) y «Preferencias» (interruptor «Atajos de la página» cableado a la preferencia compartida); props nuevas para estado y cambio (D-5, D-6; §5.7). |
+| 13 | `frontend/src/app/SettingsRoute.tsx` | Toma `shortcutsEnabled`/`setShortcutsEnabled` del contexto de `ShortcutsProvider` (o del hook de preferencias si se usa store con suscriptores; O-9) y los pasa a `SettingsPage`; actualiza el comentario «Configuración» → «Ajustes». |
+| 14 | `frontend/src/app/shortcuts/shortcuts.test.ts`, `ShortcutsProvider.test.tsx` / `ShortcutsHelpDialog.test.tsx`, `frontend/src/shared/preferences/preferences.test.ts` (**NUEVOS**), `frontend/src/app/AppShell.test.tsx`, `frontend/src/features/settings/pages/SettingsPage.test.tsx` y `frontend/src/app/routes.test.tsx` | Tests de matcher, exclusiones, panel, preferencias/interruptor (D-4, D-6), navegación, búsqueda, botón de ayuda y vista «Ajustes» con sus dos columnas e interruptor; actualiza los que afirman «Configuración» (`AppShell.test.tsx:66,131-135`, `SettingsPage.test.tsx:27-28`) y el montaje de `SettingsRoute` sin provider (`routes.test.tsx:328-370`). |
+| 15 | `frontend/docs/issues/issue_d-14_atajos_teclado_ayuda.md` | Este issue (actualización en sitio por quien implementa). |
 
 **No se toca**
 
@@ -416,13 +554,17 @@ Reglas de resolución:
 - Backend completo (`backend/**`), `openapi.yaml`, `schema.sql`, `supabase/**`, workflows,
   Vercel/Render y README raíz.
 - `frontend/src/app/navigation.tsx` (`NAV_ITEMS`), `frontend/src/app/paths.ts` y
-  `frontend/src/app/routes.tsx` (solo se consumen; no se renombran vistas ni rutas).
+  `frontend/src/app/routes.tsx` no se tocan (la URL `/settings` se conserva; el paso a
+  «Ajustes» es solo de textos visibles, D-5).
 - `frontend/src/components/layout/AppLayout.tsx` (salvo que se decida otro punto de
   montaje, O-3), `frontend/src/app/providers/AppProviders.tsx` (está fuera del router),
   `AuthProvider` y `shared/api/**`.
 - Los diálogos, drawers y paneles existentes (`Confirm*Dialog`, `StageDetailDialog`,
   `DocumentPreviewDialog`, `ArtifactDrawer`, `IssuesPanel`): no se cambia su Escape, su
   foco ni su comportamiento.
+- La vista de Trazabilidad: `GraphView.tsx`, `Minimap.tsx`, `ArtifactDrawer.tsx`,
+  `IssuesPanel.tsx`, `TraceabilityExplorer.tsx` y `traceability.css` quedan intactos (D-8);
+  solo se toca `SearchBar.tsx` para el `/` y la marca de búsqueda.
 - La lógica de negocio de generación, resultados, documentos, historial y trazabilidad
   (solo la marca del campo de búsqueda y el registro de `/` en `SearchBar`).
 
@@ -457,22 +599,32 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - Navegación (ampliación de `AppShell.test.tsx` o test propio con `MemoryRouter`): `Alt+1`
   … `Alt+5` cambian de vista y marcan `aria-current` en el menú; con `status: "checking"`
   no navegan; con `status: "needs_token"` desde `/results` el guard existente mantiene la
-  vista de Configuración; el botón «Atajos de teclado» del topbar abre el panel.
+  vista de Ajustes; el botón «Atajos de teclado» del topbar abre el panel.
 - Búsqueda: `Alt+/` enfoca el campo con `data-shortcut-search` (en las cuatro vistas); sin
   campo visible no pasa nada; `/` en Trazabilidad sigue enfocando la búsqueda global (test
   existente `SearchBar.test.tsx:181-210` en verde).
+- Vista «Ajustes» (`SettingsPage.test.tsx` actualizado; `AppShell.test.tsx` y
+  `routes.test.tsx` ajustados): H1 «Ajustes» y subtítulo nuevo; encabezados «Acceso» y
+  «Preferencias» visibles en los modos `disabled`, `needs_token` y `ready`; el formulario
+  de acceso conserva sus casos actuales (avisos, «Probando…», «Salir», error); el
+  interruptor «Atajos de la página» muestra «Activados»/«Desactivados», llama a
+  `onShortcutsChange` con el valor contrario y no envía el formulario; el botón del topbar
+  tiene nombre accesible «Ajustes» y `Alt+5` navega a `/settings`; `routes.test.tsx:328-370`
+  actualiza el mock de `SettingsPage` con las props nuevas (o envuelve en
+  `ShortcutsProvider`).
 - Módulo de preferencias (`preferences.test.ts`, puro): `readPreferences()` devuelve los
   defaults con la clave ausente o JSON corrupto; ignora claves desconocidas y valores de
   tipo incorrecto sin tirar las demás; `writePreference()` hace round-trip, no pisa otras
   preferencias y no lanza si `localStorage` falla; añadir una segunda preferencia al tipo y
   a los defaults no requiere tocar la lectura/escritura (`usePreference` se puede probar
   con `renderHook` o a través del panel).
-- Interruptor y persistencia (D-4): por defecto los atajos están activados; al apagar el
-  interruptor del panel se guarda `shortcutsEnabled: false` en las preferencias y `?`,
-  `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de `SearchBar` dejan de ejecutarse; el botón
-  «Atajos de teclado» del topbar sigue abriendo el panel y desde ahí se reactivan; con
-  preferencia ausente/corrupta o `localStorage` que lanza excepción se asume activado y la
-  UI no rompe.
+- Interruptor y persistencia (D-4, D-6): por defecto los atajos están activados; al apagar
+  el interruptor (en el panel o en Ajustes → Preferencias) se guarda `shortcutsEnabled:
+  false` en las preferencias y `?`, `Ctrl/Cmd+/`, `Alt+1..5`, `Alt+/` y el `/` de
+  `SearchBar` dejan de ejecutarse; abrir el otro control muestra el mismo estado sin
+  recargar; el botón «Atajos de teclado» del topbar sigue abriendo el panel y desde ahí se
+  reactivan; con preferencia ausente/corrupta o `localStorage` que lanza excepción se asume
+  activado y la UI no rompe; el token no aparece en `testgen.preferences`.
 - Cobertura: los archivos nuevos deben quedar cubiertos para no romper los umbrales de
   `vitest.config.ts:22-27` (hoy 95/90/95/95).
 
@@ -485,40 +637,48 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
    documento»), pulsar `?`: se escribe `?` en el campo; no se abre el diálogo. Igual en
    `textarea`/`contenteditable` si se prueba.
 3. `Alt+1`…`Alt+5` cambian de vista (Nueva generación, Historial de generaciones,
-   Resultados, Documentos, Configuración) y el menú marca la opción activa; probar en
+   Resultados, Documentos, Ajustes) y el menú marca la opción activa; probar en
    teclado español o latinoamericano, con y sin Shift.
 4. `Alt+/` enfoca la búsqueda en Historial de generaciones, Resultados, Documentos y
-   Trazabilidad; en una vista sin búsqueda (p. ej. Configuración) no hace nada; en
+   Trazabilidad; en una vista sin búsqueda (p. ej. Ajustes) no hace nada; en
    Trazabilidad, `/` sigue enfocando «Búsqueda global de artefactos».
 5. Con un diálogo existente abierto (p. ej. confirmar eliminación en Documentos): `Alt+1`
    no navega a espaldas del modal y `?` no abre la ayuda encima; Escape sigue cerrando el
    modal como hasta ahora.
-6. En Configuración con clave pendiente (`needs_token`): `Alt+3` no saca de la vista de
-   acceso; el guard mantiene la redirección a Configuración.
+6. En Ajustes con clave pendiente (`needs_token`): `Alt+3` no saca de la vista de
+   acceso; el guard mantiene la redirección a Ajustes.
 7. Botón de ayuda del topbar: visible, con Tooltip y `aria-label`; abre y cierra el mismo
    panel; en ancho móvil (390 px) sigue siendo accesible; no solapa el botón de
-   Configuración.
+   Ajustes.
 8. Con Vimium activo (si está disponible): `?` abre la ayuda de Vimium; `Ctrl+/` abre el
    panel del sitio; `Alt+1..5` y `Alt+/` funcionan; con el dominio en Excluded URLs de
    Vimium, `?` abre el panel del sitio. El `/` de Trazabilidad se comporta como antes (si
    Vimium lo captura, es de Vimium; no hay regresión del código).
 9. Sin errores ni advertencias en consola; al cerrar el panel el foco vuelve de forma
    razonable; no hay scroll inesperado.
-10. Interruptor «Atajos de la página»: en el panel de ayuda, desactivarlo → `?`, `Ctrl+/`,
-    `Alt+1..5`, `Alt+/` y el `/` de Trazabilidad dejan de responder al instante; el botón
+10. Interruptor «Atajos de la página»: desactivarlo desde el panel de ayuda y desde Ajustes
+    → Preferencias → `?`, `Ctrl+/`, `Alt+1..5`, `Alt+/` y el `/` de Trazabilidad dejan de
+    responder al instante; el otro control muestra el mismo estado sin recargar; el botón
     del topbar sigue abriendo el panel (con el interruptor visiblemente apagado); recargar
-    mantiene los atajos desactivados; reactivarlo desde el panel devuelve el
-    funcionamiento normal y persiste tras recargar; sin errores de consola.
-11. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+    mantiene los atajos desactivados; reactivarlo devuelve el funcionamiento normal y
+    persiste tras recargar; sin errores de consola.
+11. Vista «Ajustes»: H1 y Tooltip/`aria-label` del botón dicen «Ajustes»; la URL sigue
+    siendo `/settings`; en escritorio (p. ej. 1280 px) «Acceso» y «Preferencias» se ven
+    lado a lado en dos columnas y en móvil (390 px) apiladas, sin desbordes; el formulario
+    de acceso conserva su aspecto y comportamiento; el interruptor de Preferencias se ve
+    también con la clave pendiente (`needs_token`) y con el acceso desactivado.
+12. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
     `npm run perf:check` en verde; anotar en §13 el tamaño de la carga inicial.
 
 ### 7.3 Orden de trabajo, commits y handoff
 
-1. El implementador parte de `origin/issue_d-14` (donde vive este .md) o de una rama nueva
-   creada desde ella; **no trabaja en `main`**.
+1. El implementador parte de `main` una vez mergeada la PR de docs de `issue_d-14` (donde
+   vive este .md) y crea una rama `issue_d-14` nueva desde `main`; **no trabaja en `main`**.
 2. Implementación en commits que compilen: (a) módulo de preferencias (O-9), módulo de
-   atajos y tests; (b) integración en `AppShell`, búsqueda y `SearchBar` + tests;
-   actualizar este .md en sitio (cabecera 🟡, checklist, §13 con evidencia real) en el
+   atajos y tests; (b) integración en `AppShell`, búsqueda y `SearchBar` + tests; (c) vista
+   «Ajustes» (textos, dos columnas, interruptor, props de `SettingsRoute`) y tests
+   actualizados (`SettingsPage.test.tsx`, `AppShell.test.tsx`, `routes.test.tsx`);
+   (d) actualizar este .md en sitio (cabecera 🟡, checklist, §13 con evidencia real) en el
    mismo push.
 3. Handoff: `git show --stat` con el diff acotado a §6; pegar en §13 el output real de
    `npm run test`, `npm run test:coverage`, `npm run lint`, `npm run build` y
@@ -528,12 +688,6 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 
 ## 8. Decisiones abiertas (no bloqueantes; con recomendación)
 
-- **O-1 — Mapa exacto de teclas.** Recomendado: el de §5.3 (`Alt+1..5` navegación, `?`
-  ayuda, `Ctrl/Cmd+/` ayuda alternativa, `Alt+/` búsqueda de la vista, `/` en
-  Trazabilidad). Alternativas descartadas en la recomendación: `g` + letra (choca con
-  Vimium), `Ctrl+K` (reservada por el navegador), `Alt+S` (en Firefox abre el menú
-  Historial). Si se cambia alguna tecla, actualizar §5.3, el catálogo y la ayuda (salen de
-  la misma definición) y anotarlo en §13.
 - **O-2 — Ubicación del módulo.** Recomendado: `frontend/src/app/shortcuts/` (el provider
   necesita router/shell; los atajos son de la aplicación, no de una feature). Alternativa:
   `frontend/src/shared/` si se prevé reutilizarlo fuera de la app; no ponerlo en
@@ -566,8 +720,12 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
   secciones «Navegación», «Ayuda» y «Búsqueda», descripciones cortas en español, teclas en
   `<kbd>`, interruptor «Atajos de la página» (D-4) y nota final «Con Vimium» (§5.4). No
   incluir atajos de tabla ni acciones destructivas.
-- **O-9 — Almacén de preferencias del navegador (D-4 y futuras preferencias).**
-  Recomendado: módulo pequeño y reutilizable en `frontend/src/shared/preferences/`
+- **O-9 — Almacén de preferencias del navegador (D-4, D-6 y futuras preferencias).**
+  D-6 ya fija `localStorage`, el patrón tolerante a fallos y el almacén separado del token;
+  queda abierta la forma exacta (clave, envoltorio JSON) y si el estado compartido entre
+  los dos interruptores se resuelve con el contexto de `ShortcutsProvider` o con un store
+  con suscriptores. Recomendado: módulo pequeño y reutilizable en
+  `frontend/src/shared/preferences/`
   (`preferences.ts` + `usePreference.ts`), sin dependencias:
   - tipo `AppPreferences` con las claves conocidas y `DEFAULT_PREFERENCES`
     (`shortcutsEnabled: true`); añadir una preferencia nueva es añadir su campo, su default
@@ -589,8 +747,9 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
     ni entre navegadores. Sin usuarios/auth (d-12) no hay almacenamiento por persona; si
     el día de mañana hay cuentas, se sustituye solo el lector/escritor por un adaptador al
     backend manteniendo `AppPreferences` y `usePreference` en los consumidores;
-  - UI: `Switch` MUI con etiqueta «Atajos de la página» y texto de estado; aplica al
-    instante y no añade Snackbar (el propio interruptor es la señal).
+  - UI: `Switch` MUI con etiqueta «Atajos de la página» y texto de estado, en el panel de
+    ayuda y en Ajustes → Preferencias (mismo estado en ambos); aplica al instante y no
+    añade Snackbar (el propio interruptor es la señal).
   Alternativas: (a) una clave `localStorage` por preferencia
   (`testgen.shortcuts_enabled = "0"/"1"`), más simple para una sola pero repite
   `try/catch`, claves y validación con cada preferencia nueva (aceptable si se prefiere el
@@ -606,7 +765,8 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - **Conflicto con Vimium o el navegador:** Vimium captura `?`/`/` sin modificador y el
   navegador reserva `Ctrl+K`, `Ctrl+1..9`, `Alt+←/→`, etc. Mitigación: atajos globales con
   modificador, `?` como concesión consciente (D-2) con alternativa `Ctrl/Cmd+/`, y
-  verificación manual con y sin Vimium. El mapa es O-1 (cambiable en un solo archivo).
+  verificación manual con y sin Vimium. El mapa está fijado por D-7 (cambiable en un solo
+  archivo si el responsable lo decide).
 - **AltGr y layout español:** Alt+/ con Alt derecho puede llegar como Ctrl+Alt (AltGr), y
   `?` puede requerir Shift con otra tecla. Mitigación: `event.code` y modificadores
   exactos; probar en teclado español y latinoamericano.
@@ -620,6 +780,19 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
   desde ahí se reactiva. Si `SearchBar` conserva su listener propio (O-4 conservadora),
   debe respetar el interruptor o `/` seguiría activo con los atajos apagados. Probar
   apagar → recargar → reactivar y añadir una segunda preferencia de prueba en los tests.
+  Los dos interruptores (panel y Ajustes) deben compartir una sola fuente de estado; si
+  cada uno lee/escribe `localStorage` por su cuenta, cambiar uno deja al otro desfasado.
+- **Renombre parcial de la vista:** si se cambia el H1 pero no el Tooltip/`aria-label` del
+  botón o los tests, quedan textos «Configuración» o la suite se pone roja. Mitigación:
+  grep de «Configuración» en `frontend/src` antes de cerrar (solo deben quedar los
+  comentarios históricos o ninguno visible); la URL `/settings` no cambia y no se tocan
+  `paths.ts` ni `routes.tsx`.
+- **Columna «Preferencias» en modo sin acceso:** si la vista solo pinta el formulario
+  cuando hay clave, el interruptor desaparece en `disabled`/`needs_token`. Mitigación:
+  «Preferencias» es independiente del modo; «Acceso» conserva su comportamiento actual.
+- **README y captura desactualizados:** README raíz (líneas 176, 236-240 y 316) y
+  `docs/img/captura-acceso-clave.png` siguen diciendo «Configuración» y muestran una sola
+  columna. No es un fallo de este issue; queda anotado en §12.
 - **Saltarse el guard de acceso:** un atajo de navegación mal conectado podría mostrar una
   vista privada sin clave. Mitigación: usar el mismo `navigate`/guard de `AppShell`
   (`AppShell.tsx:67-74`) y probar `needs_token` y `checking`.
@@ -643,7 +816,7 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - [ ] Módulo de atajos en `frontend/src/app/shortcuts/` (o ubicación acordada) con
       catálogo único; listener global con filtros (editable, modal, `defaultPrevented`,
       modificadores extra, `repeat`); `?`, `Ctrl/Cmd+/`, `Alt+1..5` y `Alt+/` funcionan
-      según §5.3 y §5.5.
+      según §5.3, §5.5 y D-7.
 - [ ] Panel «Atajos de teclado» con secciones, `<kbd>`, nota «Con Vimium», `aria-labelledby`
       y foco; abre con `?`, `Ctrl/Cmd+/` y el botón del topbar; cierra con `?`, Escape,
       botón Cerrar y clic fuera; `?` no se dispara en campos de escritura ni con otro modal
@@ -651,29 +824,40 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 - [ ] Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults y
       lectura/escritura tolerante (clave ausente, JSON corrupto o valor inválido → default
       del campo sin perder los demás; `localStorage` que falla no lanza); añadir una
-      preferencia nueva no obliga a tocar el almacén.
-- [ ] Interruptor «Atajos de la página» (D-4) en el panel: activado por defecto, persiste
-      como preferencia; apagado, ningún atajo del sitio se ejecuta (incluido el `/` de
-      Trazabilidad) y el botón del topbar permite reactivarlos; probado apagar → recargar →
-      reactivar; tolerante a preferencia ausente o corrupta.
-- [ ] Navegación con `Alt+1..5` usando `ROUTES`/`NAV_ITEMS`; respeta `checking` y
-      `needs_token` (guard existente).
+      preferencia nueva no obliga a tocar el almacén; la clave de acceso no entra en él
+      (D-6: clave separada `testgen.access_token`).
+- [ ] Vista «Ajustes» (D-5): H1, Tooltip/`aria-label` del botón del topbar y ayuda dicen
+      «Ajustes»; URL `/settings` sin cambios ni redirecciones; sin «Configuración» visible
+      en la SPA; dos columnas «Acceso» (avisos, formulario, «Salir» y «Guardar y probar»
+      con su comportamiento actual) y «Preferencias», lado a lado en escritorio y apiladas
+      en móvil; «Preferencias» visible en los tres modos de acceso.
+- [ ] Interruptor «Atajos de la página» (D-4) en el panel y en Ajustes → Preferencias:
+      activado por defecto, persiste como preferencia, ambos controles muestran el mismo
+      estado y cambiarlo en uno se ve en el otro sin recargar; apagado, ningún atajo del
+      sitio se ejecuta (incluido el `/` de Trazabilidad) y el botón del topbar permite
+      reactivarlos; probado apagar → recargar → reactivar; tolerante a preferencia ausente
+      o corrupta.
+- [ ] Navegación con `Alt+1..5` usando `ROUTES`/`NAV_ITEMS` (Alt+5 → Ajustes); respeta
+      `checking` y `needs_token` (guard existente).
 - [ ] `Alt+/` enfoca la búsqueda en las cuatro vistas; `/` de Trazabilidad sigue igual
       (test existente en verde).
 - [ ] Tests nuevos (matcher/exclusión, panel, preferencias/interruptor, navegación,
-      búsqueda) y `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage`
-      y `npm run perf:check` verdes, con output real en §13.
+      búsqueda, Ajustes con sus dos columnas e interruptor) y tests actualizados
+      (`SettingsPage.test.tsx`, `AppShell.test.tsx`, `routes.test.tsx`); `npm run lint`,
+      `npm run build`, `npm run test`, `npm run test:coverage` y `npm run perf:check`
+      verdes, con output real en §13.
 - [ ] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend
-      intacto; sin errores de consola.
+      intacto; Trazabilidad intacta salvo `SearchBar` (D-8); sin errores de consola.
 - [ ] Checklist manual §7.2 corrido (teclado español/latinoamericano; con y sin Vimium si
-      está disponible) y anotado en §13, incluido el tamaño de la carga inicial.
+      está disponible; vista Ajustes en escritorio y móvil) y anotado en §13, incluido el
+      tamaño de la carga inicial.
 - [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13
       con evidencia real, rama/commit empujados; el responsable revisa y cierra ✅ (nadie
       cierra su propio issue).
 
 ## 11. Referencias
 
-| Tema | Referencias verificadas sobre `main` `f2aa847` (2026-12-22) |
+| Tema | Referencias verificadas sobre `main` `4da4e09` (2026-12-24) |
 |---|---|
 | Rutas y navegación | `frontend/src/app/paths.ts:4-12` · `frontend/src/app/navigation.tsx:9-34` · `frontend/src/app/AppShell.tsx:48-97` (handleNavigate 61-65; guard 67-74; actions 82-92) · `frontend/src/app/routes.tsx:31-62` |
 | Layout / topbar | `frontend/src/components/layout/AppLayout.tsx:81-172` (nav 117-167; actions 170) · `:174-228` (drawer móvil) |
@@ -685,19 +869,29 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 | Títulos de vistas | `frontend/src/features/generation/pages/GenerationPage.tsx:59-60` · `GenerationsPage.tsx:179` · `frontend/src/features/history/pages/HistoryPage.tsx:124` · `frontend/src/features/documents/pages/DocumentsPage.tsx:195-196` · `frontend/src/features/settings/pages/SettingsPage.tsx:54-55` · `frontend/src/features/history/pages/TraceabilityPage.tsx:59-60` · `frontend/src/features/generation/pages/ExecutionPage.tsx:293-313` |
 | Dependencias, scripts y tests | `frontend/package.json:8-14,16-25` · `frontend/vitest.config.ts:10-29` (umbrales 22-27) · `frontend/eslint.config.js:11-20` |
 | Preferencias locales (patrón D-4/O-9) | `frontend/src/shared/api/accessToken.ts:8-32` (lectura/escritura de `localStorage` con `try/catch` y clave `testgen.*`; el token no es una preferencia y va aparte) |
+| Vista «Ajustes» actual | `frontend/src/features/settings/pages/SettingsPage.tsx:32-115` (H1 :54-56; subtítulo :57-59; Paper :62-112) · `frontend/src/app/SettingsRoute.tsx:6-22` · `frontend/src/app/AppShell.tsx:83-91` (Tooltip/`aria-label` «Configuración») · `frontend/src/app/paths.ts:11` (`/settings`) |
+| Tests que cambian con D-5 | `frontend/src/features/settings/pages/SettingsPage.test.tsx:27-28` (H1 y subtítulo) · `frontend/src/app/AppShell.test.tsx:66,131-135` (botón «Configuración») · `frontend/src/app/routes.test.tsx:328-370` (`SettingsRoute` con `SettingsPage` simulado y sin provider) |
+| Desfase documental (fuera de este issue) | README raíz (líneas 176, 236-240 y 316; dice «Configuración») · `docs/img/captura-acceso-clave.png` (una sola columna) |
 | Rendimiento y CI | `frontend/scripts/perf-budget.mjs:31-34` · `frontend/docs/performance.md:29-36,75` · `.github/workflows/frontend-ci.yml:52-53,55-56,61-62,64-65` |
 | Antecedentes | `frontend/docs/issues/issue_d-10_trazabilidad_radial.md:123,339` (atajo `/`) · `frontend/docs/issues/issue_d-01-v2_vista_generacion.md:560` (teclado en tabs) |
 
 ## 12. Pendientes para la serie (d-15+; NO en este issue)
 
-- Atajos de tabla (seleccionar filas, abrir detalle, acciones primarias de la vista) y
-  navegación por el grafo de Trazabilidad; requieren cuidar focos y confirmaciones.
-- Paleta de comandos global y reasignación de atajos tecla por tecla (vista de
-  configuración, almacenamiento local); el interruptor global de D-4 ya entra en este
-  issue.
-- Vista de Preferencias en Configuración que reúna las preferencias del navegador (hoy el
-  interruptor vive en el panel de atajos) y, si algún día hay cuentas/auth, sincronizarlas
-  por usuario mediante un adaptador de `shared/preferences` (hoy no hay usuarios; d-12).
+- Accesibilidad por teclado del grafo de Trazabilidad (nodos, grupos, minimapa, foco de
+  drawer/panel): fuera de este issue por D-8; se decide cuando se cierre la presentación
+  de resultados (d-10 §12). No requiere cambios en las vistas convencionales.
+- Atajos de tabla (seleccionar filas, abrir detalle, acciones primarias de la vista);
+  requieren cuidar focos y confirmaciones.
+- Paleta de comandos global y reasignación de atajos tecla por tecla; el interruptor
+  global de D-4 y el mapa convencional de D-7 ya entran en este issue.
+- Más preferencias del navegador en la tarjeta «Preferencias» de Ajustes (p. ej.
+  confirmaciones de borrado) y, si algún día hay cuentas/auth, sincronizarlas por usuario
+  mediante un adaptador de `shared/preferences` (hoy no hay usuarios; d-12).
+- URL `/ajustes` con redirección `replace` desde `/settings` si el responsable decide
+  renombrar también la ruta (hoy D-5 mantiene `/settings`).
+- Actualizar `README.md` (menciona «Configuración» en `:176,236-240,316`) y la captura
+  `docs/img/captura-acceso-clave.png` a la vista «Ajustes» con dos columnas; documento de
+  repo, fuera de este issue.
 - Documentar los atajos en el README del frontend o en una vista de ayuda si se pide.
 - Atajos de acciones destructivas (eliminar/cancelar) solo si se decide con confirmación
   explícita; hoy quedan fuera a propósito.
@@ -705,7 +899,8 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 ## 13. Estado de implementación
 
 <!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22. -->
+test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
+actualizado con D-5 a D-8 el 2026-12-24. -->
 
 **Estado:** 🔲 pendiente de implementar.
 
