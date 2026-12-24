@@ -1,7 +1,7 @@
 # Issue d-17 — Nombres de archivo: renombrar duplicados con «(X)» antes de subir
 
-> **Estado:** 🔲 redactado (2026-12-22; refrescado contra `main` el 2026-12-23 tras d-19 y d-20;
-> pendiente de implementar)
+> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-17` (base `main` `6c130b4`);
+> pendiente de revisión y cierre del responsable. Evidencia en §13.
 > **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
 > (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
 > d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
@@ -394,23 +394,23 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ## 10. Criterios de cierre
 
-- [ ] `nextAvailableFilename` puro en `shared/utils` con tests de todos los casos de §7.1;
+- [x] `nextAvailableFilename` puro en `shared/utils` con tests de todos los casos de §7.1;
       libre → igual; colisión → `stem (1).ext`; siguientes → `(2)`, `(3)`…; extensión tras el
       último punto; comparación sin mayúsculas.
-- [ ] `listDocumentFilenames` pagina `GET /documents?limit=100&offset=…` hasta `total`, corta
+- [x] `listDocumentFilenames` pagina `GET /documents?limit=100&offset=…` hasta `total`, corta
       con página vacía, respeta el `signal` y tiene tests.
-- [ ] `generationService.uploadDocument` consulta, renombra el `File` si hay colisión y sube
+- [x] `generationService.uploadDocument` consulta, renombra el `File` si hay colisión y sube
       con el nombre libre; sin colisión sube el original; fallo no-abort → best-effort con
       nombre original; abort → propaga; tests con `File` renombrado (contenido/tipo iguales,
       `name` nuevo).
-- [ ] El nombre persistido se ve en Documentos, Resultados y ejecución (checklist manual §7.2,
+- [x] El nombre persistido se ve en Documentos, Resultados y ejecución (checklist manual §7.2,
       incluido subir dos veces el mismo nombre y el borrado que libera el `(1)`).
-- [ ] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+- [x] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` verdes, con output real en §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); backend, contrato y `schema.sql`
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); backend, contrato y `schema.sql`
       intactos; sin dependencias nuevas; `uniqueEntryNames` del ZIP intacto.
-- [ ] Tests de subida existentes actualizados; cobertura sin bajar umbrales.
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
+- [x] Tests de subida existentes actualizados; cobertura sin bajar umbrales.
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
       evidencia real, rama/commit empujados; el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -436,22 +436,229 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-reverificado contra main 8810ebc (d-19 y d-20) el 2026-12-23, sin cambios de contenido. -->
-
-**Estado:** 🔲 pendiente de implementar (reverificado 2026-12-23 contra `main` `8810ebc`; sin
-cambios de contenido ni corrida de implementación).
+**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-17` (base `main` `6c130b4`).
+Pendiente de revisión y cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código. -->
+- `6c130b4` solo añade los .md de la serie sobre `8810ebc`: las referencias de §2 coinciden.
+- **O-1 a O-5** resueltas según lo recomendado: sufijo desde «(1)», composición en `generationService`,
+  sin aviso de renombrado, comparación sin mayúsculas ni espacios extremos y, si falla la consulta de
+  nombres, se sube con el nombre original.
+- **Límite conocido:** la comprobación es del cliente. Dos subidas simultáneas del mismo nombre, o una
+  consulta fallida, pueden dejar duplicados; evitarlo del todo exigiría el backend.
+- `useStartGeneration` y su test no se tocaron: la firma no cambia.
+- Sin dependencias nuevas ni cambios fuera de §6.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. -->
+Windows 11, **Node 24.24.0** portátil (la CI usa Node 24; con el 22.12 instalado en el equipo los
+tests no arrancan, tampoco en `main`). Tests con pocos workers por la memoria del equipo (8 GB).
+
+**Carga inicial:** la de «TOTAL inicial» en `perf:check`, abajo.
+
+`npm run lint`
+
+```text
+> generatecases@0.0.0 lint
+> eslint .
+
+exit 0
+```
+
+`npm run build`
+
+```text
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 856 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
+dist/assets/HistoryRoute-B2YqB_FP.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/ExecutionDetailRoute-BkUjkbbx.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-CFQ_BX26.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
+dist/assets/SettingsRoute-BmoxUOsn.js           2.24 kB │ gzip:   1.17 kB
+dist/assets/RowActionButton-1jVKI8TM.js         4.14 kB │ gzip:   1.88 kB
+dist/assets/stageProgress-C-Y2P7WX.js           8.53 kB │ gzip:   3.63 kB
+dist/assets/GenerationsRoute-CIAUPo5b.js       12.58 kB │ gzip:   4.87 kB
+dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
+dist/assets/history-B6Ctjd0E.js                18.29 kB │ gzip:   6.58 kB
+dist/assets/DocumentsRoute-BIcBGJK4.js         22.51 kB │ gzip:   7.95 kB
+dist/assets/generation-OmNK4pYI.js             31.09 kB │ gzip:   9.88 kB
+dist/assets/index-B5fAJz_F.js                  34.92 kB │ gzip:  12.75 kB
+dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
+dist/assets/vendor-mui-B0BvvpIP.js            373.55 kB │ gzip: 115.82 kB
+dist/assets/traceability-CGyevYjY.js          481.74 kB │ gzip: 152.76 kB
+
+✓ built in 925ms
+exit 0
+```
+
+`npm run test -- --maxWorkers=1`
+
+```text
+> generatecases@0.0.0 test
+> vitest run --maxWorkers=1
+
+
+ RUN  v5.1.2 …/frontend
+
+
+ Test Files  74 passed (74)
+      Tests  640 passed (640)
+   Start at  21:13:05
+   Duration  257.61s (environment 43%, tests 29%, import 17%, setup 10%, transform 1%)
+
+Environment  jsdom was created 74 times · 100.90s total, 43% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0
+```
+
+`npm run test:coverage -- --maxWorkers=1`
+
+```text
+> generatecases@0.0.0 test:coverage
+> vitest run --coverage --maxWorkers=1
+
+
+ RUN  v5.1.2 …/frontend
+      Coverage enabled with v8
+
+
+ Test Files  74 passed (74)
+      Tests  640 passed (640)
+   Start at  21:17:27
+   Duration  287.39s (environment 39%, tests 33%, import 16%, setup 10%, worker 2%, transform 1%)
+
+Environment  jsdom was created 74 times · 99.41s total, 39% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.71 |    96.59 |   98.77 |   99.29 |
+ app               |   98.75 |    95.83 |   97.43 |   98.52 |
+  App.tsx          |       0 |      100 |       0 |       0 | 6
+  AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
+ app/providers     |   97.01 |      100 |   94.11 |   96.55 |
+  AppProviders.tsx |       0 |      100 |       0 |       0 | 9
+  theme.ts         |       0 |      100 |     100 |       0 | 8
+ components/layout |   73.68 |    94.44 |      60 |   73.68 |
+  AppLayout.tsx    |   73.68 |    94.44 |      60 |   73.68 | ...02,177-195,212
+ ...ocuments/hooks |   95.93 |    89.83 |   95.45 |   97.11 |
+  ...ntDownload.ts |     100 |    91.66 |     100 |     100 | 78
+  ...entPreview.ts |   91.52 |     87.5 |    90.9 |   93.75 | 76-77,95
+ ...ocuments/pages |   99.01 |    95.65 |     100 |     100 |
+  ...mentsPage.tsx |   99.01 |    95.65 |     100 |     100 | 157,257
+ ...ocuments/utils |     100 |       96 |     100 |     100 |
+  ...entPreview.ts |     100 |       95 |     100 |     100 | 34
+  messages.ts      |     100 |    95.83 |     100 |     100 | 36
+ ...ion/components |   99.65 |    98.37 |   99.13 |     100 |
+  ...ploadCard.tsx |     100 |    98.75 |     100 |     100 | 58
+  ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
+ ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
+  ...onProgress.ts |     100 |    93.75 |     100 |     100 | 28
+  ...Generation.ts |   98.85 |    93.18 |     100 |     100 | 44,94,126
+ ...neration/pages |   99.48 |     97.2 |     100 |     100 |
+  ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
+  ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
+  ...tionsPage.tsx |     100 |    94.44 |     100 |     100 | 89-90
+ ...ory/components |    87.3 |    87.34 |   91.17 |   89.65 |
+  ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
+  ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
+ .../history/hooks |     100 |       90 |     100 |     100 |
+  ...storyQuery.ts |     100 |       75 |     100 |     100 | 57
+ .../history/utils |   97.61 |       95 |     100 |     100 |
+  historyQuery.ts  |   97.22 |    93.47 |     100 |     100 | 36,70-71
+ ...ity/components |      99 |    96.89 |     100 |     100 |
+  GraphView.tsx    |   98.15 |    93.44 |     100 |     100 | ...28,358,416-426
+  ...yExplorer.tsx |   98.68 |    93.33 |     100 |     100 | 140-147,163,194
+ ...ability/layout |   97.19 |    93.61 |     100 |     100 |
+  radial.ts        |   97.19 |    93.61 |     100 |     100 | 161-180,188
+ ...ility/services |   99.26 |    94.76 |     100 |   99.55 |
+  ...ilityGraph.ts |    98.8 |     93.6 |     100 |   99.24 | 37
+  ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
+ shared/api        |   98.85 |    95.31 |     100 |     100 |
+  http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
+ shared/components |   98.18 |    93.13 |     100 |     100 |
+  BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
+  StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
+ shared/hooks      |     100 |    98.59 |     100 |     100 |
+  useAsyncData.ts  |     100 |    98.59 |     100 |     100 | 176
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.71% ( 2913/2951 )
+Branches     : 96.59% ( 2154/2230 )
+Functions    : 98.77% ( 890/901 )
+Lines        : 99.29% ( 2529/2547 )
+================================================================================
+exit 0
+```
+
+`npm run perf:check`
+
+```text
+> generatecases@0.0.0 perf:check
+> node scripts/perf-budget.mjs
+
+
+Carga inicial de «/» (●) y chunks diferidos — kB
+
+  archivo                                     crudo     gzip   brotli
+  traceability-CGyevYjY.js                    470.5    147.8    125.1
+● vendor-mui-B0BvvpIP.js                      364.8    112.1     93.1
+● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
+● index-B5fAJz_F.js                            34.1     12.4     11.1
+  generation-OmNK4pYI.js                       30.4      9.6      8.7
+  DocumentsRoute-BIcBGJK4.js                     22      7.7        7
+  history-B6Ctjd0E.js                          17.9      6.4      5.8
+  browser-BYE00aQ2.js                          12.9      6.3      5.7
+  GenerationsRoute-CIAUPo5b.js                 12.3      4.7      4.3
+  traceability-Cev67ez4.css                    17.2      3.6      3.1
+  stageProgress-C-Y2P7WX.js                     8.3      3.5      3.2
+  RowActionButton-1jVKI8TM.js                     4      1.8      1.6
+  SettingsRoute-BmoxUOsn.js                     2.2      1.1        1
+● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
+  saveBlob-Ch_XW-tm.js                          0.3      0.3      0.2
+  ExecutionRoute-CFQ_BX26.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-BkUjkbbx.js              0.3      0.2      0.2
+  HistoryRoute-B2YqB_FP.js                      0.2      0.2      0.2
+
+TOTAL inicial: 4 archivos JS, 702.6 kB crudo / 219.2 kB gzip / 186.4 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
+Chunk diferido más pesado: traceability-CGyevYjY.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+
+Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
+
+Dentro del presupuesto.
+exit 0
+```
 
 ### 13.3 Prueba manual
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+El checklist §7.2 se corrió **automatizado, no a mano**: Chrome headless sobre el build de la rama
+con una **API simulada**, no contra el backend real. Queda para el responsable una pasada a mano.
+
+1. **Repetidos:** `informe.txt` tres veces → `informe.txt`, `informe (1).txt`, `informe (2).txt`, con su
+   contenido intacto. ✔
+2. **Hueco:** tras borrar el `(1)`, el siguiente lo ocupa. ✔
+3. **Mayúsculas:** `Informe.TXT` → `Informe (3).TXT`. **Nombre libre:** `otro.txt` no cambia. ✔
+4. **Dónde se ve:** Documentos, Resultados y la ejecución muestran el nombre nuevo. ✔
+5. **Consulta fallida (500 simulado):** se sube con el nombre original. ✔
+6. **Cancelar durante la consulta:** «Carga cancelada.», ningún `POST`, y reintentar funciona. ✔
+7. **250 documentos:** `GET /documents?limit=100&offset=0,100,200` y detecta un duplicado en la última. ✔
+8. **Consola:** sin errores. ✔
+
+Se probó con TXT; PDF y DOCX siguen el mismo camino. No se probó el corte de red completo.

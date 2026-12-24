@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GenerationDto } from './generationDto'
 
-const { requestMock, uploadDocumentMock, deleteDocumentMock } = vi.hoisted(() => ({
+const { requestMock, listDocumentFilenamesMock, uploadDocumentMock, deleteDocumentMock } = vi.hoisted(() => ({
     requestMock: vi.fn(),
+    listDocumentFilenamesMock: vi.fn(),
     uploadDocumentMock: vi.fn(),
     deleteDocumentMock: vi.fn(),
 }))
 
-vi.mock('@/shared/api', () => ({ request: requestMock }))
+vi.mock('@/shared/api', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/shared/api')>()),
+    request: requestMock,
+}))
 vi.mock('./documentService', () => ({
     documentService: {
+        listDocumentFilenames: listDocumentFilenamesMock,
         uploadDocument: uploadDocumentMock,
         deleteDocument: deleteDocumentMock,
     },
@@ -41,16 +46,61 @@ const listDto = (...items: GenerationDto[]) => ({
 describe('generationService', () => {
     beforeEach(() => {
         requestMock.mockReset()
+        listDocumentFilenamesMock.mockReset()
+        listDocumentFilenamesMock.mockResolvedValue([])
         uploadDocumentMock.mockReset()
         deleteDocumentMock.mockReset()
     })
 
-    it('uploadDocument delega en documentService', async () => {
+    it('uploadDocument sube el archivo original si el nombre está libre', async () => {
+        listDocumentFilenamesMock.mockResolvedValue(['otro.txt'])
         uploadDocumentMock.mockResolvedValue('doc-9')
         const file = new File(['hola'], 'a.txt', { type: 'text/plain' })
         const signal = new AbortController().signal
         await expect(generationService.uploadDocument(file, signal)).resolves.toBe('doc-9')
-        expect(uploadDocumentMock).toHaveBeenCalledWith(file, signal)
+        expect(listDocumentFilenamesMock).toHaveBeenCalledWith(signal)
+        expect(uploadDocumentMock).toHaveBeenCalledTimes(1)
+        expect(uploadDocumentMock.mock.calls[0][0]).toBe(file)
+        expect(uploadDocumentMock.mock.calls[0][1]).toBe(signal)
+    })
+
+    it('uploadDocument renombra con «(1)» si el nombre ya existe y conserva el contenido', async () => {
+        listDocumentFilenamesMock.mockResolvedValue(['informe.pdf'])
+        uploadDocumentMock.mockResolvedValue('doc-9')
+        const file = new File(['contenido'], 'informe.pdf', { type: 'application/pdf', lastModified: 1234 })
+        await generationService.uploadDocument(file)
+        const uploaded: File = uploadDocumentMock.mock.calls[0][0]
+        expect(uploaded).toMatchObject({
+            name: 'informe (1).pdf',
+            type: 'application/pdf',
+            size: file.size,
+            lastModified: 1234,
+        })
+        await expect(uploaded.text()).resolves.toBe('contenido')
+    })
+
+    it('uploadDocument sube el original si falla la consulta de nombres', async () => {
+        listDocumentFilenamesMock.mockRejectedValue(new Error('sin red'))
+        uploadDocumentMock.mockResolvedValue('doc-9')
+        const file = new File(['hola'], 'a.txt', { type: 'text/plain' })
+        await expect(generationService.uploadDocument(file)).resolves.toBe('doc-9')
+        expect(uploadDocumentMock).toHaveBeenCalledTimes(1)
+        expect(uploadDocumentMock.mock.calls[0][0]).toBe(file)
+    })
+
+    it('uploadDocument no sube nada si se cancela durante la consulta de nombres', async () => {
+        const file = new File(['hola'], 'a.txt', { type: 'text/plain' })
+        const abort = new DOMException('cancelada', 'AbortError')
+        listDocumentFilenamesMock.mockRejectedValueOnce(abort)
+        await expect(generationService.uploadDocument(file)).rejects.toBe(abort)
+
+        // Con la señal abortada se propaga aunque el error no sea de cancelación.
+        const controller = new AbortController()
+        controller.abort()
+        const failure = new Error('corte')
+        listDocumentFilenamesMock.mockRejectedValueOnce(failure)
+        await expect(generationService.uploadDocument(file, controller.signal)).rejects.toBe(failure)
+        expect(uploadDocumentMock).not.toHaveBeenCalled()
     })
 
     it('createGeneration envía configuración y mapea la respuesta', async () => {

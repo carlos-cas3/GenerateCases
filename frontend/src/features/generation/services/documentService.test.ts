@@ -31,6 +31,44 @@ describe('documentService (generation)', () => {
         expect((formData as FormData).get('file')).toBe(file)
     })
 
+    const page = (from: number, count: number, total: number) => ({
+        items: Array.from({ length: count }, (_, i) => ({ filename: `doc-${from + i}.pdf` })),
+        pagination: { limit: 100, offset: from, total },
+    })
+
+    it('listDocumentFilenames devuelve los nombres con una sola petición si caben en una página', async () => {
+        requestMock.mockResolvedValue(page(0, 2, 2))
+        const signal = new AbortController().signal
+        await expect(documentService.listDocumentFilenames(signal)).resolves.toEqual([
+            'doc-0.pdf',
+            'doc-1.pdf',
+        ])
+        expect(requestMock.mock.calls).toEqual([['/documents?limit=100&offset=0', { signal }]])
+    })
+
+    it('listDocumentFilenames recorre todas las páginas hasta el total', async () => {
+        requestMock.mockResolvedValueOnce(page(0, 100, 150)).mockResolvedValueOnce(page(100, 50, 150))
+        const names = await documentService.listDocumentFilenames()
+        expect(names).toHaveLength(150)
+        expect(names[149]).toBe('doc-149.pdf')
+        expect(requestMock.mock.calls.map(([path]) => path)).toEqual([
+            '/documents?limit=100&offset=0',
+            '/documents?limit=100&offset=100',
+        ])
+    })
+
+    it('listDocumentFilenames corta con una página vacía aunque falte para el total', async () => {
+        requestMock.mockResolvedValueOnce(page(0, 100, 150)).mockResolvedValueOnce(page(100, 0, 150))
+        await expect(documentService.listDocumentFilenames()).resolves.toHaveLength(100)
+        expect(requestMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('listDocumentFilenames propaga la cancelación', async () => {
+        const abort = new DOMException('cancelada', 'AbortError')
+        requestMock.mockRejectedValue(abort)
+        await expect(documentService.listDocumentFilenames()).rejects.toBe(abort)
+    })
+
     it('deleteDocument hace DELETE del documento codificado', async () => {
         requestMock.mockResolvedValue(undefined)
         const signal = new AbortController().signal
