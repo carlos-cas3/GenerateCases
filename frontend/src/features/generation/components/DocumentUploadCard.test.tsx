@@ -324,3 +324,70 @@ describe('DocumentUploadCard: fases de arranque y cancelación', () => {
         )
     })
 })
+
+describe('DocumentUploadCard: vista previa', () => {
+    const file = new File(['Como usuario quiero'], 'historia.txt', { type: 'text/plain' })
+    const previewButton = () => screen.queryByRole('button', { name: 'Ver vista previa de historia.txt', hidden: true })
+
+    it('sin archivo no ofrece la vista previa', () => {
+        render(<DocumentUploadCard {...baseProps} />)
+        expect(screen.queryByRole('button', { name: /Ver vista previa/ })).not.toBeInTheDocument()
+    })
+
+    it('abre y cierra la vista previa sin red ni efectos en el formulario, y devuelve el foco', async () => {
+        const user = userEvent.setup()
+        const fetchMock = vi.fn()
+        vi.stubGlobal('fetch', fetchMock)
+        const onFileChange = vi.fn()
+        const onSubmit = vi.fn()
+        render(<DocumentUploadCard {...baseProps} file={file} onFileChange={onFileChange} onSubmit={onSubmit} />)
+
+        await user.click(previewButton() as HTMLElement)
+        expect(screen.getByRole('dialog', { name: /historia\.txt/ })).toBeInTheDocument()
+        expect(await screen.findByText('Como usuario quiero')).toBeInTheDocument()
+
+        await user.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(previewButton()).toHaveFocus()
+        expect(onFileChange).not.toHaveBeenCalled()
+        expect(onSubmit).not.toHaveBeenCalled()
+        expect(fetchMock).not.toHaveBeenCalled()
+        vi.unstubAllGlobals()
+    })
+
+    it.each([{ phase: 'uploading' as const }, { disabled: true }])('con %o queda deshabilitada', (props) => {
+        render(<DocumentUploadCard {...baseProps} file={file} {...props} />)
+        expect(previewButton()).toBeDisabled()
+    })
+
+    it('quitar o cambiar el archivo cierra la vista previa', async () => {
+        const user = userEvent.setup()
+        const onFileChange = vi.fn()
+        const props = { ...baseProps, onFileChange }
+        const { rerender } = render(<DocumentUploadCard {...props} file={file} />)
+
+        await user.click(previewButton() as HTMLElement)
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Eliminar archivo', hidden: true }))
+        expect(onFileChange).toHaveBeenCalledWith(null)
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+        await user.click(previewButton() as HTMLElement)
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+        rerender(<DocumentUploadCard {...props} file={makeFile('otro.pdf')} />)
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('un DOCX ilegible no impide generar', async () => {
+        const user = userEvent.setup()
+        const onSubmit = vi.fn()
+        render(<DocumentUploadCard {...baseProps} file={makeFile('roto.docx')} onSubmit={onSubmit} />)
+
+        await user.click(screen.getByRole('button', { name: 'Ver vista previa de roto.docx' }))
+        expect(await screen.findByText(/Puedes generar los casos igualmente/)).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await user.click(screen.getByRole('button', { name: 'Generar casos de prueba' }))
+        expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+})
