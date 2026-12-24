@@ -1,17 +1,15 @@
 # Issue d-17 — Nombres de archivo: renombrar duplicados con «(X)» antes de subir
 
-> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-17` (base `main` `6c130b4`);
-> pendiente de revisión y cierre del responsable. Evidencia en §13.
-> **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
-> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
-> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
-> antes del merge, parte de esta rama. `main` no se toca.
-> **Numeración:** d-17. **NO consume** d-15, d-16 ni d-2 (redactados en esta misma tanda); d-19
+> **Estado:** ✅ cerrado (2026-12-23): revisión conforme y prueba manual del responsable en
+> local sobre la rama. Evidencia en §13.
+> **Rama:** este .md vive en `main` (redactado en la PR #157); la implementación vive en
+> `issue_d-17`, empujada a `origin/issue_d-17` (base `main` `6c130b4`, PR #164). Al mergear,
+> main recibe código, tests y este .md cerrado.
+> **Numeración:** d-17. **NO consume** d-15, d-16 ni d-18 (redactados en esta misma tanda); d-19
 > y d-20 ya están en `main`; el siguiente libre es d-21. Comprobado el 2026-12-23 en todas las
 > ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
-> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-17 solo está en
-> `docs/issues-d-15-a-d-18` y ninguna rama trae su implementación.
+> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-17 está en `main` (este .md) y
+> su implementación en `issue_d-17` (PR #164).
 > Relacionado en GitHub: **#98** (OPEN, «Resolver el tema de los nombres , si se sube un mismo
 > archivo con el mismo nombre entonces se debara colocar (X) número»), sin cuerpo; este issue
 > lo concreta.
@@ -696,4 +694,29 @@ cambia de hash por la cascada del chunk compartido · `npm run test -- --maxWork
 / 98.77 % funciones / 99.29 % líneas · `npm run perf:check` TOTAL inicial 219.2 kB gzip (186.5
 brotli), diferido más pesado `traceability-7r-Dk2UK.js` 147.8 kB gzip. El punto 3 de §13.3
 («Mayúsculas: Informe.TXT → Informe (3).TXT») describe el comportamiento anterior al ajuste.
+
+### 13.5 Revisión y cierre
+
+**Revisión (2026-12-23):** rama `issue_d-17` (`7c3b4ab`, base `main` `6c130b4`), en copia fuera de
+OneDrive con Node 24.22.1 (la CI usa Node 24).
+
+- `git show --stat 7c3b4ab`: 6 archivos de código + este .md, exactamente la tabla de §6 (la fila
+  7, `useStartGeneration.test.ts`, no hizo falta); «No se toca» con diff vacío (backend,
+  `features/documents`, `package.json`/lock, configs y hooks); sin dependencias nuevas.
+- `npm run lint` OK; `npm run build` OK (856 módulos; mismos chunks y hashes que §13.2);
+  `npm run test -- --maxWorkers=3`: 74 archivos / 640 tests verdes; `npm run test:coverage --
+  --maxWorkers=3`: 98.71 / 96.59 / 98.77 / 99.29 (umbrales 95/90/95/95 intactos); `npm run
+  perf:check`: 219.2 kB gzip inicial (presupuesto 250). Los 3 archivos tocados al 100 % de líneas.
+- Código y conducta cotejados con §5: `listDocumentFilenames` pagina con `offset =
+  filenames.length`, corta con página vacía o al alcanzar `total` y pasa `{ signal }`;
+  `uploadDocument` renombra con `new File([file], name, { type, lastModified })` solo si cambia
+  el nombre, sube el original si la consulta falla por error no-abort y propaga si aborta; único
+  consumidor `useStartGeneration`.
+- Ajuste pedido por el responsable en la revisión (2026-12-23): comparación sensible a
+  mayúsculas/minúsculas (O-4, alternativa estricta), detalle y evidencia en §13.4.
+
+**Cierre:** el responsable dio su OK a la revisión y al ajuste el 2026-12-23 tras probar en local
+sobre la rama `issue_d-17` (dev server en `localhost:5173`, backend local en modo `stub`). La
+prueba automatizada del implementador está en §13.3. PR #164 abierto; queda su merge a `main`
+(que dispara el deploy del SPA).
 
