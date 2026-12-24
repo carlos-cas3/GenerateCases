@@ -2,7 +2,7 @@
 
 > **Estado:** 🔲 redactado (2026-12-24; pendiente de implementación).
 > **Rama:** este `.md` vive en la rama `issue_d-22` (base `origin/main` `3b63d6e`), empujada a
-> `origin/issue_d-22` con una PR solo de documentación → `main`, y se mergea a `main` antes de
+> `origin/issue_d-22` con la PR #169 (solo documentación) → `main`, y se mergea a `main` antes de
 > implementar. La implementación va en una rama `issue_d-22` nueva creada desde `main` una vez
 > mergeada la PR de docs (el nombre queda libre al borrarse la rama del PR). Detalle en §7.3.
 > **Numeración:** d-22. **NO consume** d-21 (ya redactado en `main`, pendiente de implementación
