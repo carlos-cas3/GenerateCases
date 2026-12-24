@@ -21,11 +21,6 @@ import type { DeleteFailure } from "../hooks/useDocuments";
 import type { DocumentFilters, DocumentRecord } from "../types";
 import { deleteErrorReason, downloadErrorMessage, isDocumentGone, isDocumentInUse } from "../utils/messages";
 
-export interface DocumentsPageProps {
-    /** Estado vacío: abre «Nueva generación» (la app decide la ruta). */
-    onCreateGeneration?: () => void;
-}
-
 interface Notice {
     severity: "success" | "info" | "warning" | "error";
     message: string;
@@ -60,7 +55,7 @@ function downloadFailureNotice(failed: DownloadFailure[], saved: boolean): Notic
 }
 
 /** Vista «Documentos»: listar, filtrar, descargar el original (o un ZIP) y eliminar. */
-export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
+export function DocumentsPage() {
     const { documents, total, isLoading, error, reload, removeDocuments } = useDocuments();
 
     // ---- Filtros (nombre AND tipo) y paginación en cliente sobre lo cargado (limit=100) ----
@@ -91,8 +86,8 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
     // ---- Selección por ids (sobrevive a filtros y página; se deriva de la lista vigente) ----
     const selection = useIdSelection(documents);
     const toggleSelect = (document: DocumentRecord) => selection.toggle(document.id);
-    const togglePage = (pageRows: DocumentRecord[], select: boolean) =>
-        selection.toggleMany(pageRows.map((d) => d.id), select);
+    // Checkbox de cabecera: todo lo filtrado (todas las páginas); no toca lo marcado fuera del filtro.
+    const toggleAll = (select: boolean) => selection.toggleMany(filtered.map((d) => d.id), select);
 
     const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -198,6 +193,7 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                 <DocumentsTableCard
                     rows={rows}
                     filteredCount={filtered.length}
+                    targetRows={filtered}
                     loadedCount={documents.length}
                     serverTotal={total}
                     hasActiveFilters={hasActiveFilters}
@@ -211,16 +207,16 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                     }}
                     selected={selection.selected}
                     onToggleSelect={toggleSelect}
-                    onTogglePage={togglePage}
+                    onToggleAll={toggleAll}
                     onClearSelection={selection.clear}
                     onDownloadRequest={requestDownload}
                     onDeleteRequest={requestDelete}
                     onPreviewRequest={requestPreview}
                     downloadingIds={downloads.activeIds}
+                    isDeleting={isDeleting}
                     isLoading={isLoading}
                     errorMessage={error}
                     onRetry={reload}
-                    onCreateGeneration={onCreateGeneration}
                 />
             </Box>
 

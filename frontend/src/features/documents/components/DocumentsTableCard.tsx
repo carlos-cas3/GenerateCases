@@ -13,6 +13,7 @@ import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
@@ -29,6 +30,8 @@ export interface DocumentsTableCardProps {
     rows: DocumentRecord[];
     /** Documentos que coinciden con los filtros (la paginación es el único conteo visible). */
     filteredCount: number;
+    /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
+    targetRows: DocumentRecord[];
     /** Documentos cargados (máx. 100). */
     loadedCount: number;
     /** Total que informa el backend (`pagination.total`). */
@@ -45,8 +48,8 @@ export interface DocumentsTableCardProps {
 
     selected: DocumentRecord[];
     onToggleSelect: (document: DocumentRecord) => void;
-    /** Marca o desmarca todas las filas de la página actual. */
-    onTogglePage: (rows: DocumentRecord[], select: boolean) => void;
+    /** Marca o desmarca todas las filas filtradas (`targetRows`), de todas las páginas. */
+    onToggleAll: (select: boolean) => void;
     onClearSelection: () => void;
 
     /** Descarga directa (1) o con confirmación y ZIP (varios). Recibe los destinos de la fila. */
@@ -57,12 +60,12 @@ export interface DocumentsTableCardProps {
     onPreviewRequest: (document: DocumentRecord) => void;
     /** Documentos de la descarga en curso: solo sus filas muestran spinner y se deshabilitan. */
     downloadingIds?: readonly string[];
+    /** Hay un borrado en curso: «Eliminar todo» queda deshabilitado. */
+    isDeleting?: boolean;
 
     isLoading?: boolean;
     errorMessage?: string;
     onRetry?: () => void;
-    /** Estado vacío: lleva a «Nueva generación», donde se suben documentos. */
-    onCreateGeneration?: () => void;
     sx?: SxProps<Theme>;
 }
 
@@ -145,6 +148,7 @@ function emptyContent(icon: ReactNode, text: string, action?: ReactNode) {
 export function DocumentsTableCard({
     rows,
     filteredCount,
+    targetRows,
     loadedCount,
     serverTotal,
     hasActiveFilters,
@@ -155,21 +159,23 @@ export function DocumentsTableCard({
     onPageSizeChange,
     selected,
     onToggleSelect,
-    onTogglePage,
+    onToggleAll,
     onClearSelection,
     onDownloadRequest,
     onDeleteRequest,
     onPreviewRequest,
     downloadingIds = [],
+    isDeleting = false,
     isLoading = false,
     errorMessage,
     onRetry,
-    onCreateGeneration,
     sx,
 }: DocumentsTableCardProps) {
-    const isSelected = (document: DocumentRecord) => selected.some((item) => item.id === document.id);
-    const pageSelectedCount = rows.filter(isSelected).length;
-    const allPageSelected = rows.length > 0 && pageSelectedCount === rows.length;
+    // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
+    const targets = isLoading || errorMessage ? [] : targetRows;
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
     const multiSelection = isMultiSelection(selected);
     // Mientras hay una descarga en curso, los demás botones Descargar quedan deshabilitados (gris),
     // igual que la guarda `busy` del hook que ignora un segundo clic: el clic no puede "desaparecer".
@@ -237,11 +243,6 @@ export function DocumentsTableCard({
             return emptyContent(
                 <FolderOpenOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />,
                 "Aún no hay documentos subidos.",
-                onCreateGeneration && (
-                    <Button size="small" variant="contained" onClick={onCreateGeneration}>
-                        Ir a Nueva generación
-                    </Button>
-                ),
             );
         }
         // Con coincidencias en otra página no hay fila vacía.
@@ -262,16 +263,14 @@ export function DocumentsTableCard({
             title="Documentos subidos"
             description="Archivos originales que se usaron para generar casos de prueba."
             headerAction={
-                selected.length > 0 ? (
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <Typography variant="body2" color="text.secondary" aria-live="polite">
-                            {selected.length} {selected.length === 1 ? "seleccionado" : "seleccionados"}
-                        </Typography>
-                        <Button size="small" onClick={onClearSelection}>
-                            Limpiar selección
-                        </Button>
-                    </Box>
-                ) : undefined
+                <BulkActions
+                    selectedCount={selected.length}
+                    onClearSelection={onClearSelection}
+                    onDownloadAll={() => onDownloadRequest(selected)}
+                    onDeleteAll={() => onDeleteRequest(selected)}
+                    isDownloading={downloadInProgress}
+                    isDeleting={isDeleting}
+                />
             }
             sx={sx}
             contentSx={{ gap: 1.5 }}
@@ -312,11 +311,11 @@ export function DocumentsTableCard({
                             onToggle: onToggleSelect,
                             getLabel: (document) => `Seleccionar ${document.filename}`,
                             headerCheckbox: {
-                                checked: allPageSelected,
-                                indeterminate: pageSelectedCount > 0 && !allPageSelected,
-                                disabled: isLoading || rows.length === 0,
-                                onChange: () => onTogglePage(rows, !allPageSelected),
-                                ariaLabel: "Seleccionar todos los documentos de la página",
+                                checked: allSelected,
+                                indeterminate: selectedInTargets > 0 && !allSelected,
+                                disabled: targets.length === 0,
+                                onChange: () => onToggleAll(!allSelected),
+                                ariaLabel: allSelected ? "Deseleccionar todos los documentos" : "Seleccionar todos los documentos",
                             },
                         }}
                         actions={{

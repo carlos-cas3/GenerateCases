@@ -21,6 +21,7 @@ const record = (id: string): ExecutionRecord => ({
     documentName: `${id}.pdf`,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
+    startedAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -40,12 +41,30 @@ describe('useExecutions', () => {
         await waitFor(() => expect(result.current.records).toHaveLength(3))
         expect(listExecutionsMock).toHaveBeenCalledTimes(1)
 
-        deleteExecutionsMock.mockResolvedValue(undefined)
+        deleteExecutionsMock.mockResolvedValue({ deletedIds: ['a', 'c'], failures: [] })
         await act(async () => {
-            await result.current.remove([record('a'), record('c')])
+            await expect(result.current.remove([record('a'), record('c')])).resolves.toEqual({
+                deletedIds: ['a', 'c'],
+                failures: [],
+            })
         })
         expect(deleteExecutionsMock).toHaveBeenCalledWith(['a', 'c'])
         expect(result.current.records.map((r) => r.id)).toEqual(['b'])
+    })
+
+    it('con fallo parcial quita solo las borradas y devuelve las fallidas con su registro', async () => {
+        listExecutionsMock.mockResolvedValue([record('a'), record('b'), record('c')])
+        const { result } = renderHook(() => useExecutions())
+        await waitFor(() => expect(result.current.records).toHaveLength(3))
+        const error = new Error('boom')
+        deleteExecutionsMock.mockResolvedValue({ deletedIds: ['a'], failures: [{ id: 'b', error }] })
+        await act(async () => {
+            await expect(result.current.remove([record('a'), record('b')])).resolves.toEqual({
+                deletedIds: ['a'],
+                failures: [{ record: record('b'), error }],
+            })
+        })
+        expect(result.current.records.map((r) => r.id)).toEqual(['b', 'c'])
     })
 
     it('propaga el fallo al eliminar sin tocar la lista local', async () => {

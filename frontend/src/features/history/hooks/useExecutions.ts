@@ -5,6 +5,16 @@ import type { ExecutionRecord } from "../types";
 
 const NO_RECORDS: ExecutionRecord[] = [];
 
+export interface RemoveFailure {
+    record: ExecutionRecord;
+    error: unknown;
+}
+
+export interface RemoveOutcome {
+    deletedIds: string[];
+    failures: RemoveFailure[];
+}
+
 /**
  * Fuente única de las ejecuciones para la UI de Resultados.
  * Recuerda la última lista: al volver a una pantalla se ve al instante y se revalida en segundo plano.
@@ -22,12 +32,21 @@ export function useExecutions() {
         },
     );
 
-    /** Elimina en el servicio y, solo si tuvo éxito, actualiza la lista local. */
+    /** Elimina en el servicio y quita de la lista local solo las borradas; informa las fallidas. */
     const remove = useCallback(
-        async (targets: ExecutionRecord[]) => {
-            const ids = targets.map((t) => t.id);
-            await historyService.deleteExecutions(ids);
-            mutate((previous) => previous.filter((r) => !ids.includes(r.id)));
+        async (targets: ExecutionRecord[]): Promise<RemoveOutcome> => {
+            const { deletedIds, failures } = await historyService.deleteExecutions(
+                targets.map((t) => t.id),
+            );
+            if (deletedIds.length > 0)
+                mutate((previous) => previous.filter((r) => !deletedIds.includes(r.id)));
+            const errors = new Map(failures.map(({ id, error }) => [id, error]));
+            return {
+                deletedIds,
+                failures: targets
+                    .filter((record) => errors.has(record.id))
+                    .map((record) => ({ record, error: errors.get(record.id) })),
+            };
         },
         [mutate],
     );

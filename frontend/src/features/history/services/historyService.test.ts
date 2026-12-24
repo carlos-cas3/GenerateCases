@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api'
 import type { Generation } from '@/features/generation/types'
 
 const { listGenerationsMock, deleteGenerationMock, delayMock, buildMockDownloadMock } =
@@ -58,10 +59,33 @@ describe('historyService', () => {
 
     it('deleteExecutions elimina cada id', async () => {
         deleteGenerationMock.mockResolvedValue(undefined)
-        await historyService.deleteExecutions(['a', 'b'])
+        await expect(historyService.deleteExecutions(['a', 'b'])).resolves.toEqual({
+            deletedIds: ['a', 'b'],
+            failures: [],
+        })
         expect(deleteGenerationMock).toHaveBeenCalledTimes(2)
         expect(deleteGenerationMock).toHaveBeenCalledWith('a')
         expect(deleteGenerationMock).toHaveBeenCalledWith('b')
+    })
+
+    it('deleteExecutions no lanza si una falla y separa borradas de fallidas', async () => {
+        const conflict = new ApiError(409, 'GENERATION_CONFLICT', 'x')
+        const network = new Error('red')
+        const errors: Record<string, Error> = {
+            b: conflict,
+            c: new ApiError(404, 'GENERATION_NOT_FOUND', 'x'),
+            d: network,
+        }
+        deleteGenerationMock.mockImplementation((id: string) =>
+            id in errors ? Promise.reject(errors[id]) : Promise.resolve(),
+        )
+        await expect(historyService.deleteExecutions(['a', 'b', 'c', 'd'])).resolves.toEqual({
+            deletedIds: ['a', 'c'],
+            failures: [
+                { id: 'b', error: conflict },
+                { id: 'd', error: network },
+            ],
+        })
     })
 
     it('downloadExecutions espera la latencia simulada y arma el archivo con los ids pedidos', async () => {

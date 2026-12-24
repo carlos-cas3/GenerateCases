@@ -21,6 +21,7 @@ const docC = doc('c', { filename: 'c.txt', fileType: 'txt', sizeBytes: 2048, upl
 
 const makeProps = (overrides: Partial<DocumentsTableCardProps> = {}): DocumentsTableCardProps => ({
     rows: [docA, docB],
+    targetRows: overrides.rows ?? [docA, docB],
     filteredCount: 2,
     loadedCount: 2,
     serverTotal: 2,
@@ -32,7 +33,7 @@ const makeProps = (overrides: Partial<DocumentsTableCardProps> = {}): DocumentsT
     onPageSizeChange: vi.fn(),
     selected: [],
     onToggleSelect: vi.fn(),
-    onTogglePage: vi.fn(),
+    onToggleAll: vi.fn(),
     onClearSelection: vi.fn(),
     onDownloadRequest: vi.fn(),
     onDeleteRequest: vi.fn(),
@@ -60,12 +61,12 @@ describe('DocumentsTableCard', () => {
         expect(screen.getByText('Acciones')).toBeInTheDocument()
     })
 
-    it('mientras carga muestra esqueletos y deshabilita el checkbox de la página', () => {
+    it('mientras carga muestra esqueletos y deshabilita el checkbox de cabecera', () => {
         render(<DocumentsTableCard {...makeProps({ isLoading: true, rows: [], loadedCount: 0 })} />)
 
         expect(document.querySelectorAll('tbody tr[aria-busy="true"]')).toHaveLength(5)
         expect(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
         ).toBeDisabled()
         expect(screen.queryByText('Aún no hay documentos subidos.')).not.toBeInTheDocument()
         expect(screen.queryByText('Filas por página')).not.toBeInTheDocument()
@@ -112,30 +113,7 @@ describe('DocumentsTableCard', () => {
         ).toBeInTheDocument()
     })
 
-    it('sin documentos cargados muestra el estado vacío y la acción de nueva generación', async () => {
-        const user = userEvent.setup()
-        const onCreateGeneration = vi.fn()
-        render(
-            <DocumentsTableCard
-                {...makeProps({
-                    rows: [],
-                    loadedCount: 0,
-                    filteredCount: 0,
-                    serverTotal: 0,
-                    onCreateGeneration,
-                })}
-            />,
-        )
-
-        expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
-        expect(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
-        ).toBeDisabled()
-        await user.click(screen.getByRole('button', { name: 'Ir a Nueva generación' }))
-        expect(onCreateGeneration).toHaveBeenCalledTimes(1)
-    })
-
-    it('en el estado vacío sin callback no muestra el botón de nueva generación', () => {
+    it('sin documentos cargados muestra solo el estado vacío, sin botón de nueva generación', () => {
         render(
             <DocumentsTableCard
                 {...makeProps({ rows: [], loadedCount: 0, filteredCount: 0, serverTotal: 0 })}
@@ -143,6 +121,9 @@ describe('DocumentsTableCard', () => {
         )
 
         expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
+        expect(
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
+        ).toBeDisabled()
         expect(screen.queryByRole('button', { name: 'Ir a Nueva generación' })).not.toBeInTheDocument()
     })
 
@@ -212,25 +193,30 @@ describe('DocumentsTableCard', () => {
         expect(screen.getByText('1–3 de 3')).toBeInTheDocument()
     })
 
-    it('muestra la cantidad seleccionada en singular y plural y permite limpiar la selección', async () => {
+    it('con 1 seleccionado muestra solo «Limpiar selección» y con 2+ los botones de lote', async () => {
         const user = userEvent.setup()
         const props = makeProps({ selected: [docA] })
         const { rerender } = render(<DocumentsTableCard {...props} />)
 
-        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+
         rerender(<DocumentsTableCard {...props} selected={[docA, docB]} />)
-        expect(screen.getByText('2 seleccionados')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Eliminar todo (2)' })).toBeInTheDocument()
+        expect(screen.queryByText('2 seleccionados')).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
         expect(props.onClearSelection).toHaveBeenCalledTimes(1)
     })
 
-    it('marca y desmarca filas y la página completa con los checkboxes', async () => {
+    it('marca y desmarca filas y todo lo filtrado con los checkboxes', async () => {
         const user = userEvent.setup()
         const props = makeProps({ rows: [docA, docB] })
         const { rerender } = render(<DocumentsTableCard {...props} />)
 
         const header = screen.getByRole('checkbox', {
-            name: 'Seleccionar todos los documentos de la página',
+            name: 'Seleccionar todos los documentos',
         })
         expect(header).not.toBeChecked()
 
@@ -238,23 +224,23 @@ describe('DocumentsTableCard', () => {
         expect(props.onToggleSelect).toHaveBeenCalledWith(docA)
 
         await user.click(header)
-        expect(props.onTogglePage).toHaveBeenCalledWith([docA, docB], true)
+        expect(props.onToggleAll).toHaveBeenCalledWith(true)
 
         rerender(<DocumentsTableCard {...props} selected={[docA]} />)
         expect(header).not.toBeChecked()
         expect(
             (screen.getByRole('checkbox', {
-                name: 'Seleccionar todos los documentos de la página',
+                name: 'Seleccionar todos los documentos',
             }) as HTMLInputElement).indeterminate,
         ).toBe(true)
 
         rerender(<DocumentsTableCard {...props} selected={[docA, docB]} />)
         const allSelected = screen.getByRole('checkbox', {
-            name: 'Seleccionar todos los documentos de la página',
+            name: 'Deseleccionar todos los documentos',
         })
         expect(allSelected).toBeChecked()
         fireEvent.click(allSelected)
-        expect(props.onTogglePage).toHaveBeenLastCalledWith([docA, docB], false)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(false)
     })
 
     it('las acciones de fila actúan sobre el documento cuando no hay selección', async () => {
@@ -343,5 +329,64 @@ describe('DocumentsTableCard', () => {
 
         expect(screen.queryByText('Filas por página')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Go to next page' })).not.toBeInTheDocument()
+    })
+})
+
+describe('DocumentsTableCard: seleccionar, descargar y eliminar todo', () => {
+    it('el checkbox de cabecera refleja todas las filas filtradas, no solo la página', () => {
+        const props = makeProps({ rows: [docA, docB], targetRows: [docA, docB, docC], selected: [docA, docB] })
+        const { rerender } = render(<DocumentsTableCard {...props} />)
+
+        const header = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Seleccionar todos los documentos' })
+        expect(header).not.toBeChecked()
+        expect(header.indeterminate).toBe(true)
+
+        rerender(<DocumentsTableCard {...props} selected={[docA, docB, docC]} />)
+        expect(screen.getByRole('checkbox', { name: 'Deseleccionar todos los documentos' })).toBeChecked()
+    })
+
+    it('con 2+ seleccionados los botones de lote actúan sobre lo seleccionado, no sobre todo lo filtrado', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [docA, docB], targetRows: [docA, docB, docC], selected: [docA, docB] })
+        render(<DocumentsTableCard {...props} />)
+
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (2)' }))
+        expect(props.onDownloadRequest).toHaveBeenCalledWith([docA, docB])
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        expect(props.onDeleteRequest).toHaveBeenCalledWith([docA, docB])
+    })
+
+    it.each([
+        ['sin filas', { rows: [] }],
+        ['cargando', { isLoading: true }],
+        ['con error', { errorMessage: 'Fallo de carga' }],
+    ])('%s y sin selección no muestra controles de lote', (_, overrides) => {
+        render(<DocumentsTableCard {...makeProps({ ...overrides, selected: [] })} />)
+
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
+
+    it('con una operación en curso deshabilita su botón de lote y explica el motivo', async () => {
+        const user = userEvent.setup()
+        render(
+            <DocumentsTableCard
+                {...makeProps({
+                    selected: [docA, docB],
+                    downloadingIds: ['a'],
+                    isDeleting: true,
+                })}
+            />,
+        )
+
+        const download = screen.getByRole('button', { name: 'Descargar todo (2)' })
+        const remove = screen.getByRole('button', { name: 'Eliminar todo (2)' })
+        expect(download).toBeDisabled()
+        expect(remove).toBeDisabled()
+        await user.hover(download.parentElement as HTMLElement)
+        expect(await screen.findByText('Hay una descarga en curso')).toBeInTheDocument()
+        await user.hover(remove.parentElement as HTMLElement)
+        expect(await screen.findByText('Hay una eliminación en curso')).toBeInTheDocument()
     })
 })

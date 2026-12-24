@@ -9,6 +9,7 @@ const record = (id: string, documentName = `${id}.pdf`): ExecutionRecord => ({
     documentName,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
+    startedAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,

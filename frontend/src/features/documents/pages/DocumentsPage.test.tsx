@@ -46,7 +46,6 @@ interface SetupOptions {
     download?: ReturnType<typeof vi.fn>
     isDownloading?: boolean
     activeIds?: string[]
-    onCreateGeneration?: () => void
 }
 
 const setup = (options: SetupOptions = {}) => {
@@ -67,7 +66,7 @@ const setup = (options: SetupOptions = {}) => {
         isDownloading: options.isDownloading ?? false,
         activeIds: options.activeIds ?? [],
     })
-    const view = render(<DocumentsPage onCreateGeneration={options.onCreateGeneration} />)
+    const view = render(<DocumentsPage />)
     return { ...view, reload, removeDocuments, download }
 }
 
@@ -105,17 +104,7 @@ describe('DocumentsPage', () => {
         expect(reload).toHaveBeenCalledTimes(1)
     })
 
-    it('sin documentos muestra el estado vacío y lleva a nueva generación', async () => {
-        const user = userEvent.setup()
-        const onCreateGeneration = vi.fn()
-        setup({ onCreateGeneration })
-
-        expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: 'Ir a Nueva generación' }))
-        expect(onCreateGeneration).toHaveBeenCalledTimes(1)
-    })
-
-    it('sin callback de nueva generación no muestra ese botón en el estado vacío', () => {
+    it('sin documentos muestra solo el estado vacío, sin botón de nueva generación', () => {
         setup()
 
         expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
@@ -202,27 +191,28 @@ describe('DocumentsPage', () => {
         expect(screen.getByText('anexo.pdf')).toBeInTheDocument()
     })
 
-    it('selecciona y desmarca filas y la página completa', async () => {
+    it('selecciona y desmarca filas y la lista completa', async () => {
         const user = userEvent.setup()
         setup({ documents: [docA, docB, docC] })
 
         const header = () =>
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' })
+            screen.getByRole('checkbox', { name: /^(S|Des)eleccionar todos los documentos$/ })
 
         await user.click(header())
-        expect(screen.getByText('3 seleccionados')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (3)' })).toBeInTheDocument()
         await user.click(header())
-        expect(screen.queryByText('3 seleccionados')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
 
         await user.click(screen.getByRole('checkbox', { name: 'Seleccionar Acta reunión.pdf' }))
-        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
-        expect(screen.queryByText('1 seleccionado')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
 
         await user.click(screen.getByRole('checkbox', { name: 'Seleccionar Acta reunión.pdf' }))
-        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
         await user.click(screen.getByRole('checkbox', { name: 'Seleccionar Acta reunión.pdf' }))
-        expect(screen.queryByText('1 seleccionado')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
     })
 
     it('abre la vista previa del documento y muestra la cabecera y la carga', async () => {
@@ -439,7 +429,7 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA, docB, docC], download })
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
         )
         await user.click(
             screen.getAllByRole('button', { name: 'Descargar los 3 documentos seleccionados' })[0],
@@ -472,12 +462,12 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA, docB], removeDocuments })
 
         await user.click(screen.getByRole('checkbox', { name: 'Seleccionar Acta reunión.pdf' }))
-        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Eliminar Acta reunión.pdf' }))
         await user.click(screen.getByRole('button', { name: 'Eliminar' }))
         await waitFor(() => expect(removeDocuments).toHaveBeenCalledWith([docA]))
         expect(await screen.findByText('Documento eliminado')).toBeInTheDocument()
-        expect(screen.queryByText('1 seleccionado')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
     })
 
     it('muestra el error de documento en uso dentro del diálogo de eliminar', async () => {
@@ -535,9 +525,9 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA, docB, docC], removeDocuments })
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
         )
-        expect(screen.getByText('3 seleccionados')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (3)' })).toBeInTheDocument()
         await user.click(
             screen.getAllByRole('button', { name: 'Eliminar los 3 documentos seleccionados' })[0],
         )
@@ -555,12 +545,12 @@ describe('DocumentsPage', () => {
                 'Para eliminar un documento con generaciones, elimina primero sus generaciones en Resultados.',
             ),
         ).toBeInTheDocument()
-        expect(screen.getByText('2 seleccionados')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)', hidden: true })).toBeInTheDocument()
 
         await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
         await waitFor(() => expect(removeDocuments).toHaveBeenLastCalledWith([docB, docC]))
         expect(await screen.findByText('2 documentos eliminados')).toBeInTheDocument()
-        expect(screen.queryByText('2 seleccionados')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
     })
 
     it('muestra el estado eliminando mientras el borrado está en curso', async () => {
@@ -582,5 +572,112 @@ describe('DocumentsPage', () => {
             resolveDelete({ deletedIds: ['a'], failed: [] })
         })
         expect(await screen.findByText('Documento eliminado')).toBeInTheDocument()
+    })
+})
+
+describe('DocumentsPage: seleccionar, descargar y eliminar todo', () => {
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+        doc(`n${index + 1}`, { filename: `nota-${index + 1}.${index < 7 ? 'pdf' : 'txt'}`, fileType: index < 7 ? 'pdf' : 'txt' }),
+    )
+    const header = () =>
+        screen.getByRole<HTMLInputElement>('checkbox', { name: /^(S|Des)eleccionar todos los documentos$/ })
+    const filterBy = (value: string) =>
+        fireEvent.change(screen.getByLabelText('Buscar por nombre del documento'), { target: { value } })
+
+    beforeEach(() => {
+        mocks.useDocuments.mockReset()
+        mocks.useDocumentDownload.mockReset()
+    })
+
+    it('la cabecera selecciona los documentos de todas las páginas y los vuelve a quitar', () => {
+        setup({ documents: twelve })
+
+        fireEvent.click(header())
+        expect(screen.getByRole('button', { name: 'Descargar todo (12)' })).toBeInTheDocument()
+        expect(header()).toBeChecked()
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' }))
+        expect(header()).not.toBeChecked()
+        expect(header().indeterminate).toBe(true)
+        expect(screen.getByRole('button', { name: 'Descargar todo (11)' })).toBeInTheDocument()
+
+        fireEvent.click(header())
+        expect(screen.getByRole('button', { name: 'Descargar todo (12)' })).toBeInTheDocument()
+        fireEvent.click(header())
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+    })
+
+    it('con filtro, marcar y desmarcar todo no toca lo seleccionado fuera del filtro', () => {
+        setup({ documents: twelve })
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' }))
+        filterBy('.txt')
+        expect(header().indeterminate).toBe(false)
+        fireEvent.click(header())
+        expect(screen.getByRole('button', { name: 'Descargar todo (6)' })).toBeInTheDocument()
+        fireEvent.click(header())
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+
+        filterBy('')
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' })).toBeChecked()
+        fireEvent.click(screen.getByRole('button', { name: 'Limpiar selección' }))
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+    })
+
+    it('«Descargar todo» confirma con lo seleccionado', async () => {
+        const user = userEvent.setup()
+        const download = vi.fn().mockResolvedValue({ kind: 'saved', fileName: 'documentos.zip', failed: [] })
+        setup({ documents: twelve, download })
+
+        filterBy('.pdf')
+        fireEvent.click(header())
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (7)' }))
+        expect(screen.getByText('Descargar documentos')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Descargar (7)' }))
+        expect(download).toHaveBeenCalledWith(twelve.slice(0, 7))
+        expect(await screen.findByText('Descarga iniciada: documentos.zip')).toBeInTheDocument()
+    })
+
+    it('con una sola fila seleccionada no aparecen los botones de lote', () => {
+        setup({ documents: twelve })
+
+        filterBy('nota-12')
+        fireEvent.click(header())
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
+
+    it('«Eliminar todo» confirma, elimina lo seleccionado y avisa el resultado', async () => {
+        const user = userEvent.setup()
+        const targets = twelve.slice(7)
+        const removeDocuments = vi.fn().mockResolvedValue({ deletedIds: targets.map(({ id }) => id), failed: [] })
+        setup({ documents: twelve, removeDocuments })
+
+        filterBy('.txt')
+        fireEvent.click(header())
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (5)' }))
+        expect(removeDocuments).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Eliminar (5)' }))
+        await waitFor(() => expect(removeDocuments).toHaveBeenCalledWith(targets))
+        expect(await screen.findByText('5 documentos eliminados')).toBeInTheDocument()
+    })
+
+    it('«Eliminar todo» con un 409 conserva el fallido en el diálogo', async () => {
+        const user = userEvent.setup()
+        const removeDocuments = vi.fn().mockResolvedValue({
+            deletedIds: ['a'],
+            failed: [{ document: docB, error: new ApiError(409, 'DOCUMENT_IN_USE', 'En uso') }],
+        })
+        setup({ documents: [docA, docB], removeDocuments })
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }))
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
+        const dialog = await screen.findByRole('dialog')
+        expect(await within(dialog).findByText(/En uso/)).toBeInTheDocument()
+        expect(within(dialog).getByText('«contrato.docx»')).toBeInTheDocument()
     })
 })

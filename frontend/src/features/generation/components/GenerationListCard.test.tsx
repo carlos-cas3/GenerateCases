@@ -29,6 +29,7 @@ const rowLabel = (generation: Generation) =>
 const renderCard = (overrides: Partial<GenerationListCardProps> = {}) => {
     const props: GenerationListCardProps = {
         rows: [],
+        targetRows: overrides.rows ?? [],
         totalCount: 0,
         page: 0,
         pageSize: 5,
@@ -38,11 +39,13 @@ const renderCard = (overrides: Partial<GenerationListCardProps> = {}) => {
         onClearFilters: vi.fn(),
         selected: [],
         onToggleSelect: vi.fn(),
+        onToggleAll: vi.fn(),
         onClearSelection: vi.fn(),
         onOpen: vi.fn(),
         onDownload: vi.fn(),
         onCancel: vi.fn(),
         onDelete: vi.fn(),
+        onDeleteAll: vi.fn(),
         isDeleting: false,
         isLoading: false,
         isFetching: false,
@@ -196,7 +199,7 @@ describe('GenerationListCard: cabecera y selección', () => {
         expect(props.onRefresh).toHaveBeenCalledTimes(1)
     })
 
-    it('muestra la selección singular y la limpia', async () => {
+    it('muestra la selección singular, limpia y no muestra botones de lote', async () => {
         const user = userEvent.setup()
         const selected = makeGeneration('g1')
         const other = makeGeneration('g2')
@@ -206,7 +209,9 @@ describe('GenerationListCard: cabecera y selección', () => {
             selected: [selected],
         })
 
-        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
         expect(
             screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(selected)}` }),
         ).toBeChecked()
@@ -228,7 +233,7 @@ describe('GenerationListCard: cabecera y selección', () => {
             selected: [first, second],
         })
 
-        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
 
         const openFirst = screen.getByRole('button', { name: `Ver pipeline de ${rowLabel(first)}` })
         expect(openFirst).toBeDisabled()
@@ -360,5 +365,84 @@ describe('GenerationListCard: paginación', () => {
         expect(within(table).getByText('Clustering')).toBeInTheDocument()
         expect(within(table).getByText('Acciones')).toBeInTheDocument()
         expect(container.querySelector('tbody tr')).toBeInTheDocument()
+    })
+})
+
+describe('GenerationListCard: seleccionar, descargar y eliminar todo', () => {
+    const done = makeGeneration('g1')
+    const other = makeGeneration('g2', { status: 'failed' })
+    const active = makeGeneration('g3', { status: 'in_progress' })
+    const pending = makeGeneration('g4', { status: 'pending' })
+
+    it('el checkbox de cabecera refleja y alterna todas las filas filtradas', async () => {
+        const user = userEvent.setup()
+        const { props, rerender } = renderCard({ rows: [done], targetRows: [done, other], totalCount: 2 })
+
+        const header = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Seleccionar todas las generaciones' })
+        await user.click(header)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(true)
+
+        rerender(<GenerationListCard {...props} selected={[done]} />)
+        expect(header).not.toBeChecked()
+        expect(header.indeterminate).toBe(true)
+
+        rerender(<GenerationListCard {...props} selected={[done, other]} />)
+        const all = screen.getByRole('checkbox', { name: 'Deseleccionar todas las generaciones' })
+        expect(all).toBeChecked()
+        await user.click(all)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(false)
+    })
+
+    it('cargando deshabilita el checkbox de cabecera y no muestra controles de lote sin selección', () => {
+        renderCard({ rows: [done], totalCount: 1, isLoading: true })
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar todas las generaciones' })).toBeDisabled()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
+
+    it('«Descargar todo» incluye las activas y «Eliminar todo» avisa que las omite', async () => {
+        const user = userEvent.setup()
+        const targets = [done, other, active, pending]
+        const { props } = renderCard({ rows: [done], targetRows: targets, totalCount: 4, selected: targets })
+
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (4)' }))
+        expect(props.onDownload).toHaveBeenCalledWith(targets)
+
+        const deleteAll = screen.getByRole('button', { name: 'Eliminar todo (4)' })
+        await user.hover(deleteAll)
+        expect(
+            await screen.findByText('Se eliminarán las 2 terminadas; se omitirán las 2 en curso'),
+        ).toBeInTheDocument()
+        await user.click(deleteAll)
+        expect(props.onDeleteAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('el aviso de omitidas usa el singular', async () => {
+        const user = userEvent.setup()
+        renderCard({ rows: [done, active], totalCount: 2, selected: [done, active] })
+        await user.hover(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        expect(
+            await screen.findByText('Se eliminará la terminada; se omitirá la que está en curso'),
+        ).toBeInTheDocument()
+    })
+
+    it('sin selección no muestra controles de lote', () => {
+        renderCard({ rows: [], totalCount: 0 })
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['con un borrado en curso', { rows: [done, other], selected: [done, other], isDeleting: true }, 2, 'Hay una eliminación en curso'],
+        ['con todas en curso', { rows: [active, pending], selected: [active, pending] }, 2, 'Todas las generaciones están en curso'],
+    ])('%s deshabilita «Eliminar todo» con su motivo', async (_, overrides, n, reason) => {
+        const user = userEvent.setup()
+        renderCard({ ...overrides, totalCount: n })
+        const deleteAll = screen.getByRole('button', { name: `Eliminar todo (${n})` })
+        expect(deleteAll).toBeDisabled()
+        await user.hover(deleteAll.parentElement as HTMLElement)
+        expect(await screen.findByText(reason)).toBeInTheDocument()
     })
 })

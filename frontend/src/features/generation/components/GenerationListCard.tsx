@@ -14,6 +14,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
@@ -30,6 +31,8 @@ export interface GenerationListCardProps {
     rows: Generation[];
     /** Total de filas tras aplicar los filtros. */
     totalCount: number;
+    /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
+    targetRows: Generation[];
     page: number;
     pageSize: number;
     onPageChange: (page: number) => void;
@@ -39,6 +42,8 @@ export interface GenerationListCardProps {
     /** Generaciones seleccionadas, también las de otras páginas o fuera de los filtros. */
     selected: Generation[];
     onToggleSelect: (generationId: string) => void;
+    /** Marca o desmarca todas las filas filtradas (`targetRows`), de todas las páginas. */
+    onToggleAll: (select: boolean) => void;
     onClearSelection: () => void;
     onOpen: (generationId: string) => void;
     /** Descargar desde una fila: la fila sola o toda la selección si la fila está marcada. */
@@ -46,6 +51,8 @@ export interface GenerationListCardProps {
     onCancel: (generation: Generation) => void;
     /** Eliminar desde una fila: mismo criterio de destinos que Descargar. */
     onDelete: (generations: Generation[]) => void;
+    /** «Eliminar todo»: la página omite las generaciones en curso y elimina las demás. */
+    onDeleteAll: () => void;
     /** Hay un borrado en curso: la papelera queda deshabilitada. */
     isDeleting: boolean;
     isLoading: boolean;
@@ -117,6 +124,13 @@ function deleteBlockedReason(targets: Generation[]): string | undefined {
     return targets.length > 1
         ? "Incluye generaciones en curso"
         : "Solo disponible cuando la generación ha terminado";
+}
+
+/** «Eliminar todo» omite las generaciones en curso: lo explica antes de pulsar. */
+function skippedActiveHint(finished: number, active: number): string {
+    const deleted = finished === 1 ? "Se eliminará la terminada" : `Se eliminarán las ${finished} terminadas`;
+    const skipped = active === 1 ? "se omitirá la que está en curso" : `se omitirán las ${active} en curso`;
+    return `${deleted}; ${skipped}`;
 }
 
 const getRowLabel = (generation: Generation) =>
@@ -193,17 +207,24 @@ const COLUMNS: DataTableColumn<Generation>[] = [
 
 /**
  * Cabecera en dos bloques: texto a la izquierda y, a la derecha, el conteo de la selección,
- * «Limpiar selección» y «Actualizar» (siempre el último).
+ * «Limpiar selección», los botones de lote y «Actualizar» (siempre el último).
  */
 function ListHeader({
     isFetching,
     isRefreshing,
     onRefresh,
-    selectedCount,
+    selected,
     onClearSelection,
-}: Pick<GenerationListCardProps, "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection"> & {
-    selectedCount: number;
-}) {
+    isDeleting,
+    onDownload,
+    onDeleteAll,
+}: Pick<
+    GenerationListCardProps,
+    "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection" | "isDeleting" | "onDownload" | "onDeleteAll" | "selected"
+>) {
+    const activeCount = selected.filter(({ status }) => isActiveStatus(status)).length;
+    const finishedCount = selected.length - activeCount;
+
     return (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
             <Box sx={{ flex: "1 1 14rem", minWidth: 0 }}>
@@ -214,30 +235,18 @@ function ListHeader({
                     Se muestran hasta 100 generaciones, de la más reciente a la más antigua.
                 </Typography>
             </Box>
-            <Box
-                sx={{
-                    // Puede encogerse hasta el ancho de la tarjeta: así sus controles bajan de línea
-                    // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
-                    flex: "0 1 auto",
-                    minWidth: 0,
-                    ml: "auto",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    gap: 1.5,
-                }}
+            <BulkActions
+                selectedCount={selected.length}
+                onClearSelection={onClearSelection}
+                onDownloadAll={() => onDownload(selected)}
+                onDeleteAll={onDeleteAll}
+                isDeleting={isDeleting}
+                deleteBlockedReason={finishedCount === 0 ? "Todas las generaciones están en curso" : undefined}
+                deleteHint={activeCount > 0 ? skippedActiveHint(finishedCount, activeCount) : undefined}
+                // Puede encogerse hasta el ancho de la tarjeta: así sus controles bajan de línea
+                // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
+                sx={{ flex: "0 1 auto", minWidth: 0, ml: "auto" }}
             >
-                {selectedCount > 0 && (
-                    <>
-                        <Typography variant="body2" color="text.secondary" aria-live="polite">
-                            {selectedCount} {selectedCount === 1 ? "seleccionada" : "seleccionadas"}
-                        </Typography>
-                        <Button size="small" onClick={onClearSelection}>
-                            Limpiar selección
-                        </Button>
-                    </>
-                )}
                 <Button
                     size="medium"
                     variant="outlined"
@@ -255,15 +264,30 @@ function ListHeader({
                 >
                     {isRefreshing ? "Actualizando…" : "Actualizar"}
                 </Button>
-            </Box>
+            </BulkActions>
         </Box>
     );
+}
+
+/** Checkbox de cabecera: refleja y alterna todas las filas filtradas, no solo la página. */
+function headerCheckbox(targets: Generation[], selected: Generation[], onToggleAll: (select: boolean) => void) {
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
+    return {
+        checked: allSelected,
+        indeterminate: selectedInTargets > 0 && !allSelected,
+        disabled: targets.length === 0,
+        onChange: () => onToggleAll(!allSelected),
+        ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+    };
 }
 
 /** Tabla de generaciones con sus estados (carga, vacío, error) y la paginación. */
 export function GenerationListCard({
     rows,
     totalCount,
+    targetRows,
     page,
     pageSize,
     onPageChange,
@@ -272,11 +296,13 @@ export function GenerationListCard({
     onClearFilters,
     selected,
     onToggleSelect,
+    onToggleAll,
     onClearSelection,
     onOpen,
     onDownload,
     onCancel,
     onDelete,
+    onDeleteAll,
     isDeleting,
     isLoading,
     isFetching,
@@ -287,6 +313,9 @@ export function GenerationListCard({
 }: GenerationListCardProps) {
     const isEmpty = !isLoading && rows.length === 0;
     const multiSelection = isMultiSelection(selected);
+
+    // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
+    const targets = isLoading || errorMessage ? [] : targetRows;
 
     const renderActions = (generation: Generation) => {
         const rowLabel = getRowLabel(generation);
@@ -352,8 +381,11 @@ export function GenerationListCard({
                     isFetching={isFetching}
                     isRefreshing={isRefreshing}
                     onRefresh={onRefresh}
-                    selectedCount={selected.length}
+                    selected={selected}
                     onClearSelection={onClearSelection}
+                    isDeleting={isDeleting}
+                    onDownload={onDownload}
+                    onDeleteAll={onDeleteAll}
                 />
             }
             sx={{ height: "auto" }}
@@ -415,6 +447,7 @@ export function GenerationListCard({
                         selected,
                         onToggle: (generation) => onToggleSelect(generation.id),
                         getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
+                        headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
                     }}
                     actions={{ render: renderActions }}
                     pagination={

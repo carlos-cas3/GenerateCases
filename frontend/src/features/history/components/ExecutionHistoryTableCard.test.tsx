@@ -10,6 +10,7 @@ const record = (overrides: Partial<ExecutionRecord> & { id: string }): Execution
     documentName: `${overrides.id}.pdf`,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
+    startedAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -22,6 +23,7 @@ const makeProps = (
     overrides: Partial<ExecutionHistoryTableCardProps> = {},
 ): ExecutionHistoryTableCardProps => ({
     rows: [],
+    targetRows: overrides.rows ?? [],
     totalCount: 0,
     hasActiveFilters: false,
     onClearFilters: vi.fn(),
@@ -33,6 +35,7 @@ const makeProps = (
     onPageSizeChange: vi.fn(),
     selected: [],
     onToggleSelect: vi.fn(),
+    onToggleAll: vi.fn(),
     onClearSelection: vi.fn(),
     onView: vi.fn(),
     onDeleteRequest: vi.fn(),
@@ -63,7 +66,10 @@ describe('ExecutionHistoryTableCard', () => {
         )
 
         expect(container.querySelectorAll('tbody tr[aria-busy="true"]')).toHaveLength(5)
-        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('checkbox', { name: 'Seleccionar todas las generaciones' }),
+        ).toBeDisabled()
+        expect(screen.getAllByRole('checkbox')).toHaveLength(1)
         expect(
             screen.queryByText('Aún no hay generaciones registradas.'),
         ).not.toBeInTheDocument()
@@ -129,13 +135,13 @@ describe('ExecutionHistoryTableCard', () => {
 
         const table = screen.getByRole('table', { name: 'Generaciones' })
         expect(table).toBeInTheDocument()
-        expect(screen.getAllByRole('columnheader')).toHaveLength(9)
+        expect(screen.getAllByRole('columnheader')).toHaveLength(10)
         expect(within(table).getByText('Completada')).toBeInTheDocument()
         expect(within(table).getByText('Fallida')).toBeInTheDocument()
         expect(within(table).getByText('3')).toBeInTheDocument()
         expect(within(table).getByText('4')).toBeInTheDocument()
         expect(within(table).getByText('5')).toBeInTheDocument()
-        expect(within(table).getAllByText('—')).toHaveLength(4)
+        expect(within(table).getAllByText('—')).toHaveLength(6)
         expect(
             within(table).getByText(formatDateTime('2026-02-01T10:00:00Z')),
         ).toBeInTheDocument()
@@ -145,6 +151,7 @@ describe('ExecutionHistoryTableCard', () => {
         const sortable: [string, string][] = [
             ['Documento', 'documentName'],
             ['Fecha de término', 'completedAt'],
+            ['Duración', 'duration'],
             ['HU', 'huCount'],
             ['RF', 'rfCount'],
             ['CP', 'cpCount'],
@@ -182,12 +189,36 @@ describe('ExecutionHistoryTableCard', () => {
         expect(props.onDeleteRequest).toHaveBeenCalledWith([r2])
     })
 
-    it('con una sola seleccionada muestra el contador y permite limpiar o alternar', async () => {
+    it('«Duración» va entre fecha y estado, a la derecha, y muestra «—» sin marcas válidas', () => {
+        const completedAt = '2026-01-01T02:00:05Z'
+        const rows = [
+            record({ id: 'ok', uploadedAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T02:00:00Z', completedAt }),
+            record({ id: 'larga', startedAt: '2026-01-01T01:58:00Z', completedAt }),
+            record({ id: 'activa', status: 'in_progress', startedAt: '2026-01-01T02:00:00Z' }),
+            record({ id: 'sin-inicio', completedAt }),
+            record({ id: 'invalida', startedAt: 'x', completedAt }),
+        ]
+        render(<ExecutionHistoryTableCard {...makeProps({ rows, totalCount: 5 })} />)
+
+        const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+        const index = headers.indexOf('Duración')
+        expect(headers[index - 1]).toBe('Fecha de término')
+        expect(headers[index + 1]).toBe('Estado')
+        const cells = screen
+            .getAllByRole('row')
+            .slice(1)
+            .map((row) => within(row).getAllByRole('cell')[index])
+        expect(cells.map((cell) => cell.textContent)).toEqual(['5 s', '2 min 5 s', '—', '—', '—'])
+        expect(cells[0]).toHaveClass('MuiTableCell-alignRight')
+    })
+
+    it('con una sola seleccionada muestra «Limpiar selección» y permite alternar', async () => {
         const user = userEvent.setup()
         const props = makeProps({ rows: [r1, r2], totalCount: 2, selected: [r1] })
         render(<ExecutionHistoryTableCard {...props} />)
 
-        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
         expect(
             screen.getByRole('checkbox', {
                 name: 'Seleccionar uno.pdf, con clustering',
@@ -224,7 +255,7 @@ describe('ExecutionHistoryTableCard', () => {
         })
         render(<ExecutionHistoryTableCard {...props} />)
 
-        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
         expect(
             screen.getByRole('checkbox', { name: 'Seleccionar tres.pdf, con clustering' }),
         ).not.toBeChecked()
@@ -307,5 +338,70 @@ describe('ExecutionHistoryTableCard', () => {
         await user.click(screen.getByRole('combobox', { name: 'Filas por página' }))
         await user.click(await screen.findByRole('option', { name: '10' }))
         expect(props.onPageSizeChange).toHaveBeenCalledWith(10)
+    })
+})
+
+describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', () => {
+    it('el checkbox de cabecera refleja y alterna todas las filas filtradas', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3 })
+        const { rerender } = render(<ExecutionHistoryTableCard {...props} />)
+
+        const header = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Seleccionar todas las generaciones' })
+        expect(header.indeterminate).toBe(false)
+        await user.click(header)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(true)
+
+        rerender(<ExecutionHistoryTableCard {...props} selected={[r1, r2]} />)
+        expect(header).not.toBeChecked()
+        expect(header.indeterminate).toBe(true)
+
+        rerender(<ExecutionHistoryTableCard {...props} selected={[r1, r2, r3]} />)
+        const all = screen.getByRole('checkbox', { name: 'Deseleccionar todas las generaciones' })
+        expect(all).toBeChecked()
+        await user.click(all)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(false)
+    })
+
+    it('con 2+ seleccionadas los botones de lote actúan sobre lo seleccionado', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3, selected: [r1, r2, r3] })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
+        expect(props.onDownloadRequest).toHaveBeenCalledWith([r1, r2, r3])
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (3)' }))
+        expect(props.onDeleteRequest).toHaveBeenCalledWith([r1, r2, r3])
+    })
+
+    it('sin selección no muestra controles de lote', () => {
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: [r1], totalCount: 1 })} />)
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
+
+    it('deshabilita los botones de lote con su motivo durante una operación', async () => {
+        const user = userEvent.setup()
+        render(
+            <ExecutionHistoryTableCard
+                {...makeProps({
+                    rows: [r1, r2],
+                    selected: [r1, r2],
+                    totalCount: 2,
+                    isDownloadBusy: true,
+                    isDeleting: true,
+                })}
+            />,
+        )
+
+        const download = screen.getByRole('button', { name: 'Descargar todo (2)' })
+        const remove = screen.getByRole('button', { name: 'Eliminar todo (2)' })
+        expect(download).toBeDisabled()
+        expect(remove).toBeDisabled()
+        await user.hover(download.parentElement as HTMLElement)
+        expect(await screen.findByText('Hay una descarga en curso')).toBeInTheDocument()
+        await user.hover(remove.parentElement as HTMLElement)
+        expect(await screen.findByText('Hay una eliminación en curso')).toBeInTheDocument()
     })
 })

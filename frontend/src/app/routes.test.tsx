@@ -96,12 +96,9 @@ vi.mock('@/features/history', () => ({
 }))
 
 vi.mock('@/features/documents', () => ({
-    DocumentsPage: ({ onCreateGeneration }: { onCreateGeneration?: () => void }) => (
+    DocumentsPage: () => (
         <div>
             <span>Stub DocumentsPage</span>
-            <button type="button" onClick={() => onCreateGeneration?.()}>
-                crear generación
-            </button>
         </div>
     ),
 }))
@@ -155,7 +152,6 @@ import {
 import { GenerationRoute } from './GenerationRoute'
 import { GenerationsRoute } from './GenerationsRoute'
 import { HistoryRoute } from './HistoryRoute'
-import { DocumentsRoute } from './DocumentsRoute'
 import { ExecutionRoute } from './ExecutionRoute'
 import { ExecutionDetailRoute } from './ExecutionDetailRoute'
 import { SettingsRoute } from './SettingsRoute'
@@ -278,21 +274,6 @@ describe('Route components', () => {
 
         await user.click(screen.getByRole('button', { name: 'ver ficha' }))
         expect(screen.getByTestId('location')).toHaveTextContent('/results/hist-1')
-    })
-
-    it('DocumentsRoute lleva a nueva generación desde el estado vacío', async () => {
-        const user = userEvent.setup()
-        render(
-            <MemoryRouter initialEntries={['/documents']}>
-                <Routes>
-                    <Route path="/documents" element={<DocumentsRoute />} />
-                    <Route path="/" element={<LocationProbe />} />
-                </Routes>
-            </MemoryRouter>,
-        )
-
-        await user.click(screen.getByRole('button', { name: 'crear generación' }))
-        expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/)
     })
 
     it('ExecutionRoute pasa el id y vuelve al historial', async () => {

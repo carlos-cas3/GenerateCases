@@ -9,7 +9,9 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import { formatDuration } from "@/features/generation";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
@@ -26,6 +28,8 @@ export interface ExecutionHistoryTableCardProps {
     rows: ExecutionRecord[];
     /** Total de filas tras aplicar los filtros. */
     totalCount: number;
+    /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
+    targetRows: ExecutionRecord[];
     hasActiveFilters: boolean;
     onClearFilters: () => void;
 
@@ -39,6 +43,8 @@ export interface ExecutionHistoryTableCardProps {
 
     selected: ExecutionRecord[];
     onToggleSelect: (record: ExecutionRecord) => void;
+    /** Marca o desmarca todas las filas filtradas (`targetRows`), de todas las páginas. */
+    onToggleAll: (select: boolean) => void;
     onClearSelection: () => void;
 
     onView: (record: ExecutionRecord) => void;
@@ -48,6 +54,8 @@ export interface ExecutionHistoryTableCardProps {
     onDownloadRequest: (targets: ExecutionRecord[]) => void;
     /** Hay una descarga en curso o en espera: los iconos de descarga se bloquean. */
     isDownloadBusy?: boolean;
+    /** Hay un borrado en curso: «Eliminar todo» queda deshabilitado. */
+    isDeleting?: boolean;
 
     isLoading?: boolean;
     errorMessage?: string;
@@ -89,6 +97,16 @@ const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
                 <span>{record.completedAt ? formatDateTime(record.completedAt) : "—"}</span>
             </Tooltip>
         ),
+    },
+    {
+        key: "duration",
+        header: "Duración",
+        sortKey: "duration",
+        align: "right",
+        // Relleno izquierdo mínimo: con el normal, la tabla ya no cabe a 1280 px y aparece scroll.
+        headerSx: { pl: 0.5 },
+        cellSx: { ...numericCell, pl: 0.5, whiteSpace: "nowrap" },
+        cell: (record) => formatDuration(record.startedAt, record.completedAt) ?? "—",
     },
     {
         key: "status",
@@ -144,6 +162,7 @@ const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clus
 export function ExecutionHistoryTableCard({
     rows,
     totalCount,
+    targetRows,
     hasActiveFilters,
     onClearFilters,
     sort,
@@ -154,11 +173,13 @@ export function ExecutionHistoryTableCard({
     onPageSizeChange,
     selected,
     onToggleSelect,
+    onToggleAll,
     onClearSelection,
     onView,
     onDeleteRequest,
     onDownloadRequest,
     isDownloadBusy = false,
+    isDeleting = false,
     isLoading = false,
     errorMessage,
     onRetry,
@@ -167,6 +188,12 @@ export function ExecutionHistoryTableCard({
     // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
     const singleOnlyReason = "Disponible solo con una generación a la vez";
+
+    // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
+    const targets = isLoading || errorMessage ? [] : targetRows;
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
 
     const renderActions = (record: ExecutionRecord) => {
         const actionTargets = getActionTargets(record, selected);
@@ -242,25 +269,14 @@ export function ExecutionHistoryTableCard({
             title="Generaciones"
             description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
-                selected.length > 0 ? (
-                    <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1.5 }}
-                    >
-                        <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            aria-live="polite"
-                        >
-                            {selected.length}{" "}
-                            {selected.length === 1
-                                ? "seleccionada"
-                                : "seleccionadas"}
-                        </Typography>
-                        <Button size="small" onClick={onClearSelection}>
-                            Limpiar selección
-                        </Button>
-                    </Box>
-                ) : undefined
+                <BulkActions
+                    selectedCount={selected.length}
+                    onClearSelection={onClearSelection}
+                    onDownloadAll={() => onDownloadRequest(selected)}
+                    onDeleteAll={() => onDeleteRequest(selected)}
+                    isDownloading={isDownloadBusy}
+                    isDeleting={isDeleting}
+                />
             }
             sx={sx}
             contentSx={{ gap: 1 }}
@@ -297,6 +313,13 @@ export function ExecutionHistoryTableCard({
                         selected,
                         onToggle: onToggleSelect,
                         getLabel: (record) => `Seleccionar ${record.documentName}, ${clusteringLabel(record)}`,
+                        headerCheckbox: {
+                            checked: allSelected,
+                            indeterminate: selectedInTargets > 0 && !allSelected,
+                            disabled: targets.length === 0,
+                            onChange: () => onToggleAll(!allSelected),
+                            ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+                        },
                     }}
                     actions={{
                         render: renderActions,
