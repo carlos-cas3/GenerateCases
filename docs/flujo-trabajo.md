@@ -64,8 +64,10 @@ Partir de `.github/pull_request_template.md` (lo carga la web al abrir el PR, o
 `gh pr create --template .github/pull_request_template.md`):
 
 - **Qué cambia** — resumen breve del cambio y dónde.
-- **Por qué** — problema o mejora; enlazar issue con `Closes #N` (palabra en inglés:
-  `Cierra #N` no la cierra). Un `Closes #N` por cada issue que cierre el PR.
+- **Por qué** — problema o mejora que lo motiva. Las issues de GitHub son opcionales:
+  si existe una y el PR la resuelve, enlázala con `Closes #N` (palabra en inglés;
+  `Cierra #N` no la cierra), un `Closes #N` por cada una. Si el trabajo surgió sin
+  issue, basta con explicar el motivo aquí y no se escribe ningún `Closes`.
 - **Cómo se probó** — comandos y resultado real, no «debería funcionar».
   Backend: `pytest` en `backend/`. Frontend: `npm run lint`, `npm run build`,
   `npm run test`, `npm run test:coverage` y `npm run perf:check` en `frontend/`.
@@ -91,8 +93,10 @@ gh pr create --base main --head <rama> \
   `frontend/docs/issues/issue_d-XX_<slug>.md` y backend en
   `backend/docs/prompts_fases/Fase N/issue_fN-XX_<slug>.md`. La cabecera lleva el
   estado (🔲 pendiente, 🟡 implementada sin revisar, ✅ cerrada).
-- GitHub es el seguimiento: abrir issue con el pedido y cerrarla con `Closes #N`
-  desde el PR (o con `gh issue close` si el PR ya se mergeó sin la palabra).
+- Las issues de GitHub son opcionales: se abren cuando conviene dejar seguimiento
+  (bugs, pedidos), no por cada PR. Si existe una y el PR la resuelve, se cierra con
+  `Closes #N` en el cuerpo (o con `gh issue close` si ya se mergeó sin la palabra);
+  si no hay issue, no hace falta crearla: el motivo va en «Por qué».
 - Un cambio de contrato del backend actualiza `backend/docs/openapi.yaml` en el
   mismo PR: `backend/tests/test_contract.py` valida las respuestas contra ese YAML.
 - Etiquetas de PR: `frontend`, `backend`, `documentation`, `github_actions` las

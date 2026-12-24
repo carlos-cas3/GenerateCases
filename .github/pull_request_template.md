@@ -1,6 +1,7 @@
 <!--
 Un PR = un tema. Título en Conventional Commits: `tipo(ámbito): resumen`
-(ver docs/flujo-trabajo.md). Si cierra issues, escribe un `Closes #N` por cada una.
+(ver docs/flujo-trabajo.md). Las issues de GitHub son opcionales: si este PR
+cierra alguna, escribe un `Closes #N` por cada una.
 -->
 
 ## Qué cambia
@@ -9,7 +10,7 @@ Un PR = un tema. Título en Conventional Commits: `tipo(ámbito): resumen`
 
 ## Por qué
 
-<!-- Problema o mejora que lo motiva; enlaza la ficha del issue o la issue de GitHub. -->
+<!-- Problema o mejora que lo motiva; si hay ficha de issue en docs/ o issue de GitHub, enlázala. -->
 
 ## Cómo se probó
 
