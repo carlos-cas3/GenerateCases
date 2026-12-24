@@ -907,18 +907,21 @@ test; `DocumentsTableCard.tsx`/`DocumentsTableCard.test.tsx`/`DocumentsPage.tsx`
 `GenerationsPage.test.tsx`; `ExecutionHistoryTableCard.tsx`/`ExecutionHistoryTableCard.test.tsx`/
 `HistoryPage.test.tsx`; y este .md. Sin dependencias nuevas.
 
-**Evidencia final reproducida por el agente (copia fuera de OneDrive, Node 24.22.1):**
+**Evidencia final tras mergear `origin/main` (`6f28515`, con d-17 y d-18) en la rama para
+resolver el conflicto trivial de `documents/index.ts` (copia fuera de OneDrive, Node 24.22.1):**
 
 - `npm run lint` → exit 0.
-- `npm run build` → exit 0; `tsc -b && vite build`, 857 módulos. Hashes finales:
-  `DocumentsRoute-0x3N4p8g.js` 21.7 kB (7.7 gzip), `GenerationsRoute-CiJdbdMa.js` 13.1 kB
-  (5.1 gzip), `history-B1zMa3Er.js` 19.5 kB (7.0 gzip), `index-BuRNs2Gg.js` 34.19 kB
-  (12.46 gzip), `RowActionButton-DexkRqU-.js` 5.1 kB (2.2 gzip).
-- `npm run test -- --maxWorkers=3` → 76 archivos, **672/672 tests** en verde.
-- `npm run test:coverage -- --maxWorkers=3` → 76 archivos, 672/672; global 98.73 stmts ·
-  96.59 branch · 98.81 funcs · 99.26 lines; `BulkActions.tsx` 100/93.33/100/100.
-- `npm run perf:check` → TOTAL inicial 4 archivos JS, 701.9 kB crudo / **218.9 kB gzip** /
-  186.2 kB brotli; chunk diferido más pesado 147.8 kB gzip; dentro del presupuesto.
+- `npm run build` → exit 0; `tsc -b && vite build`, 861 módulos. Hashes finales:
+  `DocumentsRoute-J717vUSa.js` 19.11 kB (6.85 gzip), `GenerationsRoute-DMFYs9-k.js` 13.40 kB
+  (5.18 gzip), `history-B69d1FxB.js` 19.98 kB (7.21 gzip), `index-D9xdHeGu.js` 40.93 kB
+  (14.73 gzip), `RowActionButton-CF4o3juw.js` 5.21 kB (2.26 gzip).
+- `npm run test -- --maxWorkers=3` → 79 archivos, **715/715 tests** en verde.
+- `npm run test:coverage -- --maxWorkers=3` → 79 archivos, 715/715; global 98.76 stmts ·
+  96.67 branch · 98.83 funcs · 99.28 lines; `BulkActions.tsx` 100/93.33/100/100.
+- `npm run perf:check` → TOTAL inicial 4 archivos JS, 708.5 kB crudo / **220.9 kB gzip** /
+  188.2 kB brotli; chunk diferido más pesado 147.8 kB gzip; dentro del presupuesto.
+- La corrida previa al merge (76 archivos, 672/672, 218.9 kB gzip) quedó en el commit
+  `4ab8062`; el merge trae las pruebas nuevas de d-17/d-18 (79 archivos, 715 tests).
 - `verify_refs.py` y `verify_refs_basenames.py` sobre este .md → exit 0 (32 refs únicas, 60
   rangos/líneas; 54 citas de basename resueltas).
 

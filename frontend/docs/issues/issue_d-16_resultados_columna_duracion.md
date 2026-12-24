@@ -607,9 +607,10 @@ con una **API simulada**, no contra el backend real. Queda para el responsable u
 - Revisión del agente (PR #163, 2026-12-23): diff de `08e5b86` contra §6 (solo archivos
   permitidos; sin tocar «No se toca»); refs verificadas (`verify_refs.py` y
   `verify_refs_basenames.py`, exit 0); lint, build, test, cobertura y presupuesto
-  reproducidos en copia fuera de OneDrive (672/672 tests en la rama, cobertura global
-  98.73/96.59/98.81/99.26, 218.9 kB gzip inicial). La columna, el formato y el orden se
-  revisaron en el árbol final.
+  reproducidos en copia fuera de OneDrive. Tras mergear `origin/main` (`6f28515`) en la
+  rama: 79 archivos y 715/715 tests, cobertura global 98.76/96.67/98.83/99.28, 220.9 kB gzip
+  inicial (la corrida previa al merge, 672/672 y 218.9 kB, quedó en `4ab8062`). La columna,
+  el formato y el orden se revisaron en el árbol final.
 - Estado: ✅ cerrado; el ajuste de d-15 (`5140ca7`, `4b989f0`) no modifica esta columna.
   Queda pendiente solo el merge de la PR #163, que hace el responsable; al mergear se
   cierra #104.
