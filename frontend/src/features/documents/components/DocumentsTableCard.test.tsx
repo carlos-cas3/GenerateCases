@@ -213,14 +213,19 @@ describe('DocumentsTableCard', () => {
         expect(screen.getByText('1–3 de 3')).toBeInTheDocument()
     })
 
-    it('muestra la cantidad seleccionada en singular y plural y permite limpiar la selección', async () => {
+    it('con 1 seleccionado muestra solo «Limpiar selección» y con 2+ los botones de lote', async () => {
         const user = userEvent.setup()
         const props = makeProps({ selected: [docA] })
         const { rerender } = render(<DocumentsTableCard {...props} />)
 
-        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+
         rerender(<DocumentsTableCard {...props} selected={[docA, docB]} />)
-        expect(screen.getByText('2 seleccionados')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Eliminar todo (2)' })).toBeInTheDocument()
+        expect(screen.queryByText('2 seleccionados')).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
         expect(props.onClearSelection).toHaveBeenCalledTimes(1)
     })
@@ -360,38 +365,40 @@ describe('DocumentsTableCard: seleccionar, descargar y eliminar todo', () => {
         expect(screen.getByRole('checkbox', { name: 'Deseleccionar todos los documentos' })).toBeChecked()
     })
 
-    it('los botones de lote actúan sobre todas las filas filtradas aunque haya selección', async () => {
+    it('con 2+ seleccionados los botones de lote actúan sobre lo seleccionado, no sobre todo lo filtrado', async () => {
         const user = userEvent.setup()
-        const props = makeProps({ rows: [docA, docB], targetRows: [docA, docB, docC], selected: [docA] })
+        const props = makeProps({ rows: [docA, docB], targetRows: [docA, docB, docC], selected: [docA, docB] })
         render(<DocumentsTableCard {...props} />)
 
-        await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
-        expect(props.onDownloadRequest).toHaveBeenCalledWith([docA, docB, docC])
-        await user.click(screen.getByRole('button', { name: 'Eliminar todo (3)' }))
-        expect(props.onDeleteRequest).toHaveBeenCalledWith([docA, docB, docC])
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (2)' }))
+        expect(props.onDownloadRequest).toHaveBeenCalledWith([docA, docB])
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        expect(props.onDeleteRequest).toHaveBeenCalledWith([docA, docB])
     })
 
     it.each([
         ['sin filas', { rows: [] }],
         ['cargando', { isLoading: true }],
         ['con error', { errorMessage: 'Fallo de carga' }],
-    ])('%s deshabilita los botones de lote y explica el motivo', async (_, overrides) => {
-        const user = userEvent.setup()
-        render(<DocumentsTableCard {...makeProps(overrides)} />)
+    ])('%s y sin selección no muestra controles de lote', (_, overrides) => {
+        render(<DocumentsTableCard {...makeProps({ ...overrides, selected: [] })} />)
 
-        const download = screen.getByRole('button', { name: 'Descargar todo (0)' })
-        const remove = screen.getByRole('button', { name: 'Eliminar todo (0)' })
-        expect(download).toBeDisabled()
-        expect(remove).toBeDisabled()
-        await user.hover(download.parentElement as HTMLElement)
-        expect(await screen.findByText('No hay filas para descargar')).toBeInTheDocument()
-        await user.hover(remove.parentElement as HTMLElement)
-        expect(await screen.findByText('No hay filas para eliminar')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
     })
 
     it('con una operación en curso deshabilita su botón de lote y explica el motivo', async () => {
         const user = userEvent.setup()
-        render(<DocumentsTableCard {...makeProps({ downloadingIds: ['a'], isDeleting: true })} />)
+        render(
+            <DocumentsTableCard
+                {...makeProps({
+                    selected: [docA, docB],
+                    downloadingIds: ['a'],
+                    isDeleting: true,
+                })}
+            />,
+        )
 
         const download = screen.getByRole('button', { name: 'Descargar todo (2)' })
         const remove = screen.getByRole('button', { name: 'Eliminar todo (2)' })

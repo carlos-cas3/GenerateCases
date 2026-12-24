@@ -213,22 +213,17 @@ function ListHeader({
     isFetching,
     isRefreshing,
     onRefresh,
-    selectedCount,
+    selected,
     onClearSelection,
-    targets,
     isDeleting,
     onDownload,
     onDeleteAll,
 }: Pick<
     GenerationListCardProps,
-    "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection" | "isDeleting" | "onDownload" | "onDeleteAll"
-> & {
-    selectedCount: number;
-    /** Filas sobre las que actúan los botones de lote. */
-    targets: Generation[];
-}) {
-    const activeCount = targets.filter(({ status }) => isActiveStatus(status)).length;
-    const finishedCount = targets.length - activeCount;
+    "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection" | "isDeleting" | "onDownload" | "onDeleteAll" | "selected"
+>) {
+    const activeCount = selected.filter(({ status }) => isActiveStatus(status)).length;
+    const finishedCount = selected.length - activeCount;
 
     return (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
@@ -241,11 +236,9 @@ function ListHeader({
                 </Typography>
             </Box>
             <BulkActions
-                targetCount={targets.length}
-                selectedCount={selectedCount}
-                selectedLabel={{ one: "seleccionada", many: "seleccionadas" }}
+                selectedCount={selected.length}
                 onClearSelection={onClearSelection}
-                onDownloadAll={() => onDownload(targets)}
+                onDownloadAll={() => onDownload(selected)}
                 onDeleteAll={onDeleteAll}
                 isDeleting={isDeleting}
                 deleteBlockedReason={finishedCount === 0 ? "Todas las generaciones están en curso" : undefined}
@@ -388,9 +381,8 @@ export function GenerationListCard({
                     isFetching={isFetching}
                     isRefreshing={isRefreshing}
                     onRefresh={onRefresh}
-                    selectedCount={selected.length}
+                    selected={selected}
                     onClearSelection={onClearSelection}
-                    targets={targets}
                     isDeleting={isDeleting}
                     onDownload={onDownload}
                     onDeleteAll={onDeleteAll}

@@ -212,12 +212,13 @@ describe('ExecutionHistoryTableCard', () => {
         expect(cells[0]).toHaveClass('MuiTableCell-alignRight')
     })
 
-    it('con una sola seleccionada muestra el contador y permite limpiar o alternar', async () => {
+    it('con una sola seleccionada muestra «Limpiar selección» y permite alternar', async () => {
         const user = userEvent.setup()
         const props = makeProps({ rows: [r1, r2], totalCount: 2, selected: [r1] })
         render(<ExecutionHistoryTableCard {...props} />)
 
-        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
         expect(
             screen.getByRole('checkbox', {
                 name: 'Seleccionar uno.pdf, con clustering',
@@ -254,7 +255,7 @@ describe('ExecutionHistoryTableCard', () => {
         })
         render(<ExecutionHistoryTableCard {...props} />)
 
-        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
         expect(
             screen.getByRole('checkbox', { name: 'Seleccionar tres.pdf, con clustering' }),
         ).not.toBeChecked()
@@ -362,9 +363,9 @@ describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', ()
         expect(props.onToggleAll).toHaveBeenLastCalledWith(false)
     })
 
-    it('los botones de lote piden descargar y eliminar todas las filas filtradas', async () => {
+    it('con 2+ seleccionadas los botones de lote actúan sobre lo seleccionado', async () => {
         const user = userEvent.setup()
-        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3, selected: [r1] })
+        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3, selected: [r1, r2, r3] })
         render(<ExecutionHistoryTableCard {...props} />)
 
         await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
@@ -373,25 +374,34 @@ describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', ()
         expect(props.onDeleteRequest).toHaveBeenCalledWith([r1, r2, r3])
     })
 
-    it.each([
-        [{ rows: [] }, 0, 'No hay filas para descargar', 'No hay filas para eliminar'],
-        [
-            { rows: [r1], isDownloadBusy: true, isDeleting: true },
-            1,
-            'Hay una descarga en curso',
-            'Hay una eliminación en curso',
-        ],
-    ])('deshabilita los botones de lote con su motivo (caso %#)', async (overrides, n, noDownload, noDelete) => {
-        const user = userEvent.setup()
-        render(<ExecutionHistoryTableCard {...makeProps(overrides)} />)
+    it('sin selección no muestra controles de lote', () => {
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: [r1], totalCount: 1 })} />)
+        expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Eliminar todo/ })).not.toBeInTheDocument()
+    })
 
-        const download = screen.getByRole('button', { name: `Descargar todo (${n})` })
-        const remove = screen.getByRole('button', { name: `Eliminar todo (${n})` })
+    it('deshabilita los botones de lote con su motivo durante una operación', async () => {
+        const user = userEvent.setup()
+        render(
+            <ExecutionHistoryTableCard
+                {...makeProps({
+                    rows: [r1, r2],
+                    selected: [r1, r2],
+                    totalCount: 2,
+                    isDownloadBusy: true,
+                    isDeleting: true,
+                })}
+            />,
+        )
+
+        const download = screen.getByRole('button', { name: 'Descargar todo (2)' })
+        const remove = screen.getByRole('button', { name: 'Eliminar todo (2)' })
         expect(download).toBeDisabled()
         expect(remove).toBeDisabled()
         await user.hover(download.parentElement as HTMLElement)
-        expect(await screen.findByText(noDownload)).toBeInTheDocument()
+        expect(await screen.findByText('Hay una descarga en curso')).toBeInTheDocument()
         await user.hover(remove.parentElement as HTMLElement)
-        expect(await screen.findByText(noDelete)).toBeInTheDocument()
+        expect(await screen.findByText('Hay una eliminación en curso')).toBeInTheDocument()
     })
 })

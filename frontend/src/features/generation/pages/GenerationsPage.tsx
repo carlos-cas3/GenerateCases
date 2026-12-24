@@ -153,8 +153,8 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     };
 
     const requestDeleteAll = () => {
-        const finished = results.filter(({ status }) => !isActiveStatus(status));
-        requestDelete(finished, results.length - finished.length);
+        const finished = selection.selected.filter(({ status }) => !isActiveStatus(status));
+        requestDelete(finished, selection.selected.length - finished.length);
     };
 
     const confirmDelete = async () => {

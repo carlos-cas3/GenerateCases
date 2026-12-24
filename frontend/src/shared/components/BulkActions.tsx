@@ -2,17 +2,13 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 
 export interface BulkActionsProps {
-    /** Filas sobre las que actúan «Descargar todo» y «Eliminar todo»; con 0 quedan deshabilitados. */
-    targetCount: number;
+    /** Filas seleccionadas: con 2+ aparecen los botones de lote; con 1+ aparece «Limpiar selección». */
     selectedCount: number;
-    /** Texto del conteo de la selección: «1 seleccionada» / «2 seleccionadas». */
-    selectedLabel: { one: string; many: string };
     onClearSelection: () => void;
     onDownloadAll: () => void;
     onDeleteAll: () => void;
@@ -65,18 +61,13 @@ function BulkButton({
     );
 }
 
-function blockedReason(targetCount: number, verb: string, busyReason?: string): string | undefined {
-    return targetCount === 0 ? `No hay filas para ${verb}` : busyReason;
-}
-
 /**
- * Acciones de lote de la cabecera de una tabla: conteo de la selección, «Limpiar selección»,
- * «Descargar todo (N)» y «Eliminar todo (N)». Bajan de línea alineadas a la derecha.
+ * Acciones de la cabecera de una tabla: «Limpiar selección» desde 1 marcada y
+ * «Descargar todo (N)» / «Eliminar todo (N)» desde 2, sobre lo seleccionado. Bajan de línea
+ * alineadas a la derecha.
  */
 export function BulkActions({
-    targetCount,
     selectedCount,
-    selectedLabel,
     onClearSelection,
     onDownloadAll,
     onDeleteAll,
@@ -87,6 +78,7 @@ export function BulkActions({
     children,
     sx,
 }: Readonly<BulkActionsProps>) {
+    const canBulk = selectedCount >= 2;
     return (
         <Box
             sx={[
@@ -101,38 +93,34 @@ export function BulkActions({
             ]}
         >
             {selectedCount > 0 && (
+                <Button
+                    size="medium"
+                    variant="outlined"
+                    onClick={onClearSelection}
+                    sx={{ minHeight: 42, px: 2.5 }}
+                >
+                    Limpiar selección
+                </Button>
+            )}
+            {canBulk && (
                 <>
-                    <Typography variant="body2" color="text.secondary" aria-live="polite">
-                        {selectedCount} {selectedCount === 1 ? selectedLabel.one : selectedLabel.many}
-                    </Typography>
-                    <Button size="small" onClick={onClearSelection}>
-                        Limpiar selección
-                    </Button>
+                    <BulkButton
+                        label={`Descargar todo (${selectedCount})`}
+                        icon={<FileDownloadOutlinedIcon />}
+                        color="primary"
+                        disabledReason={isDownloading ? "Hay una descarga en curso" : undefined}
+                        onClick={onDownloadAll}
+                    />
+                    <BulkButton
+                        label={`Eliminar todo (${selectedCount})`}
+                        icon={<DeleteOutlineRoundedIcon />}
+                        color="error"
+                        disabledReason={isDeleting ? "Hay una eliminación en curso" : deleteBlockedReason}
+                        hint={deleteHint}
+                        onClick={onDeleteAll}
+                    />
                 </>
             )}
-            <BulkButton
-                label={`Descargar todo (${targetCount})`}
-                icon={<FileDownloadOutlinedIcon />}
-                color="primary"
-                disabledReason={blockedReason(
-                    targetCount,
-                    "descargar",
-                    isDownloading ? "Hay una descarga en curso" : undefined,
-                )}
-                onClick={onDownloadAll}
-            />
-            <BulkButton
-                label={`Eliminar todo (${targetCount})`}
-                icon={<DeleteOutlineRoundedIcon />}
-                color="error"
-                disabledReason={blockedReason(
-                    targetCount,
-                    "eliminar",
-                    isDeleting ? "Hay una eliminación en curso" : deleteBlockedReason,
-                )}
-                hint={deleteHint}
-                onClick={onDeleteAll}
-            />
             {children}
         </Box>
     );

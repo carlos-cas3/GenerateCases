@@ -272,12 +272,10 @@ export function DocumentsTableCard({
             description="Archivos originales que se usaron para generar casos de prueba."
             headerAction={
                 <BulkActions
-                    targetCount={targets.length}
                     selectedCount={selected.length}
-                    selectedLabel={{ one: "seleccionado", many: "seleccionados" }}
                     onClearSelection={onClearSelection}
-                    onDownloadAll={() => onDownloadRequest(targets)}
-                    onDeleteAll={() => onDeleteRequest(targets)}
+                    onDownloadAll={() => onDownloadRequest(selected)}
+                    onDeleteAll={() => onDeleteRequest(selected)}
                     isDownloading={downloadInProgress}
                     isDeleting={isDeleting}
                 />

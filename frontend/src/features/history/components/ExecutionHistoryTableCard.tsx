@@ -270,12 +270,10 @@ export function ExecutionHistoryTableCard({
             description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
                 <BulkActions
-                    targetCount={targets.length}
                     selectedCount={selected.length}
-                    selectedLabel={{ one: "seleccionada", many: "seleccionadas" }}
                     onClearSelection={onClearSelection}
-                    onDownloadAll={() => onDownloadRequest(targets)}
-                    onDeleteAll={() => onDeleteRequest(targets)}
+                    onDownloadAll={() => onDownloadRequest(selected)}
+                    onDeleteAll={() => onDeleteRequest(selected)}
                     isDownloading={isDownloadBusy}
                     isDeleting={isDeleting}
                 />
