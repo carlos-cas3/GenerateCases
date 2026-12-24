@@ -1,17 +1,15 @@
 # Issue d-18 — Nueva generación: vista previa local del documento antes de subirlo
 
-> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-18` (base `main` `6c130b4`);
-> pendiente de revisión y cierre del responsable. Evidencia en §13.
-> **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
-> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
-> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
-> antes del merge, parte de esta rama. `main` no se toca.
+> **Estado:** ✅ cerrado (2026-12-23): revisión conforme y prueba manual del responsable en
+> local sobre la rama. Evidencia en §13.
+> **Rama:** este .md vive en `main` (redactado en la PR #157); la implementación vive en
+> `issue_d-18`, empujada a `origin/issue_d-18` (base `main` `6c130b4`, PR #165). Al mergear,
+> main recibe código, tests y este .md cerrado.
 > **Numeración:** d-18. **NO consume** d-15, d-16 ni d-17 (redactados en esta misma tanda); d-19
 > y d-20 ya están en `main`; el siguiente libre es d-21. Comprobado el 2026-12-23 en todas las
 > ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
-> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-18 solo está en
-> `docs/issues-d-15-a-d-18` y ninguna rama trae su implementación.
+> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-18 está en `main` (este .md) y
+> su implementación en `issue_d-18` (PR #165).
 > Relacionado en GitHub: **#108** (OPEN, «Agregar vista previa al momento de subir el documento
 > al cargar el archivo»), sin cuerpo; este issue lo concreta.
 > **Prioridad:** media · **Depende de:** nada funcional (reutiliza la extracción de texto y las
@@ -676,3 +674,41 @@ con una **API simulada**, no contra el backend real. Queda para el responsable u
 6. **390 px y teclado:** sin desbordes; Enter abre, Escape cierra y el foco vuelve al botón. ✔
 7. **Documentos:** el diálogo de vista previa es idéntico al de `main` en PDF, DOCX y TXT. Consola sin
    errores. ✔
+
+### 13.4 Revisión y cierre
+
+**Revisión (2026-12-23):** rama `issue_d-18` (`36491db`, base `main` `6c130b4`), en copia fuera de
+OneDrive con Node 24.22.1 (la CI usa Node 24).
+
+- `git show --stat e0cfcbb`/`36491db`: 11 archivos de código + este .md, exactamente la tabla de
+  §6 (la fila 11 condicional no hizo falta); «No se toca» con diff vacío (backend,
+  `openapi.yaml`, `schema.sql`, `supabase/**`, workflows, `vercel.json`, README raíz,
+  `package.json`/lock, configs de Vite/vitest/ESLint, `useStartGeneration.ts`, servicios de
+  subida, `GenerationPage.tsx`, `documentPreview.ts` y la vista Documentos); sin dependencias
+  nuevas.
+- `npm run lint` OK; `npm run build` OK (858 módulos; mismos chunks y hashes que §13.2);
+  `npm run test -- --maxWorkers=3`: 75 archivos / 641 tests verdes; `npm run test:coverage --
+  --maxWorkers=3`: 98.72 / 96.67 / 98.78 / 99.29 (umbrales 95/90/95/95 intactos); `npm run
+  perf:check`: 220.6 kB gzip inicial (presupuesto 250). 100 % de líneas en los archivos tocados
+  (`DocumentUploadCard.tsx` 64/64, `PreviewBody.tsx` 9/9, `LocalFilePreviewDialog.tsx` 4/4,
+  `useLocalFilePreview.ts` 30/30, `DocumentPreviewDialog.tsx` 5/5).
+- Código y conducta cotejados con §5: `PreviewBody` compartido con `onRetry?`/`truncatedNotice?`;
+  `DocumentPreviewDialog` sin cambio de UI; `useLocalFilePreview` sin red, revoca la URL del PDF
+  al cambiar/cerrar/desmontar y descarta lecturas en curso; `DocumentUploadCard` con botón
+  `Ver vista previa de <nombre>` (`disabled={locked}`), cierre al quitar o reemplazar el archivo.
+- Desviación con §6 aceptada por el responsable en la revisión (2026-12-23): la tarjeta importa
+  `LocalFilePreviewDialog` por ruta directa en vez de por el índice de `documents` (mismo
+  criterio que `GenerationRoute.tsx`); por el índice, la vista Documentos completa entraba en la
+  carga inicial (226.8 kB gzip frente a 220.6). El diálogo sigue exportado en el índice.
+- Pasada manual del responsable (2026-12-23) sobre la rama en local: subió un documento de cada
+  tipo (TXT, PDF y DOCX) y los tres cargaron bien en la vista previa. El resto del checklist
+  §7.2 (DOCX corrupto, bloqueo al subir, 390 px, teclado y red) quedó cubierto por la prueba
+  automatizada de §13.3.
+- Nota de citas: las referencias de §2.2, §5.1 y §11 a `DocumentPreviewDialog.tsx` (`:37-125`,
+  `:127-199`, `:139-199`) describen el árbol previo al refactor (`main` `8810ebc`); tras
+  extraer `PreviewBody`, ese archivo tiene 107 líneas y `PreviewBody` vive en
+  `PreviewBody.tsx:21-108`. La conducta descrita no cambia.
+
+**Cierre:** el responsable dio su OK a la revisión y a la pasada manual de los tres tipos el
+2026-12-23 tras probar en local sobre la rama `issue_d-18`. PR #165 abierto; queda su merge a
+`main` (que dispara el deploy del SPA).
