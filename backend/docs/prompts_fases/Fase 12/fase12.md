@@ -35,7 +35,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 | Logs, trazabilidad de operación, diagnóstico, arranque, observabilidad | Fase 9 (`issue_f9-XX`) |
 | Calidad de P1/P2 (prompts, extracción) | Fase 10 (`issue_f10-XX`) |
 | Calidad de P3/P4 (modelo de embeddings, parámetros de HDBSCAN) | Fase 11 (`issue_f11-XX`) |
-| API de lectura de resultados y calidad de P5/P6 (contexto, generación de casos) | Fase 12 (`issue_f12-XX`) — esta fase |
+| API de resultados, reutilización de P1/P2 entre generaciones y calidad de P5/P6 (contexto, generación de casos) | Fase 12 (`issue_f12-XX`) — esta fase |
 | Seguridad y control de acceso a la API (autenticación, tokens, exposición) | Fase 13 (`issue_f13-XX`) |
 | Contratos del pipeline, RPC, `schema.sql` | La fase activa que lo necesite lo declara, coordina y cita el origen hacia atrás |
 | Bug de una fase cerrada | Issue de la fase activa según su tipo; cita la fase de origen |
@@ -48,6 +48,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
 | F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | ✅ revisado y cerrado (2026-12-15; revisión de cierre del agente + confirmación del responsable) | 2026-12-14 | 2026-12-15 |
+| F12-02 | Reutilizar P1 y P2 de una generación anterior del mismo documento (checksum SHA-256) para generar con otra configuración: copiar HU, clasificaciones, RF y vínculos a la generación nueva y ejecutar solo P3–P6 (con agrupación) o P5–P6 (sin agrupación) | [issue_f12-02_reutilizar_rfs_entre_generaciones.md](issue_f12-02_reutilizar_rfs_entre_generaciones.md) | alta | 🔲 redactado (2026-12-24; pendiente de implementar; el frontend d-21 depende de este issue) | 2026-12-24 | — |
 
 ## 4. Decisiones de la fase
 
@@ -140,3 +141,5 @@ F12-01 redactado y, el mismo día, implementado (🟡 pendiente de revisión; §
 F9-05 (cancelación) y los cambios de F10 aún no están fusionados en `main` y desplazan
 líneas de `docs/openapi.yaml`, `ai_service/api/routes/generations.py` y
 `supabase/schema.sql` al integrarse — los archivos son los mismos; contrastar por texto.
+
+2026-12-24: F12-02 redactado en la rama `analisis/issue-46-reutilizar-rfs` (base `origin/main` `b765dad`). El frontend dependiente es `frontend/docs/issues/issue_d-21_reutilizar_rfs_modal.md` (misma rama; implementación encadenada en `issue_d-21` desde `issue_f12-02`, sin esperar el merge de F12-02).
