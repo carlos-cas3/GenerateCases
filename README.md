@@ -304,6 +304,7 @@ El detalle de variables y operación está en `backend/README.md` (§8 y §9).
 - `backend/supabase/schema.sql` — esquema SQL desplegable y bucket de Storage.
 - `backend/datasets/README.md` — dataset de calibración (PyUNML) y cómo regenerarlo.
 - `frontend/docs/issues/` — issues y decisiones del frontend.
+- `docs/flujo-trabajo.md` — ramas, títulos y cuerpo de los PRs, etiquetas automáticas y flujo de merge.
 
 ---
 

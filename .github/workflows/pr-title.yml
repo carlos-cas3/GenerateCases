@@ -1,0 +1,30 @@
+name: PR title
+
+# Valida el título del PR con Conventional Commits (`tipo(ámbito): resumen`),
+# ver docs/flujo-trabajo.md. Hoy es informativo (no está en el ruleset de main);
+# si se añade como check obligatorio, debe correr también en `synchronize` y
+# `edited` para reportarse sobre el head actual del PR.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Validate PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check title format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ ! "$PR_TITLE" =~ ^(feat|fix|docs|chore|refactor|test|ci|perf|build|style|revert)(\([a-z0-9._/-]+\))?!?:[[:space:]].+$ ]]; then
+            echo "::error title=Título de PR no conforme::Usa «tipo(ámbito): resumen» en minúsculas; tipos válidos: feat, fix, docs, chore, refactor, test, ci, perf, build, style, revert. Título actual: $PR_TITLE"
+            exit 1
+          fi
+          echo "Título OK: $PR_TITLE"
