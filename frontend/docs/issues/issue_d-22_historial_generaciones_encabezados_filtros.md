@@ -17,12 +17,12 @@
 > **Tipo:** frontend (textos, estado vacío dentro de la tabla, botón de filtros y tests); sin
 > backend, sin contrato, sin dependencias nuevas.
 > **Relacionado en GitHub:** **#168** (OPEN, «Tabla de historial de generaciones», 2026-12-24).
-> **Interpretación de #168:** «presentar los encabezados como las demás vistas que tienen esa
-> tabla» = en Historial el vacío se pinta hoy FUERA de la tabla (`GenerationListCard.tsx:400-432`)
-> y hace desaparecer la fila de cabeceras; en Documentos y Resultados el vacío es una fila de
-> la `DataTable` (prop `empty`) y las cabeceras siguen visibles. Este issue traslada el vacío de
-> Historial dentro de la tabla (D-1). Si el responsable se refería a otra cosa (p. ej. cabeceras
-> ordenables), se corrige antes de implementar.
+> **Encabezados confirmados por el responsable (2026-12-24, chat):** «los encabezados» de #168
+> son los **nombres de las columnas**, que deben seguir presentes aunque haya 0 filas, como en
+> Resultados. En Historial el vacío se pinta hoy FUERA de la tabla
+> (`GenerationListCard.tsx:400-432`) y hace desaparecer la fila de cabeceras; en Documentos y
+> Resultados el vacío es una fila de la `DataTable` (prop `empty`) y los nombres de las columnas
+> siguen visibles. Este issue traslada el vacío de Historial dentro de la tabla (D-1).
 > **Nota de uso:** §2 y §5 son la recolección hecha al redactar sobre `main` `3b63d6e` el
 > 2026-12-24. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
 > coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
@@ -260,7 +260,7 @@ Refs verificadas sobre `main` `3b63d6e` el 2026-12-24.
 
 | D | Decisión | Estado |
 |---|---|---|
-| D-1 | El vacío de «Historial de generaciones» se pinta dentro de la `DataTable` (prop `empty`), igual que Documentos y Resultados, para que la fila de encabezados siga visible con 0 filas (sin generaciones o sin coincidencias). El error sigue fuera de la tabla. | Fijada (responsable, 2026-12-24) |
+| D-1 | El vacío de «Historial de generaciones» se pinta dentro de la `DataTable` (prop `empty`), igual que Documentos y Resultados, para que la fila con los nombres de las columnas siga visible con 0 filas (sin generaciones o sin coincidencias); confirmado por el responsable en chat el 2026-12-24: se refiere a los nombres de las columnas, presentes con 0 filas como en Resultados. El error sigue fuera de la tabla. | Fijada (responsable, 2026-12-24) |
 | D-2 | El texto sin filtros es «Aún no hay generaciones registradas.» (antes «Aún no hay generaciones.»). | Fijada (responsable, 2026-12-24) |
 | D-3 | «Limpiar filtros» está siempre en la barra de filtros, al costado de «Estado», deshabilitado sin filtros activos, igual que en Documentos y Resultados. | Fijada (responsable, 2026-12-24) |
 | D-4 | El label de búsqueda es «Buscar por nombre del documento» (antes «Buscar por documento»). | Fijada (responsable, 2026-12-24) |
@@ -440,7 +440,7 @@ las cabeceras, placeholder, estado de error como `Alert`) queda en §12, fuera d
 ## 12. Pendientes para la serie (d-23+; NO en este issue)
 
 - Cabeceras ordenables en «Historial de generaciones» (si se pide: Documentos tampoco ordena;
-  la «presentación de encabezados» de #168 se interpretó como la fila visible en el vacío, ver
+  #168 se refiere a los nombres de las columnas visibles con 0 filas, no a ordenar, ver
   cabecera).
 - Placeholder «Ej.: historias_usuario» e icono «Limpiar búsqueda» en el buscador de Historial
   (los tienen Documentos y Resultados).
