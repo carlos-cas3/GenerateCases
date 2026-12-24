@@ -1,13 +1,17 @@
 # Issue d-17 — Nombres de archivo: renombrar duplicados con «(X)» antes de subir
 
-> **Estado:** 🔲 redactado (2026-12-22; pendiente de implementar)
+> **Estado:** 🔲 redactado (2026-12-22; refrescado contra `main` el 2026-12-23 tras d-19 y d-20;
+> pendiente de implementar)
 > **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (base `main` `34b53c8`, 2026-12-22). La implementación parte de esta rama (o de una nueva
-> creada desde ella) para que el .md y el código viajen juntos; `main` no se toca.
-> **Numeración:** d-17. **NO consume** d-15, d-16 ni d-18 (redactados en esta misma tanda); el
-> siguiente libre es d-19. Comprobado el 2026-12-22 en todas las ramas remotas
-> (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
-> (`gh issue list -R carlos-cas3/GenerateCases --state all`): no existe d-17.
+> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
+> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
+> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
+> antes del merge, parte de esta rama. `main` no se toca.
+> **Numeración:** d-17. **NO consume** d-15, d-16 ni d-2 (redactados en esta misma tanda); d-19
+> y d-20 ya están en `main`; el siguiente libre es d-21. Comprobado el 2026-12-23 en todas las
+> ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
+> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-17 solo está en
+> `docs/issues-d-15-a-d-18` y ninguna rama trae su implementación.
 > Relacionado en GitHub: **#98** (OPEN, «Resolver el tema de los nombres , si se sube un mismo
 > archivo con el mismo nombre entonces se debara colocar (X) número»), sin cuerpo; este issue
 > lo concreta.
@@ -15,11 +19,16 @@
 > funcional (reutiliza `GET /documents` y `POST /documents` existentes) · **Tipo:** frontend
 > (regla de nombre, consulta del listado y tests); sin backend, sin contrato, sin dependencias
 > nuevas
-> **Nota de uso:** §2 y §5 son la recolección hecha al redactar, con refs verificadas sobre
-> `main` `34b53c8` el 2026-12-22. Quien implementa contrasta §2 con el árbol vivo antes de
-> tocar; si algo no coincide (p. ej. cambian los servicios de subida o el contrato de
-> `/documents`), lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
-> (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
+> **Nota de uso:** §2 y §5 son la recolección hecha al redactar y reverificada contra `main`
+> `8810ebc` el 2026-12-23 (d-19 y d-20 ya integrados). Quien implementa contrasta §2 con el árbol
+> vivo antes de tocar; si algo no coincide (p. ej. cambian los servicios de subida o el
+> contrato de `/documents`), lo anota en §13 y lo consulta, no lo corrige en silencio. Sin
+> sistema de fases (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta
+> cabecera.
+
+> **Refresco 2026-12-23:** d-19 y d-20 ya están en `main`; ninguna cita de este issue
+> apunta a archivos que tocaron (verificado con `verify_refs.py` y `verify_refs_basenames.py`),
+> por lo que §2/§5 no cambian; solo se actualizó la cabecera (base, numeración y rama).
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -43,7 +52,7 @@ Documentos puede mostrar dos filas con el mismo nombre y no hay forma de disting
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
-Refs verificadas sobre `main` `34b53c8` el 2026-12-22.
+Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (d-19 y d-20 no tocan los archivos citados).
 
 ### 2.1 La subida actual
 
@@ -406,7 +415,7 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ## 11. Referencias
 
-| Tema | Referencias verificadas sobre `main` `34b53c8` (2026-12-22) |
+| Tema | Referencias verificadas sobre `main` `8810ebc` (2026-12-23; d-19 y d-20 no tocan los archivos citados) |
 |---|---|
 | Subida en frontend | `frontend/src/features/generation/hooks/useStartGeneration.ts:55-67,108-141` · `frontend/src/features/generation/pages/GenerationPage.tsx:25,51-55` · `frontend/src/features/generation/services/generationService.ts:25-32` · `frontend/src/features/generation/services/documentService.ts:5-26` |
 | Listado de documentos | `frontend/src/features/documents/services/documentsService.ts:34-44` · `frontend/src/features/documents/hooks/useDocuments.ts:26-31` · `frontend/src/features/documents/index.ts:1-7` · `backend/ai_service/api/routes/documents.py:42-49` |
@@ -415,7 +424,7 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 | Sufijos en ZIP (no se toca) | `frontend/src/features/documents/utils/documentsZip.ts:18-33` |
 | Tests y CI | `frontend/vitest.config.ts:10-29` · `.github/workflows/frontend-ci.yml:52-65` · `frontend/scripts/perf-budget.mjs:31-34` · `frontend/src/features/generation/services/generationService.test.ts:48-53` · `frontend/src/features/generation/services/documentService.test.ts:21-33` |
 
-## 12. Pendientes para la serie (d-19+; NO en este issue)
+## 12. Pendientes para la serie (d-21+; NO en este issue)
 
 - Unicidad garantizada en servidor: índice único o renombrado atómico en `documents.filename`
   (issue de backend aparte) si se quiere cubrir la carrera de dos subidas concurrentes; la
@@ -428,9 +437,11 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 ## 13. Estado de implementación
 
 <!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22. -->
+test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
+reverificado contra main 8810ebc (d-19 y d-20) el 2026-12-23, sin cambios de contenido. -->
 
-**Estado:** 🔲 pendiente de implementar.
+**Estado:** 🔲 pendiente de implementar (reverificado 2026-12-23 contra `main` `8810ebc`; sin
+cambios de contenido ni corrida de implementación).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
