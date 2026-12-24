@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -12,6 +11,7 @@ import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { formatDuration } from "@/features/generation";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
@@ -159,40 +159,6 @@ const clusteringLabel = (record: ExecutionRecord) => `${record.clustering ? "con
 /** Nombre accesible único: dos filas pueden tener el mismo documento (con y sin clustering). */
 const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clusteringLabel(record)})`;
 
-/** Botón de lote de la cabecera, con el estilo de «Actualizar» de Historial. Con motivo, queda deshabilitado. */
-function BulkButton({
-    label,
-    icon,
-    color,
-    disabledReason,
-    onClick,
-}: {
-    label: string;
-    icon: ReactNode;
-    color: "primary" | "error";
-    disabledReason?: string;
-    onClick: () => void;
-}) {
-    return (
-        <Tooltip title={disabledReason ?? ""} describeChild>
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <Button
-                    size="medium"
-                    variant="outlined"
-                    color={color}
-                    startIcon={icon}
-                    disabled={disabledReason !== undefined}
-                    onClick={onClick}
-                    sx={{ minHeight: 42, px: 2.5 }}
-                >
-                    {label}
-                </Button>
-            </span>
-        </Tooltip>
-    );
-}
-
 export function ExecutionHistoryTableCard({
     rows,
     totalCount,
@@ -228,17 +194,6 @@ export function ExecutionHistoryTableCard({
     const selectedIds = new Set(selected.map(({ id }) => id));
     const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
     const allSelected = targets.length > 0 && selectedInTargets === targets.length;
-    const noRows = targets.length === 0;
-    const downloadAllBlocked = noRows
-        ? "No hay filas para descargar"
-        : isDownloadBusy
-          ? "Hay una descarga en curso"
-          : undefined;
-    const deleteAllBlocked = noRows
-        ? "No hay filas para eliminar"
-        : isDeleting
-          ? "Hay una eliminación en curso"
-          : undefined;
 
     const renderActions = (record: ExecutionRecord) => {
         const actionTargets = getActionTargets(record, selected);
@@ -314,40 +269,16 @@ export function ExecutionHistoryTableCard({
             title="Generaciones"
             description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        justifyContent: "flex-end",
-                        gap: 1.5,
-                    }}
-                >
-                    {selected.length > 0 && (
-                        <>
-                            <Typography variant="body2" color="text.secondary" aria-live="polite">
-                                {selected.length} {selected.length === 1 ? "seleccionada" : "seleccionadas"}
-                            </Typography>
-                            <Button size="small" onClick={onClearSelection}>
-                                Limpiar selección
-                            </Button>
-                        </>
-                    )}
-                    <BulkButton
-                        label={`Descargar todo (${targets.length})`}
-                        icon={<FileDownloadOutlinedIcon />}
-                        color="primary"
-                        disabledReason={downloadAllBlocked}
-                        onClick={() => onDownloadRequest(targets)}
-                    />
-                    <BulkButton
-                        label={`Eliminar todo (${targets.length})`}
-                        icon={<DeleteOutlineRoundedIcon />}
-                        color="error"
-                        disabledReason={deleteAllBlocked}
-                        onClick={() => onDeleteRequest(targets)}
-                    />
-                </Box>
+                <BulkActions
+                    targetCount={targets.length}
+                    selectedCount={selected.length}
+                    selectedLabel={{ one: "seleccionada", many: "seleccionadas" }}
+                    onClearSelection={onClearSelection}
+                    onDownloadAll={() => onDownloadRequest(targets)}
+                    onDeleteAll={() => onDeleteRequest(targets)}
+                    isDownloading={isDownloadBusy}
+                    isDeleting={isDeleting}
+                />
             }
             sx={sx}
             contentSx={{ gap: 1 }}

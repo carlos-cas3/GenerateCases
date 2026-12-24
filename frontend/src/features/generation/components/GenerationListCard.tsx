@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -15,6 +14,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
+import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
 import { RowActionButton } from "@/shared/components/RowActionButton";
@@ -205,43 +205,6 @@ const COLUMNS: DataTableColumn<Generation>[] = [
     },
 ];
 
-/** Botón de lote de la cabecera, con el estilo de «Actualizar» de Historial. Con motivo, queda deshabilitado. */
-function BulkButton({
-    label,
-    icon,
-    color,
-    disabledReason,
-    hint = "",
-    onClick,
-}: {
-    label: string;
-    icon: ReactNode;
-    color: "primary" | "error";
-    disabledReason?: string;
-    /** Aclaración cuando está habilitado. */
-    hint?: string;
-    onClick: () => void;
-}) {
-    return (
-        <Tooltip title={disabledReason ?? hint} describeChild>
-            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
-            <span>
-                <Button
-                    size="medium"
-                    variant="outlined"
-                    color={color}
-                    startIcon={icon}
-                    disabled={disabledReason !== undefined}
-                    onClick={onClick}
-                    sx={{ minHeight: 42, px: 2.5 }}
-                >
-                    {label}
-                </Button>
-            </span>
-        </Tooltip>
-    );
-}
-
 /**
  * Cabecera en dos bloques: texto a la izquierda y, a la derecha, el conteo de la selección,
  * «Limpiar selección», los botones de lote y «Actualizar» (siempre el último).
@@ -266,10 +229,6 @@ function ListHeader({
 }) {
     const activeCount = targets.filter(({ status }) => isActiveStatus(status)).length;
     const finishedCount = targets.length - activeCount;
-    let deleteAllBlocked: string | undefined;
-    if (targets.length === 0) deleteAllBlocked = "No hay filas para eliminar";
-    else if (isDeleting) deleteAllBlocked = "Hay una eliminación en curso";
-    else if (finishedCount === 0) deleteAllBlocked = "Todas las generaciones están en curso";
 
     return (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
@@ -281,45 +240,20 @@ function ListHeader({
                     Se muestran hasta 100 generaciones, de la más reciente a la más antigua.
                 </Typography>
             </Box>
-            <Box
-                sx={{
-                    // Puede encogerse hasta el ancho de la tarjeta: así sus controles bajan de línea
-                    // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
-                    flex: "0 1 auto",
-                    minWidth: 0,
-                    ml: "auto",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    gap: 1.5,
-                }}
+            <BulkActions
+                targetCount={targets.length}
+                selectedCount={selectedCount}
+                selectedLabel={{ one: "seleccionada", many: "seleccionadas" }}
+                onClearSelection={onClearSelection}
+                onDownloadAll={() => onDownload(targets)}
+                onDeleteAll={onDeleteAll}
+                isDeleting={isDeleting}
+                deleteBlockedReason={finishedCount === 0 ? "Todas las generaciones están en curso" : undefined}
+                deleteHint={activeCount > 0 ? skippedActiveHint(finishedCount, activeCount) : undefined}
+                // Puede encogerse hasta el ancho de la tarjeta: así sus controles bajan de línea
+                // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
+                sx={{ flex: "0 1 auto", minWidth: 0, ml: "auto" }}
             >
-                {selectedCount > 0 && (
-                    <>
-                        <Typography variant="body2" color="text.secondary" aria-live="polite">
-                            {selectedCount} {selectedCount === 1 ? "seleccionada" : "seleccionadas"}
-                        </Typography>
-                        <Button size="small" onClick={onClearSelection}>
-                            Limpiar selección
-                        </Button>
-                    </>
-                )}
-                <BulkButton
-                    label={`Descargar todo (${targets.length})`}
-                    icon={<FileDownloadOutlinedIcon />}
-                    color="primary"
-                    disabledReason={targets.length === 0 ? "No hay filas para descargar" : undefined}
-                    onClick={() => onDownload(targets)}
-                />
-                <BulkButton
-                    label={`Eliminar todo (${targets.length})`}
-                    icon={<DeleteOutlineRoundedIcon />}
-                    color="error"
-                    disabledReason={deleteAllBlocked}
-                    hint={activeCount > 0 ? skippedActiveHint(finishedCount, activeCount) : undefined}
-                    onClick={onDeleteAll}
-                />
                 <Button
                     size="medium"
                     variant="outlined"
@@ -337,9 +271,23 @@ function ListHeader({
                 >
                     {isRefreshing ? "Actualizando…" : "Actualizar"}
                 </Button>
-            </Box>
+            </BulkActions>
         </Box>
     );
+}
+
+/** Checkbox de cabecera: refleja y alterna todas las filas filtradas, no solo la página. */
+function headerCheckbox(targets: Generation[], selected: Generation[], onToggleAll: (select: boolean) => void) {
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
+    return {
+        checked: allSelected,
+        indeterminate: selectedInTargets > 0 && !allSelected,
+        disabled: targets.length === 0,
+        onChange: () => onToggleAll(!allSelected),
+        ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+    };
 }
 
 /** Tabla de generaciones con sus estados (carga, vacío, error) y la paginación. */
@@ -375,9 +323,6 @@ export function GenerationListCard({
 
     // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
     const targets = isLoading || errorMessage ? [] : targetRows;
-    const selectedIds = new Set(selected.map(({ id }) => id));
-    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
-    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
 
     const renderActions = (generation: Generation) => {
         const rowLabel = getRowLabel(generation);
@@ -510,13 +455,7 @@ export function GenerationListCard({
                         selected,
                         onToggle: (generation) => onToggleSelect(generation.id),
                         getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
-                        headerCheckbox: {
-                            checked: allSelected,
-                            indeterminate: selectedInTargets > 0 && !allSelected,
-                            disabled: targets.length === 0,
-                            onChange: () => onToggleAll(!allSelected),
-                            ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
-                        },
+                        headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
                     }}
                     actions={{ render: renderActions }}
                     pagination={

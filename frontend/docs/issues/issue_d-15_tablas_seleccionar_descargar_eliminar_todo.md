@@ -623,14 +623,18 @@ Pendiente de revisión y cierre del responsable.
   modal, que ya tapa la tabla.
 - Cargando o con error los botones muestran «(0)» y quedan deshabilitados con su motivo.
 - Tests existentes ajustados: los que citaban «de la página» y los que contaban todos los checkboxes.
-- Sin dependencias nuevas, sin tocar `shared/` ni nada fuera de §6.
+- **Excepción a §6 y §10, autorizada antes de hacerla:** se añade `shared/components/BulkActions.tsx` con
+  su test. La primera versión repetía los botones y la cabecera en las tres tarjetas y SonarCloud
+  rechazó la PR #163 por duplicación (10.5 %, máximo 3 %). Las piezas de d-19 y d-20 no se tocaron.
+- Sin dependencias nuevas ni otros cambios fuera de §6.
 
 ### 13.2 Evidencia de pruebas
 
 Windows 11, **Node 24.24.0** portátil (la CI usa Node 24; con el 22.12 instalado en el equipo los
 tests no arrancan, tampoco en `main`). Tests con pocos workers por la memoria del equipo (8 GB).
 
-**Carga inicial:** la de «TOTAL inicial» en `perf:check`, abajo. Los tests incluyen los de d-16.
+**Carga inicial:** la de «TOTAL inicial» en `perf:check`, abajo. Los tests incluyen los de d-16 y los 8
+de `BulkActions`.
 
 `npm run lint`
 
@@ -649,72 +653,72 @@ exit 0
 
 vite v8.4.4 building client environment for production...
 transforming...
-✓ 856 modules transformed.
+✓ 857 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/index.html                                 0.65 kB │ gzip:   0.34 kB
 dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
-dist/assets/HistoryRoute-vsYiDEc8.js            0.22 kB │ gzip:   0.18 kB
-dist/assets/ExecutionDetailRoute-B7ay-O5Q.js    0.28 kB │ gzip:   0.22 kB
-dist/assets/ExecutionRoute-B8s_Swy4.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/HistoryRoute-BbAVQsA-.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/ExecutionDetailRoute-DH7Oj340.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-Dp09EZ9E.js          0.32 kB │ gzip:   0.24 kB
 dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
 dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
-dist/assets/SettingsRoute-zUVukJ-F.js           2.24 kB │ gzip:   1.17 kB
-dist/assets/RowActionButton-Bf4gfACo.js         4.14 kB │ gzip:   1.88 kB
-dist/assets/stageProgress-fTmRZFIZ.js           8.53 kB │ gzip:   3.63 kB
+dist/assets/SettingsRoute-CDK73tQT.js           2.24 kB │ gzip:   1.16 kB
+dist/assets/RowActionButton-hiYB6Hyf.js         5.38 kB │ gzip:   2.35 kB
+dist/assets/stageProgress-BvnWTu4b.js           8.53 kB │ gzip:   3.63 kB
 dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
-dist/assets/GenerationsRoute-D_0nqFJv.js       14.25 kB │ gzip:   5.42 kB
-dist/assets/history-DbhhtrjT.js                20.87 kB │ gzip:   7.44 kB
-dist/assets/DocumentsRoute-D7DuPll0.js         23.35 kB │ gzip:   8.18 kB
-dist/assets/generation-Dfgbt-vP.js             31.09 kB │ gzip:   9.88 kB
-dist/assets/index-BETM75pq.js                  34.19 kB │ gzip:  12.46 kB
+dist/assets/GenerationsRoute-YUiKzDmD.js       13.52 kB │ gzip:   5.23 kB
+dist/assets/history-DKxQUTMm.js                20.06 kB │ gzip:   7.24 kB
+dist/assets/DocumentsRoute-BXd1HXyj.js         22.54 kB │ gzip:   7.98 kB
+dist/assets/generation-BlM2XVQB.js             31.09 kB │ gzip:   9.87 kB
+dist/assets/index-fr5ddU9S.js                  34.19 kB │ gzip:  12.47 kB
 dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
 dist/assets/vendor-mui-B0BvvpIP.js            373.55 kB │ gzip: 115.82 kB
-dist/assets/traceability-RBcPENdj.js          481.74 kB │ gzip: 152.76 kB
+dist/assets/traceability-BrwNbdPR.js          481.74 kB │ gzip: 152.76 kB
 
-✓ built in 414ms
+✓ built in 889ms
 exit 0
 ```
 
-`npm run test -- --maxWorkers=2`
+`npm run test -- --maxWorkers=3`
 
 ```text
 > generatecases@0.0.0 test
-> vitest run --maxWorkers=2
+> vitest run --maxWorkers=3
 
 
  RUN  v5.1.2 …/frontend
 
 
- Test Files  75 passed (75)
-      Tests  668 passed (668)
-   Start at  20:59:45
-   Duration  179.04s (environment 40%, tests 31%, import 17%, setup 9%, transform 1%)
+ Test Files  76 passed (76)
+      Tests  676 passed (676)
+   Start at  21:51:06
+   Duration  101.65s (environment 39%, tests 33%, import 17%, setup 9%, transform 2%)
 
-Environment  jsdom was created 75 times · 133.08s total, 40% of tracked time
+Environment  jsdom was created 76 times · 109.97s total, 39% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
 
 exit 0
 ```
 
-`npm run test:coverage -- --maxWorkers=1`
+`npm run test:coverage -- --maxWorkers=3`
 
 ```text
 > generatecases@0.0.0 test:coverage
-> vitest run --coverage --maxWorkers=1
+> vitest run --coverage --maxWorkers=3
 
 
  RUN  v5.1.2 …/frontend
       Coverage enabled with v8
 
 
- Test Files  75 passed (75)
-      Tests  668 passed (668)
-   Start at  21:05:48
-   Duration  396.47s (tests 36%, environment 35%, import 17%, setup 9%, worker 2%, transform 1%)
+ Test Files  76 passed (76)
+      Tests  676 passed (676)
+   Start at  21:52:52
+   Duration  112.64s (tests 36%, environment 36%, import 16%, setup 9%, worker 2%, transform 1%)
 
-Environment  jsdom was created 75 times · 126.83s total, 35% of tracked time
+Environment  jsdom was created 76 times · 108.93s total, 36% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
 
@@ -722,7 +726,7 @@ Environment  jsdom was created 75 times · 126.83s total, 35% of tracked time
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   98.73 |    96.67 |   98.81 |   99.27 |
+All files          |   98.73 |    96.59 |   98.81 |   99.26 |
  app               |   98.75 |    95.83 |   97.43 |   98.52 |
   App.tsx          |       0 |      100 |       0 |       0 | 6
   AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
@@ -739,7 +743,7 @@ All files          |   98.73 |    96.67 |   98.81 |   99.27 |
  ...ocuments/utils |     100 |       96 |     100 |     100 |
   ...entPreview.ts |     100 |       95 |     100 |     100 | 34
   messages.ts      |     100 |    95.83 |     100 |     100 | 36
- ...ion/components |   99.68 |    98.48 |   99.18 |     100 |
+ ...ion/components |   99.67 |    98.43 |   99.18 |     100 |
   ...ploadCard.tsx |     100 |    98.75 |     100 |     100 | 58
   ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
  ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
@@ -749,7 +753,7 @@ All files          |   98.73 |    96.67 |   98.81 |   99.27 |
   ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
   ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
   ...tionsPage.tsx |     100 |    95.12 |     100 |     100 | 90-91
- ...ory/components |   89.61 |    90.19 |   92.68 |   91.42 |
+ ...ory/components |   89.04 |    88.63 |    92.5 |    90.9 |
   ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
   ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
  .../history/hooks |     100 |    83.33 |     100 |     100 |
@@ -769,8 +773,9 @@ All files          |   98.73 |    96.67 |   98.81 |   99.27 |
   ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
  shared/api        |   98.85 |    95.31 |     100 |     100 |
   http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
- shared/components |   98.18 |    93.13 |     100 |     100 |
+ shared/components |   98.27 |    93.27 |     100 |     100 |
   BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  BulkActions.tsx  |     100 |    94.11 |     100 |     100 | 100
   CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
   StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
  shared/hooks      |     100 |    98.59 |     100 |     100 |
@@ -778,10 +783,10 @@ All files          |   98.73 |    96.67 |   98.81 |   99.27 |
 -------------------|---------|----------|---------|---------|-------------------
 
 =============================== Coverage summary ===============================
-Statements   : 98.73% ( 2977/3015 )
-Branches     : 96.67% ( 2239/2316 )
-Functions    : 98.81% ( 918/929 )
-Lines        : 99.27% ( 2584/2603 )
+Statements   : 98.73% ( 2966/3004 )
+Branches     : 96.59% ( 2214/2292 )
+Functions    : 98.81% ( 919/930 )
+Lines        : 99.26% ( 2576/2595 )
 ================================================================================
 exit 0
 ```
@@ -796,27 +801,27 @@ exit 0
 Carga inicial de «/» (●) y chunks diferidos — kB
 
   archivo                                     crudo     gzip   brotli
-  traceability-RBcPENdj.js                    470.5    147.8    125.2
+  traceability-BrwNbdPR.js                    470.5    147.8    125.1
 ● vendor-mui-B0BvvpIP.js                      364.8    112.1     93.1
 ● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
-● index-BETM75pq.js                            33.4     12.1     10.9
-  generation-Dfgbt-vP.js                       30.4      9.6      8.7
-  DocumentsRoute-D7DuPll0.js                   22.8        8      7.2
-  history-DbhhtrjT.js                          20.4      7.2      6.5
+● index-fr5ddU9S.js                            33.4     12.1     10.9
+  generation-BlM2XVQB.js                       30.4      9.6      8.7
+  DocumentsRoute-BXd1HXyj.js                     22      7.8        7
+  history-DKxQUTMm.js                          19.6        7      6.3
   browser-BYE00aQ2.js                          12.9      6.3      5.7
-  GenerationsRoute-D_0nqFJv.js                 13.9      5.3      4.8
+  GenerationsRoute-YUiKzDmD.js                 13.2      5.1      4.6
   traceability-Cev67ez4.css                    17.2      3.6      3.1
-  stageProgress-fTmRZFIZ.js                     8.3      3.5      3.2
-  RowActionButton-Bf4gfACo.js                     4      1.8      1.6
-  SettingsRoute-zUVukJ-F.js                     2.2      1.1        1
+  stageProgress-BvnWTu4b.js                     8.3      3.5      3.2
+  RowActionButton-hiYB6Hyf.js                   5.3      2.3        2
+  SettingsRoute-CDK73tQT.js                     2.2      1.1        1
 ● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
   saveBlob-Ch_XW-tm.js                          0.3      0.3      0.2
-  ExecutionRoute-B8s_Swy4.js                    0.3      0.2      0.2
-  ExecutionDetailRoute-B7ay-O5Q.js              0.3      0.2      0.2
-  HistoryRoute-vsYiDEc8.js                      0.2      0.2      0.1
+  ExecutionRoute-Dp09EZ9E.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-DH7Oj340.js              0.3      0.2      0.2
+  HistoryRoute-BbAVQsA-.js                      0.2      0.2      0.2
 
 TOTAL inicial: 4 archivos JS, 701.9 kB crudo / 218.9 kB gzip / 186.2 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
-Chunk diferido más pesado: traceability-RBcPENdj.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+Chunk diferido más pesado: traceability-BrwNbdPR.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
 
 Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
 
@@ -842,5 +847,8 @@ Con 12 documentos y 12 generaciones (8 terminadas y 4 en curso):
 5. **Vacío, error y carga:** botones deshabilitados con motivo en las tres vistas. ✔
 6. **390 px:** botones dentro de la pantalla y sin desborde de página (Resultados desbordaba 37 px en `main`;
    ya no). Consola sin errores. ✔
+
+Tras extraer `BulkActions` se repitió todo, y la cabecera quedó idéntica (posición, tamaño y colores) a 1280
+y 390 px.
 
 No se probó con 100 filas reales ni la descarga real del ZIP de Historial (solo que abre su diálogo).
