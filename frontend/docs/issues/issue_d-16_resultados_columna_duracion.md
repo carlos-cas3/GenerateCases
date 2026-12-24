@@ -1,12 +1,11 @@
 # Issue d-16 — Resultados: columna «Duración» en la tabla de generaciones
 
-> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`);
-> pendiente de revisión y cierre del responsable. Evidencia en §13.
-> **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
-> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
-> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
-> antes del merge, parte de esta rama. `main` no se toca.
+> **Estado:** ✅ implementado y cerrado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main`
+> `6c130b4`), PR #163; revisión OK del responsable. Evidencia en §13 y §13.4.
+> **Rama:** este .md y la implementación viven en `issue_d-15_d-16`, empujada a
+> `origin/issue_d-15_d-16` (PR #163 → `main`); la rama contiene d-16, d-15 y los ajustes de
+> revisión. El .md se redactó en `docs/issues-d-15-a-d-18` (PR #157); al mergear #163 queda la
+> versión de `main`.
 > **Numeración:** d-16. **NO consume** d-15, d-17 ni d-18 (redactados en esta misma tanda);
 > d-19 y d-20 ya están en `main`; el siguiente libre es d-21. Comprobado el 2026-12-23 en todas
 > las ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
@@ -602,3 +601,15 @@ con una **API simulada**, no contra el backend real. Queda para el responsable u
 5. **Anchos:** sin scroll interno a 1280, 1366, 1440 ni 1536 px. A 390 px la página desborda 37 px,
    igual que `main`. Sin tooltip en la celda. ✔
 6. **Consola:** sin errores. ✔
+
+### 13.4 Revisión y cierre
+
+- Revisión del agente (PR #163, 2026-12-23): diff de `08e5b86` contra §6 (solo archivos
+  permitidos; sin tocar «No se toca»); refs verificadas (`verify_refs.py` y
+  `verify_refs_basenames.py`, exit 0); lint, build, test, cobertura y presupuesto
+  reproducidos en copia fuera de OneDrive (672/672 tests en la rama, cobertura global
+  98.73/96.59/98.81/99.26, 218.9 kB gzip inicial). La columna, el formato y el orden se
+  revisaron en el árbol final.
+- Estado: ✅ cerrado; el ajuste de d-15 (`5140ca7`, `4b989f0`) no modifica esta columna.
+  Queda pendiente solo el merge de la PR #163, que hace el responsable; al mergear se
+  cierra #104.

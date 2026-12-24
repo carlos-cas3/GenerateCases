@@ -1,12 +1,11 @@
 # Issue d-15 — Tablas: «Seleccionar todo», «Descargar todo» y «Eliminar todo» (hasta las filas cargadas)
 
-> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`);
-> pendiente de revisión y cierre del responsable. Evidencia en §13.
-> **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
-> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
-> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
-> antes del merge, parte de esta rama. `main` no se toca.
+> **Estado:** ✅ implementado y cerrado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main`
+> `6c130b4`), PR #163; revisión y prueba del responsable OK. Evidencia en §13 y §13.4/§13.5.
+> **Rama:** este .md y la implementación viven en `issue_d-15_d-16`, empujada a
+> `origin/issue_d-15_d-16` (PR #163 → `main`); la rama contiene d-16, d-15 y los ajustes de
+> revisión. El .md se redactó en `docs/issues-d-15-a-d-18` (PR #157); al mergear #163 queda la
+> versión de `main`.
 > **Numeración:** d-15. **NO consume** d-16, d-17 ni d-18 (redactados en esta misma tanda para
 > los issues #104, #98 y #108); d-19 y d-20 ya están en `main`; el siguiente libre es d-21.
 > Comprobado el 2026-12-23 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
@@ -31,15 +30,19 @@
 > **D-3** los botones «Descargar todo (N)» y «Eliminar todo (N)» usan el mismo estilo del botón
 > «Actualizar» de Historial (`Button` `size="medium"` `variant="outlined"`, `startIcon`,
 > `minHeight 42`, `px 2.5`), en la zona derecha de la cabecera y de izquierda a derecha.
-> **Decisiones adicionales (2026-12-23):** **D-1 confirmada**: «todo» = filas filtradas
-> cargadas, todas las páginas, máximo 100 · **D-4** «Eliminar todo» en Historial omite las
-> generaciones en curso y elimina las demás; solo se deshabilita si todas están en curso ·
-> **D-5** los botones de lote van siempre visibles con filas; con N = 0 o con una operación en
-> curso quedan deshabilitados con Tooltip de motivo; con N = 1 se mantiene la ruta actual de
-> cada vista · **D-6** «Eliminar todo» en Resultados tolera fallos parciales (`allSettled`,
-> «Se eliminaron X de N», lista de fallidas y reintento) · **D-7** con filtros, marcar añade
-> solo lo filtrado sin perder lo seleccionado fuera del filtro, desmarcar quita solo lo
-> filtrado y «Limpiar selección» vacía todo.
+> **Decisiones adicionales (2026-12-23; revisadas el 2026-12-23):** **D-1 confirmada**: el
+> alcance máximo de la selección y de las acciones de lote son las filas cargadas, todas las
+> páginas, máximo 100 (sin paginar contra la API) · **D-4** «Eliminar todo» en Historial omite
+> las generaciones en curso y elimina las demás; solo se deshabilita si todas están en curso ·
+> **D-5** (ajustada en revisión) «Descargar todo (N)» y «Eliminar todo (N)» solo aparecen con 2
+> o más filas seleccionadas, con N = seleccionadas, y actúan sobre lo seleccionado (también lo
+> seleccionado fuera del filtro); con una operación en curso quedan deshabilitados con Tooltip
+> de motivo; con 1 seleccionada no aparecen (el icono de fila ya cubre esa función) · **D-6**
+> «Eliminar todo» en Resultados tolera fallos parciales (`allSettled`, «Se eliminaron X de N»,
+> lista de fallidas y reintento) · **D-7** con filtros, marcar añade solo lo filtrado sin
+> perder lo seleccionado fuera del filtro, desmarcar quita solo lo filtrado y «Limpiar
+> selección» vacía todo · **D-8** (revisión) «Limpiar selección» aparece desde 1 seleccionada
+> con el mismo estilo outlined de los botones de lote y sin texto de conteo de seleccionadas.
 > **Refresco 2026-12-23:** d-19 extrajo la selección y las acciones de fila a `shared/`
 > (`useIdSelection`, `selection.ts`, `RowActionButton`) y d-20 migró las tres tablas a la
 > `DataTable` compartida, que ya ofrece la columna de selección con checkbox de cabecera
@@ -54,9 +57,11 @@ generaciones** (`/generations`)— añadir:
 1. **Seleccionar todo / Deseleccionar todo** sobre el conjunto filtrado que la vista tiene
    cargado (todas sus páginas, como máximo 100 filas), con el checkbox de cabecera en
    tri-estado: al pulsarlo marca todo lo filtrado y, al volver a pulsarlo, lo desmarca (D-2).
-2. Botones explícitos **«Descargar todo (N)»** y **«Eliminar todo (N)»** en cada tarjeta, donde
-   `N` es el número de filas filtradas cargadas (D-1); abren los flujos y diálogos ya
-   existentes con ese conjunto como destino.
+2. Botones explícitos **«Descargar todo (N)»** y **«Eliminar todo (N)»** en cada tarjeta,
+   visibles solo con **2 o más filas seleccionadas** (D-5), donde `N` es el número de
+   seleccionadas; actúan sobre lo seleccionado (puede incluir filas fuera del filtro) y abren
+   los flujos y diálogos ya existentes con ese conjunto como destino. «Limpiar selección»
+   aparece desde 1 seleccionada con el mismo estilo outlined (D-8), sin texto de conteo.
 
 Hoy las tres tablas se pintan con la `DataTable` compartida
 (`frontend/src/shared/components/DataTable.tsx`), que ya trae la columna de selección con
@@ -188,13 +193,17 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
    configurando `selection.headerCheckbox` de `DataTable` (`checked`, `indeterminate`,
    `disabled`, `onChange`, `ariaLabel`); es el único control de selección masiva (D-2) y al
    pulsarlo selecciona o deselecciona esos ids.
-2. Las tres tarjetas muestran botones visibles **«Descargar todo (N)»** y **«Eliminar todo
-   (N)»** con `N` = filas filtradas cargadas; con `N = 0` quedan deshabilitados con un Tooltip
-   que lo explica. Al pulsarlos actúan sobre esas N filas por los flujos existentes (diálogo de
-   confirmación cuando corresponde, Snackbar de resultado, errores dentro del diálogo).
-3. En Documentos y Resultados, con filtros activos, «todo» = lo que queda tras los filtros
-   (se ve en la etiqueta N y en el diálogo); sin filtros, las 100 cargadas. En Historial de
-   generaciones igual sobre lo filtrado (hasta 100).
+2. Las tres tarjetas muestran botones **«Descargar todo (N)»** y **«Eliminar todo (N)»** solo
+   cuando hay **2 o más filas seleccionadas**, con `N` = seleccionadas; con una operación en
+   curso quedan deshabilitados con Tooltip de motivo y con 1 seleccionada no aparecen (queda el
+   icono de fila). Al pulsarlos actúan sobre lo seleccionado por los flujos existentes
+   (diálogo de confirmación cuando corresponde, Snackbar de resultado, errores dentro del
+   diálogo). «Limpiar selección» aparece desde 1 seleccionada con el mismo estilo outlined y sin
+   texto de conteo (D-8).
+3. La selección conserva lo marcado fuera del filtro (D-7): marcar la cabecera añade solo lo
+   filtrado y desmarcar quita solo lo filtrado. Los botones de lote actúan sobre toda la
+   selección (N = seleccionadas), incluidas las filas seleccionadas fuera del filtro; el tope
+   sigue siendo lo cargado (≤100).
 4. En Resultados, «Eliminar todo» tolera fallos parciales: si unas se borran y otras no, la
    vista lo informa («Se eliminaron X de N»), lista las fallidas y deja reintentarlas (D-6).
 5. En Historial, «Eliminar todo» omite las generaciones en curso y elimina las demás,
@@ -210,18 +219,18 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
 **Dentro**
 
 - `DocumentsTableCard`/`DocumentsPage`: `selection.headerCheckbox` pasa de «página» a «filtrado
-  cargado» (estado sobre `filtered`), sin control de texto adicional (D-2); botones de lote con
-  estilo D-3; cableado a `requestDownload`/`requestDelete` con `filtered`
-  (`DocumentsPage.tsx:122-178`).
+  cargado» (estado sobre `filtered`, D-2); botones de lote y «Limpiar selección» con estilo
+  D-3/D-8 (visibles según D-5); la cabecera usa `selected` y cablea
+  `requestDownload(selected)`/`requestDelete(selected)`.
 - `ExecutionHistoryTableCard`/`HistoryPage`/`useHistoryQuery`: añadir `headerCheckbox` al
-  `selection` de `DataTable`, botones de lote; exponer las filas filtradas completas desde
-  `useHistoryQuery`; cableado a `requestDownload`/`requestDelete`; «Eliminar todo» tolera
-  fallos parciales (D-6: `historyService.deleteExecutions` y `useExecutions.remove` pasan a
+  `selection` de `DataTable` y los controles de lote con estilo D-3/D-8; exponer las filas
+  filtradas completas desde `useHistoryQuery` para la cabecera; cableado a
+  `requestDownload(selected)`/`requestDelete(selected)`; «Eliminar todo» tolera fallos
+  parciales (D-6: `historyService.deleteExecutions` y `useExecutions.remove` pasan a
   `allSettled` devolviendo borradas y fallidas, y `confirmDelete` muestra el resultado parcial).
-- `GenerationListCard`/`GenerationsPage`: añadir `headerCheckbox` y botones de lote en
-  `ListHeader`; cableado a `onDownload`/`onDelete` con `results` (filtrado cargado,
-  `GenerationsPage.tsx:110`); «Eliminar todo» omite las generaciones en curso y actúa sobre el
-  resto (D-4).
+- `GenerationListCard`/`GenerationsPage`: añadir `headerCheckbox` y controles de lote en
+  `ListHeader` sobre `selected`; «Descargar todo» llama a `onDownload(selected)`; «Eliminar
+  todo» separa activas de terminadas en `selection.selected` y omite las activas (D-4).
 - Tests unitarios y de página de las tres vistas; actualizar los tests que citan el
   `aria-label` viejo del checkbox de Documentos:
   `DocumentsTableCard.test.tsx:68,132,233,247,253` y `DocumentsPage.test.tsx:210,442,538`.
@@ -263,20 +272,21 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
     selección (deja intactos los ids seleccionados que queden fuera del filtro actual);
   - si **no** lo están → añade a la selección todos los ids de `targetRows` (sin duplicar).
   - Estados visuales: marcado = todas; indeterminado = algunas (>0 y <N); vacío = ninguna.
-  - Con `targetRows` vacío el checkbox queda deshabilitado y los botones de lote también, con
-    motivo visible.
+  - Con `targetRows` vacío el checkbox queda deshabilitado; sin selección no hay controles de
+    lote ni «Limpiar selección».
   - «Limpiar selección» se conserva tal cual (vacía toda la selección, también lo que esté
     fuera del filtro).
-- **Botones de lote:** «Descargar todo (N)» y «Eliminar todo (N)» actúan sobre `targetRows`
-  (no sobre la selección parcial; para una selección parcial se siguen usando los iconos de
-  fila marcadas). N es `targetRows.length` y se muestra en el texto del botón y en el
-  `aria-label`; los diálogos ya muestran la cantidad/lista de destinos.
-- **Sin filtros activos:** `targetRows` = las filas cargadas (100 si el backend tiene más;
-  todas las que haya si tiene menos).
-- **Descarga con 1 sola fila:** se reutiliza el comportamiento actual de cada vista (en
-  Documentos/Resultados, descarga directa sin diálogo; en Historial, `GenerationDownloadDialog`
-  ya se abre también para 1). El botón se mantiene visible como «Descargar todo (1)» para no
-  cambiar de golpe la affordance (D-5); la ruta de descarga es la actual.
+- **Botones de lote:** «Descargar todo (N)» y «Eliminar todo (N)» aparecen solo con 2 o más
+  filas seleccionadas (D-5); `N` = `selection.selected.length` y se muestra en el texto del
+  botón; actúan sobre toda la selección (también lo seleccionado fuera del filtro actual). Con
+  una operación en curso quedan deshabilitados con Tooltip de motivo. Los diálogos ya muestran
+  la cantidad/lista de destinos.
+- **Sin filtros activos:** `targetRows` (filas cargadas, 100 si el backend tiene más) sigue
+  siendo la referencia del checkbox de cabecera; la selección puede marcar todas con él.
+- **Con 1 sola fila seleccionada:** no aparecen los botones de lote; se mantiene la ruta actual
+  por el icono de fila (en Documentos/Resultados descarga directa sin diálogo; en Historial,
+  `GenerationDownloadDialog` se abre también para 1). «Limpiar selección» aparece desde 1
+  seleccionada con el estilo outlined de D-8 y sin conteo.
 
 ### 5.2 Dónde se pintan los controles (sobre la base compartida)
 
@@ -297,45 +307,34 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
   - Historial: añadir `headerCheckbox` al `selection` (`GenerationListCard.tsx:414-418`) con el
     mismo par de `ariaLabel` («Seleccionar todas las generaciones» / «Deseleccionar todas las
     generaciones») y los mismos estados.
-- **Botones de lote (D-3):** «Descargar todo (N)» y «Eliminar todo (N)» en la zona derecha de
-  la cabecera que ya muestra «N seleccionados · Limpiar selección» (Documentos
-  `DocumentsTableCard.tsx:264-275`; Resultados `ExecutionHistoryTableCard.tsx:244-264`;
-  Historial dentro de `ListHeader`, `GenerationListCard.tsx:198-261`, conservando «Actualizar»
-  como último botón `:241-257`), o en una barra propia encima de la tabla si el ancho aprieta.
-  Deben quedar siempre alcanzables cuando hay filas (`targetRows.length > 0`), no solo cuando
-  ya hay selección; el contador de selección sigue apareciendo solo con selección > 0.
-  Estilo: el mismo del botón «Actualizar» de Historial (`GenerationListCard.tsx:241-257`):
-  `Button` de MUI `size="medium"` `variant="outlined"`, con `startIcon` y
-  `sx={{ minHeight: 42, px: 2.5 }}`; `FileDownloadOutlinedIcon` para Descargar (color `primary`)
-  y `DeleteOutlineRoundedIcon` para Eliminar (color `error`), importados por ruta. Orden de
-  izquierda a derecha en la fila: si hay selección, contador + «Limpiar selección»; luego
-  `[Descargar todo (N)]` y `[Eliminar todo (N)]` (y «Actualizar» al final en Historial). En
-  móvil envuelven en varias líneas sin desbordar (mismo patrón que `ListHeader`,
-  `GenerationListCard.tsx:208-229`).
-- **Visibilidad y estados (D-5):** los botones de lote se muestran siempre que haya filas
-  (`targetRows.length > 0`), también con selección vacía; el contador de selección sigue
-  apareciendo solo con selección > 0. Con `N = 0` o con una descarga/borrado en curso quedan
-  deshabilitados con Tooltip que lo explica («No hay filas para descargar» / «No hay filas para
-  eliminar»; «Hay una descarga en curso» / «Hay una eliminación en curso»). Con `N = 1` se
-  mantiene la ruta actual de cada vista (descarga directa en Documentos/Resultados; diálogo en
-  Historial). Excepción de Historial: «Eliminar todo» no se deshabilita por haber generaciones
-  en curso (las omite, D-4); solo se deshabilita si **todas** las filtradas están en curso, con
-  Tooltip «Todas las generaciones están en curso».
+- **Botones de lote y «Limpiar selección» (D-3, D-5, D-8):** en la zona derecha de la cabecera
+  (Documentos, Resultados; en Historial dentro de `ListHeader`, conservando «Actualizar» como
+  último botón). Estilo igual al del botón «Actualizar»: `Button` MUI `size="medium"`
+  `variant="outlined"`, `startIcon` en Descargar/Eliminar y `sx={{ minHeight: 42, px: 2.5 }}`;
+  `FileDownloadOutlinedIcon` (color `primary`), `DeleteOutlineRoundedIcon` (color `error`) y
+  «Limpiar selección» con el mismo botón outlined medium, sin texto de conteo ni icono. Orden
+  de izquierda a derecha: `[Limpiar selección]` (si hay ≥1 seleccionada), `[Descargar todo
+  (N)]`, `[Eliminar todo (N)]` (ambos solo si hay ≥2 seleccionadas) y «Actualizar» al final en
+  Historial. En móvil envuelven en varias líneas sin desbordar.
+- **Visibilidad y estados (D-5):** los botones de lote no se renderizan con 0 o 1 seleccionada;
+  con 2+ aparecen con `N` = seleccionadas. Durante una descarga/borrado en curso quedan
+  deshabilitados con Tooltip de motivo («Hay una descarga en curso» / «Hay una eliminación en
+  curso»). Excepción de Historial: «Eliminar todo» omite las seleccionadas en curso (D-4) y
+  solo se deshabilita si **todas** las seleccionadas están en curso, con Tooltip «Todas las
+  generaciones están en curso».
 
 ### 5.3 Cableado por vista
 
 - **Documentos** (`DocumentsPage`): usar `selection.toggleMany(filtered.map(d => d.id), select)`
   (`DocumentsPage.tsx:92-95`; `useIdSelection.ts:29-33`) en `onToggleAll` sobre `filtered`
-  (sustituye al actual `togglePage` de página); pasar a la card `onToggleAll` y el estado de
-  selección sobre `targetRows` (p. ej. `filteredIds` + `selected`, o
-  `selectedInFiltered`/`allFilteredSelected`). «Descargar todo» llama a `requestDownload(filtered)`
-  (ZIP actual secuencial con hasta 100 archivos, `useDocumentDownload.ts:46-80`); «Eliminar
-  todo» llama a `requestDelete(filtered)` (diálogo actual; `removeDocuments` ya tolera fallos
-  parciales 409).
+  (sustituye al actual `togglePage` de página); pasar a la card `onToggleAll` y la selección
+  (`selected`); los botones de lote de la card llaman a `requestDownload(selected)` (ZIP actual
+  secuencial con hasta 100 archivos, `useDocumentDownload.ts:46-80`) y a
+  `requestDelete(selected)` (diálogo actual; `removeDocuments` ya tolera fallos parciales 409).
 - **Resultados** (`HistoryPage`): extender `useHistoryQuery` para devolver las filas filtradas
   ordenadas (`sorted`, `useHistoryQuery.ts:28-35`, p. ej. como `filteredRows` en el return
-  `:68-81`), pasar `onToggleAll` y el estado de selección sobre `filteredRows` a la card y
-  cablear `requestDownload(filteredRows)` y `requestDelete(filteredRows)`. La descarga es hoy
+  `:68-81`) para el checkbox de cabecera; pasar `onToggleAll` y la selección a la card y
+  cablear los botones de lote a `requestDownload(selected)` y `requestDelete(selected)`. La descarga es hoy
   el mock (`historyService.ts:37-44`): con N destinos abre `ConfirmDownloadDialog`
   (`HistoryPage.tsx:63-75`) y genera el `.txt` simulado; dejarlo así y anotarlo. Para
   «Eliminar todo» (D-6): hoy `historyService.deleteExecutions` usa `Promise.all`
@@ -346,18 +345,19 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
   `GenerationsPage` (`deleteGenerations`, `partialDeleteMessage`, `:70-81,84-95`): mensaje «Se
   eliminaron X de N», lista de fallidas y el diálogo las conserva para reintentar; si no hubo
   fallos, cierra y (opcional) confirma como hasta ahora.
-- **Historial de generaciones** (`GenerationsPage`): usar `results` (`GenerationsPage.tsx:110`)
-  como `targetRows`; «Descargar todo» llama a `onDownload(results)` (abre
-  `GenerationDownloadDialog`, `:244-247`). «Eliminar todo» (D-4) separa las activas de las
-  demás con `isActiveStatus` / `isCancelling` (`generationMappers.ts:130-136`; activas = en
-  cola o en ejecución, incluida «Cancelando…»): las activas se omiten (no se piden borrados
-  por ellas) y se llama a `onDelete(eliminables)` → `requestDelete` (`:130-134`), diálogo y
-  `deleteGenerations` (`:70-81`, con fallos parciales por 409). Si hay mezcla, el Tooltip del
-  botón dice «Se eliminarán las M terminadas; se omitirán las A en curso», el diálogo lista
-  solo las M eliminables y, al terminar, el Snackbar añade «A en curso no se eliminaron.» (con
-  singular/plural y M según lo borrado; p. ej. «9 generaciones eliminadas. 3 en curso no se
-  eliminaron.»). Si todas las filtradas están en curso, «Eliminar todo» queda deshabilitado con
-  Tooltip «Todas las generaciones están en curso». Los iconos de fila conservan su regla actual
+- **Historial de generaciones** (`GenerationsPage`): `results` (`GenerationsPage.tsx:110`) sigue
+  siendo `targetRows` para el checkbox de cabecera y la paginación; «Descargar todo» llama a
+  `onDownload(selected)` (abre `GenerationDownloadDialog`, `:244-247`). «Eliminar todo» (D-4)
+  separa las activas de las demás en `selection.selected` con `isActiveStatus` / `isCancelling`
+  (`generationMappers.ts:130-136`; activas = en cola o en ejecución, incluida «Cancelando…»):
+  las activas se omiten (no se piden borrados por ellas) y se llama a
+  `requestDelete(eliminables)` (`:130-134`), diálogo y `deleteGenerations` (`:70-81`, con
+  fallos parciales por 409). Si hay mezcla, el Tooltip del botón dice «Se eliminarán las M
+  terminadas; se omitirán las A en curso», el diálogo lista solo las M eliminables y, al
+  terminar, el Snackbar añade «A en curso no se eliminaron.» (con singular/plural y M según lo
+  borrado; p. ej. «9 generaciones eliminadas. 3 en curso no se eliminaron.»). Si todas las
+  seleccionadas están en curso, «Eliminar todo» queda deshabilitado con Tooltip «Todas las
+  generaciones están en curso». Los iconos de fila conservan su regla actual
   (`deleteBlockedReason`, `GenerationListCard.tsx:115-120`).
 - **Selección fuera del filtro:** mantener la selección existente al cambiar filtros (ya es
   el comportamiento actual con `useIdSelection`: `DocumentsPage.tsx:84-95`,
@@ -372,25 +372,26 @@ Refs verificadas sobre `main` `8810ebc` el 2026-12-23 (con d-19 y d-20 ya integr
 | D-2 | El único control de selección masiva es el checkbox de cabecera de `DataTable` en las tres tablas (selecciona todo lo filtrado cargado y permite deseleccionarlo); no se añade botón de texto «Seleccionar todo (N)». | Cerrada (responsable, 2026-12-23) |
 | D-3 | Botones «Descargar todo (N)» y «Eliminar todo (N)» con el estilo del botón «Actualizar» de Historial (`size="medium"`, `variant="outlined"`, `startIcon`, `minHeight 42`, `px 2.5`), en la zona derecha de la cabecera y de izquierda a derecha; Descargar en color primario e Eliminar en color error. | Cerrada (responsable, 2026-12-23) |
 | D-4 | En Historial, «Eliminar todo» omite las generaciones en curso y elimina las terminadas (informa cuántas se omitieron); solo se deshabilita si todas las filtradas están en curso. | Cerrada (responsable, 2026-12-23) |
-| D-5 | Botones de lote siempre visibles con filas; con N = 0 o con operación en curso, deshabilitados con Tooltip de motivo; con N = 1 se mantiene la ruta actual de cada vista. | Cerrada (responsable, 2026-12-23) |
+| D-5 | «Descargar todo (N)» y «Eliminar todo (N)» solo aparecen con 2 o más filas seleccionadas; N = seleccionadas y actúan sobre lo seleccionado (también fuera del filtro). Con una operación en curso quedan deshabilitados con Tooltip de motivo; con 1 seleccionada no aparecen (el icono de fila ya cubre la función). | Cerrada (responsable, 2026-12-23; ajustada en revisión) |
 | D-6 | En Resultados, «Eliminar todo» tolera fallos parciales (`allSettled`, «Se eliminaron X de N», lista de fallidas y reintento en el diálogo). | Cerrada (responsable, 2026-12-23) |
 | D-7 | Semántica con filtros: marcar añade solo lo filtrado sin duplicar y sin perder lo marcado fuera del filtro; desmarcar quita solo lo filtrado; «Limpiar selección» vacía todo. | Cerrada (responsable, 2026-12-23) |
+| D-8 | «Limpiar selección» aparece desde 1 seleccionada, con el mismo estilo outlined medium que los botones de lote y sin texto de conteo de seleccionadas. | Cerrada (responsable, 2026-12-23; revisión) |
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
-| 1 | `frontend/src/features/documents/pages/DocumentsPage.tsx` | `onToggleAll` sobre `filtered` con `selection.toggleMany` (`:92-95`); estado/callbacks de `targetRows` a la card; cableado de Descargar/Eliminar todo a los handlers actuales (`:122-178`). |
-| 2 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | `selection.headerCheckbox` global (tri-estado sobre `filtered`, aria nuevo, `:310-321`); botones «Descargar todo (N)» / «Eliminar todo (N)» con estilo D-3 en `headerAction` (`:264-275`); props de estado global (deja de usar `onTogglePage` para la cabecera). Sin botón de texto de selección (D-2). |
+| 1 | `frontend/src/features/documents/pages/DocumentsPage.tsx` | `onToggleAll` sobre `filtered` con `selection.toggleMany` (`:92-95`); `onToggleAll` y `selected` a la card; botones de lote cableados a `requestDownload(selected)`/`requestDelete(selected)`. |
+| 2 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | `selection.headerCheckbox` global (tri-estado sobre `filtered`, aria nuevo); controles de lote con `BulkActions` sobre `selected` (D-5, D-8); props de estado global (deja de usar `onTogglePage`). Sin botón de texto de selección (D-2). |
 | 3 | `frontend/src/features/documents/components/DocumentsTableCard.test.tsx` y `frontend/src/features/documents/pages/DocumentsPage.test.tsx` | Actualizar expectativas del aria-label viejo («de la página» → global: `DocumentsTableCard.test.tsx:68,132,233,247,253`; `DocumentsPage.test.tsx:210,442,538`) y tests de selección/acciones de lote. |
 | 4 | `frontend/src/features/history/hooks/useHistoryQuery.ts` | Devolver las filas filtradas/ordenadas completas (`sorted`, `:28-35`, p. ej. `filteredRows`) además de `rows` y `totalCount` (`:68-81`). |
 | 5 | `frontend/src/features/history/services/historyService.ts` | D-6: `deleteExecutions` (`:27-34`) pasa de `Promise.all` a `Promise.allSettled` y devuelve las borradas y las fallidas (sin lanzar por un fallo parcial). |
 | 6 | `frontend/src/features/history/hooks/useExecutions.ts` | D-6: `remove` (`:25-33`) usa el resultado parcial de `deleteExecutions`: actualiza la lista solo con las borradas y devuelve `{ deletedIds, failures }` para que la página informe y reintente. |
-| 7 | `frontend/src/features/history/pages/HistoryPage.tsx` | `onToggleAll` sobre `filteredRows` con `selection.toggleMany` (hoy `:29,153-155` solo pasan `onToggleSelect`/`onClearSelection`); cablear botones de lote a `requestDownload`/`requestDelete` (`:63-100`); `confirmDelete` (`:77-100`) maneja el resultado parcial de D-6 («Se eliminaron X de N», deja las fallidas en el diálogo). |
-| 8 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | `headerCheckbox` en `selection` (`:296-300`), botones de lote con estilo D-3 en `headerAction` (`:244-264`) y textos/aria; mantiene iconos por fila (`:171-212`) y su `DataTable` (`:287-321`). |
+| 7 | `frontend/src/features/history/pages/HistoryPage.tsx` | `onToggleAll` sobre `filteredRows` con `selection.toggleMany`; controles de lote cableados a `requestDownload(selected)`/`requestDelete(selected)`; `confirmDelete` maneja el resultado parcial de D-6 («Se eliminaron X de N», deja las fallidas en el diálogo). |
+| 8 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | `headerCheckbox` en `selection`, controles de lote con `BulkActions` sobre `selected` (D-3/D-5/D-8) y textos/aria; mantiene iconos por fila y su `DataTable`. |
 | 9 | `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx`, `frontend/src/features/history/pages/HistoryPage.test.tsx`, `frontend/src/features/history/hooks/useHistoryQuery.test.ts`, `frontend/src/features/history/services/historyService.test.ts` y `frontend/src/features/history/hooks/useExecutions.test.ts` | Tests nuevos de checkbox global, botones, destinos y filtros; ampliar los de `deleteExecutions`/`remove` a fallo parcial (`:59-` de `historyService.test.ts`, `:43-57` de `useExecutions.test.ts`) y el de la página con fallo parcial. |
-| 10 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | `onToggleAll` sobre `results` con `selection.toggleMany` (`:110,116`); cableado de «Descargar todo»/«Eliminar todo» a `onDownload`/`requestDelete` (`:130-134,244-252`); «Eliminar todo» filtra las activas con `isActiveStatus` y llama a `requestDelete` solo con las terminadas (D-4). |
-| 11 | `frontend/src/features/generation/components/GenerationListCard.tsx` | `headerCheckbox` en `selection` (`:414-418`) y botones de lote con estilo D-3 en `ListHeader` (`:198-261`); «Eliminar todo» con el Tooltip de D-4 (mezcla o todas en curso); conserva bloqueo por activas (`:115-120`) y acciones de fila (`:291-345`). |
+| 10 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | `onToggleAll` sobre `results` con `selection.toggleMany`; «Descargar todo»/«Eliminar todo» sobre `selection.selected` (`onDownload(selected)`/`requestDelete`), con «Eliminar todo» filtrando las activas con `isActiveStatus` (D-4). |
+| 11 | `frontend/src/features/generation/components/GenerationListCard.tsx` | `headerCheckbox` en `selection` y controles de lote con `BulkActions` sobre `selected` (D-3/D-5/D-8) en `ListHeader`; «Eliminar todo» con el Tooltip de D-4 (mezcla o todas en curso); conserva bloqueo por activas (`:115-120`) y acciones de fila (`:291-345`). |
 | 12 | `frontend/src/features/generation/components/GenerationListCard.test.tsx` y `frontend/src/features/generation/pages/GenerationsPage.test.tsx` | Tests nuevos de selección global, botones de lote, destinos y D-4 (mezcla activas/terminadas, todas activas, Tooltip y Snackbar). |
 | 13 | `frontend/docs/issues/issue_d-15_tablas_seleccionar_descargar_eliminar_todo.md` | Este issue (actualización en sitio por quien implementa). |
 
@@ -436,27 +437,37 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 - **Documentos** (`DocumentsTableCard.test.tsx`, `DocumentsPage.test.tsx`):
   - Con 2 páginas de filas filtradas (p. ej. 12 documentos, pageSize 5): el checkbox de
-    cabecera está vacío; al pulsarlo selecciona los 12 (no solo los 5 de la página) y el
-    contador dice 12; vuelve a pulsarlo y quedan 0; estado indeterminado con selección
-    parcial; sin filas o cargando queda deshabilitado.
+    cabecera está vacío; al pulsarlo selecciona los 12 (no solo los 5 de la página) y con
+    2+ seleccionadas aparecen «Descargar todo (12)» y «Limpiar selección» (sin texto de
+    conteo); vuelve a pulsarlo y quedan 0 (sin controles de lote); estado indeterminado con
+    selección parcial; sin filas, cargando o con error queda deshabilitado y sin selección no
+    hay controles de lote.
   - Con filtro por nombre/tipo activo, marcar el checkbox de cabecera selecciona solo las
     filas filtradas cargadas; los ids seleccionados antes fuera del filtro no se pierden
     (coherente con la sección 5.1); `aria-label` ya no dice «de la página».
-  - «Descargar todo (N)» con N ≥ 2 abre `ConfirmDownloadDocumentsDialog` con esos N destinos y
-    confirma llamando a la descarga; con N = 1 sigue la ruta directa; con `N = 0` queda
-    deshabilitado con Tooltip.
-  - «Eliminar todo (N)» abre `ConfirmDeleteDocumentDialog` con N destinos; confirmar llama a
-    `removeDocuments` con los ids filtrados (mock de servicio) y el Snackbar muestra el
-    resultado; un 409 parcial mantiene el diálogo con los fallidos.
-  - Los iconos de fila siguen actuando sobre la selección (test existente de destinos).
+  - Con 1 seleccionada solo aparece «Limpiar selección» (estilo outlined medium, sin conteo) y
+    no aparecen los botones de lote; la fila mantiene su icono de descarga directa.
+  - «Descargar todo (N)» con N ≥ 2 seleccionadas abre `ConfirmDownloadDocumentsDialog` con
+    esos N destinos y confirma llamando a la descarga.
+  - «Eliminar todo (N)» con N ≥ 2 seleccionadas abre `ConfirmDeleteDocumentDialog` con N
+    destinos; confirmar llama a `removeDocuments` con los ids seleccionados (mock de
+    servicio) y el Snackbar muestra el resultado; un 409 parcial mantiene el diálogo con los
+    fallidos.
+  - Durante una operación en curso los botones de lote quedan deshabilitados con Tooltip de
+    motivo. Los iconos de fila siguen actuando sobre la selección (test existente de
+    destinos).
 - **Resultados** (`ExecutionHistoryTableCard.test.tsx`, `HistoryPage.test.tsx`,
   `useHistoryQuery.test.ts`):
   - `useHistoryQuery` devuelve las filas filtradas completas (todas las páginas) además de la
     página.
   - Checkbox de cabecera tri-estado con 2 páginas y filtros; seleccionar todo marca todos los
     ids filtrados; deseleccionar deja intactos los ids fuera del filtro.
-  - «Descargar todo (N)» con N ≥ 2 abre `ConfirmDownloadDialog` y llama a la descarga con
-    todos los ids filtrados (el servicio sigue siendo el mock); con 1 es directo.
+  - Con 2+ seleccionadas aparecen «Descargar todo (N)» y «Eliminar todo (N)» y actúan sobre
+    lo seleccionado (aunque venga de fuera del filtro); con 1 seleccionada solo aparece
+    «Limpiar selección» y la fila mantiene su icono de descarga directa; sin selección no hay
+    controles de lote.
+  - «Descargar todo (N)» abre `ConfirmDownloadDialog` y llama a la descarga con lo
+    seleccionado (el servicio sigue siendo el mock).
   - «Eliminar todo (N)» abre `ConfirmDeleteDialog` con N destinos y llama a `remove` con esos
     ids; con fallo parcial (D-6): `historyService.deleteExecutions`/`useExecutions.remove` no
     rechazan el conjunto, el diálogo queda con las fallidas y muestra «Se eliminaron X de N»
@@ -466,14 +477,15 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
     (`historyService.test.ts`, `useExecutions.test.ts`).
 - **Historial de generaciones** (`GenerationListCard.test.tsx`, `GenerationsPage.test.tsx`):
   - Checkbox de cabecera sobre `results` filtrado (no solo `rows`), con estados y textos.
-  - «Descargar todo (N)» llama a `onDownload` con las N generaciones filtradas (abre
-    `GenerationDownloadDialog`).
-  - «Eliminar todo (N)» (D-4): con M terminadas y A activas llama a `requestDelete` solo con
-    las M (no intenta las activas), el diálogo lista M, el Tooltip avisa «Se eliminarán las M
-    terminadas; se omitirán las A en curso» y el Snackbar añade «A en curso no se eliminaron.»;
-    con todas activas el botón queda deshabilitado con Tooltip «Todas las generaciones están en
-    curso»; si falla alguna de las M, el diálogo las conserva para reintentar (mismo camino
-    que `deleteGenerations`).
+  - Con 1 seleccionada solo aparece «Limpiar selección»; con 2+ seleccionadas aparecen
+    «Descargar todo (N)» y «Eliminar todo (N)» y actúan sobre lo seleccionado.
+  - «Descargar todo (N)» llama a `onDownload(selected)` (abre `GenerationDownloadDialog`).
+  - «Eliminar todo (N)» (D-4): con M terminadas y A activas seleccionadas llama a
+    `requestDelete` solo con las M (no intenta las activas), el diálogo lista M, el Tooltip
+    avisa «Se eliminarán las M terminadas; se omitirán las A en curso» y el Snackbar añade
+    «A en curso no se eliminaron.»; con todas activas seleccionadas el botón queda
+    deshabilitado con Tooltip «Todas las generaciones están en curso»; si falla alguna de las
+    M, el diálogo las conserva para reintentar (mismo camino que `deleteGenerations`).
   - Los iconos por fila y el bloqueo con activas siguen como antes (`deleteBlockedReason`).
 - **Cobertura:** los archivos tocados deben mantener los umbrales de `vitest.config.ts:22-27`
   (hoy 95/90/95/95). `DataTable.test.tsx:112-160` ya cubre `headerCheckbox` (checked,
@@ -482,25 +494,28 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ### 7.2 Checklist manual (navegador)
 
-1. Documentos con > 10 documentos: el checkbox de cabecera selecciona todos los cargados
-   (todas las páginas) y el contador coincide; pulsarlo otra vez deselecciona; con selección
-   parcial se ve indeterminado.
+1. Documentos con > 10 documentos: sin selección no hay controles de lote; al marcar 1 solo
+   aparece «Limpiar selección»; el checkbox de cabecera selecciona todos los cargados (todas
+   las páginas) y con 2+ aparecen «Descargar todo (N)»/«Eliminar todo (N)» con N = seleccionadas;
+   pulsarlo otra vez deselecciona; con selección parcial se ve indeterminado.
 2. Documentos: filtrar por nombre/tipo, comprobar que el checkbox de cabecera marca las
-   filtradas y que «Descargar todo (N)»/«Eliminar todo (N)» muestran N = filtradas; sin filtros,
-   N = lo cargado (100 si los hay). «Eliminar todo» con un documento con generaciones muestra
-   el 409 en el diálogo y conserva el resto.
+   filtradas y que los botones de lote toman N = seleccionadas (incluidas las seleccionadas
+   fuera del filtro). «Eliminar todo» con un documento con generaciones muestra el 409 en el
+   diálogo y conserva el resto.
 3. Resultados: checkbox de cabecera y botones de lote con filtros de estado/texto/clustering;
-   «Descargar todo» con N ≥ 2 abre el diálogo de descarga (simulada) y con N = 1 descarga
-   directa; «Eliminar todo» pide confirmación y borra los seleccionados; con una generación
-   activa entre lo filtrado se produce fallo parcial y se muestra «Se eliminaron X de N» con
-   las fallidas en el diálogo para reintentar (D-6).
-4. Historial de generaciones: checkbox de cabecera sobre lo filtrado; «Descargar todo» abre
-   el diálogo y descarga el ZIP; «Eliminar todo» con mezcla de terminadas y activas elimina
-   solo las terminadas y avisa cuántas en curso se omitieron; con todas activas el botón queda
-   deshabilitado con su Tooltip (D-4); los iconos de fila mantienen su comportamiento.
-5. En las tres vistas: «Limpiar selección» limpia todo; cambiar de página o filtro conserva la
-   selección fuera del filtro; con lista vacía o error los controles no rompen; móvil 390 px
-   sin desbordes; consola sin errores.
+   «Descargar todo» con 2+ seleccionadas abre el diálogo de descarga (simulada); con 1
+   seleccionada no aparece y se usa el icono de la fila; «Eliminar todo» pide confirmación y
+   borra los seleccionados; con una generación activa entre lo seleccionado se produce fallo
+   parcial y se muestra «Se eliminaron X de N» con las fallidas en el diálogo para reintentar
+   (D-6).
+4. Historial de generaciones: checkbox de cabecera sobre lo filtrado; «Descargar todo» con 2+
+   seleccionadas abre el diálogo y descarga el ZIP; «Eliminar todo» con mezcla de terminadas y
+   activas elimina solo las terminadas y avisa cuántas en curso se omitieron; con todas activas
+   el botón queda deshabilitado con su Tooltip (D-4); los iconos de fila mantienen su
+   comportamiento.
+5. En las tres vistas: «Limpiar selección» (outlined, sin conteo) aparece desde 1 seleccionada
+   y limpia todo; cambiar de página o filtro conserva la selección fuera del filtro; con lista
+   vacía o error los controles no rompen; móvil 390 px sin desbordes; consola sin errores.
 6. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
    `npm run perf:check` en verde; anotar el tamaño de la carga inicial.
 
@@ -530,10 +545,10 @@ Sin decisiones abiertas: todas quedaron fijadas en §5.4 (D-1 a D-7, responsable
   (`GenerationListCard.tsx:213-215`) lo acotan; documentar en §13 y no añadir una paginación
   silenciosa. Para Resultados no hay hoy aviso de >100: si el backend tiene más de 100
   generaciones, N será 100; añadir el mismo aviso en Resultados queda para otro issue.
-- **Acción destructiva masiva accidental:** «Eliminar todo (N)» con filtros vacíos apunta a
-  100 filas. Mitigación: confirmación existente con cantidad y lista (diálogos), etiqueta con
-  N, y no reutilizar el botón como borrado sin diálogo. No convertir «Limpiar selección» en
-  eliminar.
+- **Acción destructiva masiva accidental:** «Eliminar todo (N)» aparece solo con 2+
+  seleccionadas y apunta a esas N (pueden incluir seleccionadas fuera del filtro). Mitigación:
+  confirmación existente con cantidad y lista (diálogos), etiqueta con N, y no reutilizar el
+  botón como borrado sin diálogo. No convertir «Limpiar selección» en eliminar.
 - **Descarga de 100 archivos en Documentos:** 100 `GET` secuenciales + ZIP en cliente (hoy
   `useDocumentDownload` ya secuencia y arma el ZIP); puede tardar y fallar a medias; se
   mantiene el resultado actual (ZIP con los que llegaron + aviso de fallidos) y la guarda de
@@ -561,10 +576,12 @@ Sin decisiones abiertas: todas quedaron fijadas en §5.4 (D-1 a D-7, responsable
       de decir «de la página». Marcar añade todo lo filtrado sin duplicar y desmarcar quita
       solo lo filtrado (lo seleccionado fuera del filtro no se pierde); «Limpiar selección»
       sigue vaciando todo (§5.1).
-- [x] Botones «Descargar todo (N)» y «Eliminar todo (N)» en las tres tablas, con el estilo del
-      botón «Actualizar» de Historial y a la derecha de la cabecera (D-3); actúan sobre las
-      N filas filtradas cargadas (D-1), con diálogo/confirmación y Snackbar/errores de los
-      flujos existentes; deshabilitados con motivo cuando no aplican.
+- [x] Botones «Descargar todo (N)» y «Eliminar todo (N)» solo con 2+ seleccionadas (D-5),
+      con el estilo del botón «Actualizar» y a la derecha de la cabecera (D-3); actúan sobre
+      lo seleccionado con N = seleccionadas, con diálogo/confirmación y Snackbar/errores de
+      los flujos existentes; deshabilitados con motivo durante una operación en curso.
+- [x] «Limpiar selección» visible desde 1 seleccionada, con el mismo estilo outlined medium
+      (D-8), sin texto de conteo; limpia toda la selección y oculta los controles de lote.
 - [x] Documentos: «Descargar todo» usa `useDocumentDownload` (ZIP cliente); «Eliminar todo»
       usa `removeDocuments` (allSettled, 409 visibles). Resultados: descarga por el flujo
       simulado actual; «Eliminar todo» tolera fallos parciales (D-6). Historial: descarga real;
@@ -606,8 +623,8 @@ Sin decisiones abiertas: todas quedaron fijadas en §5.4 (D-1 a D-7, responsable
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`).
-Pendiente de revisión y cierre del responsable.
+**Estado:** ✅ cerrado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`, PR #163)
+tras revisión y prueba del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -621,12 +638,17 @@ Pendiente de revisión y cierre del responsable.
   `ConfirmDeleteDialog` no respeta saltos de línea y está en «No se toca».
 - **«Descargar todo» en Historial** no tiene estado «en curso»: la descarga ocurre dentro de su diálogo
   modal, que ya tapa la tabla.
-- Cargando o con error los botones muestran «(0)» y quedan deshabilitados con su motivo.
+- Cargando o con error el checkbox de cabecera queda deshabilitado; sin selección no hay
+  controles de lote ni «Limpiar selección».
 - Tests existentes ajustados: los que citaban «de la página» y los que contaban todos los checkboxes.
 - **Excepción a §6 y §10, autorizada antes de hacerla:** se añade `shared/components/BulkActions.tsx` con
   su test. La primera versión repetía los botones y la cabecera en las tres tarjetas y SonarCloud
   rechazó la PR #163 por duplicación (10.5 %, máximo 3 %). Las piezas de d-19 y d-20 no se tocaron.
-- Sin dependencias nuevas ni otros cambios fuera de §6.
+- **Ajustes pedidos en revisión (responsable, 2026-12-23; commits `5140ca7` y `4b989f0`, ver
+  §13.4):** D-5 reescrita (botones de lote solo con 2+ seleccionadas, N = seleccionadas y
+  actúan sobre lo seleccionado), D-8 nueva («Limpiar selección» mismo estilo outlined, sin
+  texto de conteo, desde 1 seleccionada) y vacío de Documentos sin el botón «Ir a Nueva
+  generación». Sin dependencias nuevas ni otros cambios fuera de §6/§10.
 
 ### 13.2 Evidencia de pruebas
 
@@ -852,3 +874,62 @@ Tras extraer `BulkActions` se repitió todo, y la cabecera quedó idéntica (pos
 y 390 px.
 
 No se probó con 100 filas reales ni la descarga real del ZIP de Historial (solo que abre su diálogo).
+
+### 13.4 Ajustes de revisión y evidencia final
+
+**Ajuste 1 (commit `5140ca7`, 2026-12-23): acciones de lote solo con selección múltiple**
+- **D-5 reescrita:** «Descargar todo (N)» y «Eliminar todo (N)» solo aparecen con 2 o más filas
+  seleccionadas; N = seleccionadas y actúan sobre lo seleccionado (incluido lo seleccionado
+  fuera del filtro actual). Con una operación en curso quedan deshabilitados con Tooltip de
+  motivo; con 1 seleccionada no aparecen (el icono de fila ya cumple la descarga/borrado).
+- **D-8 nueva:** «Limpiar selección» aparece desde 1 seleccionada, con el mismo estilo outlined
+  medium que los botones de lote (minHeight 42, px 2.5), sin texto de conteo.
+- `BulkActions` pasa a recibir solo `selectedCount` y los handlers; se elimina el texto del
+  contador de seleccionadas y las ramas N = 0/N = 1 de los botones. Los cables de las tres
+  vistas actúan sobre `selected`; en Historial «Eliminar todo» filtra activas de
+  `selection.selected` (D-4). Tests ajustados y ampliados en las tres tarjetas/páginas y en
+  `BulkActions.test.tsx`.
+
+**Ajuste 2 (commit `4b989f0`, 2026-12-23): vacío de Documentos sin «Ir a Nueva generación»**
+- Con `loadedCount === 0` la vista muestra solo «Aún no hay documentos subidos.»; se retira el
+  botón y la prop `onCreateGeneration` de `DocumentsPage`/`DocumentsTableCard`, su export en
+  `documents/index.ts` y la navegación en `DocumentsRoute`. Tests de vacío actualizados en
+  `DocumentsTableCard.test.tsx`, `DocumentsPage.test.tsx` y `routes.test.tsx`.
+
+§13.2 y §13.3 quedan como evidencia histórica del commit del implementador (`88d506c`) y
+describen la versión anterior (botones siempre visibles con N = filtradas y contador de
+seleccionadas; vacío con botón), superada por D-5/D-8 y el ajuste 2.
+
+**Archivos tocados por los ajustes:** `frontend/src/shared/components/BulkActions.tsx` y su
+test; `DocumentsTableCard.tsx`/`DocumentsTableCard.test.tsx`/`DocumentsPage.tsx`/
+`DocumentsPage.test.tsx`/`documents/index.ts`; `DocumentsRoute.tsx` y `routes.test.tsx`;
+`GenerationListCard.tsx`/`GenerationListCard.test.tsx`/`GenerationsPage.tsx`/
+`GenerationsPage.test.tsx`; `ExecutionHistoryTableCard.tsx`/`ExecutionHistoryTableCard.test.tsx`/
+`HistoryPage.test.tsx`; y este .md. Sin dependencias nuevas.
+
+**Evidencia final reproducida por el agente (copia fuera de OneDrive, Node 24.22.1):**
+
+- `npm run lint` → exit 0.
+- `npm run build` → exit 0; `tsc -b && vite build`, 857 módulos. Hashes finales:
+  `DocumentsRoute-0x3N4p8g.js` 21.7 kB (7.7 gzip), `GenerationsRoute-CiJdbdMa.js` 13.1 kB
+  (5.1 gzip), `history-B1zMa3Er.js` 19.5 kB (7.0 gzip), `index-BuRNs2Gg.js` 34.19 kB
+  (12.46 gzip), `RowActionButton-DexkRqU-.js` 5.1 kB (2.2 gzip).
+- `npm run test -- --maxWorkers=3` → 76 archivos, **672/672 tests** en verde.
+- `npm run test:coverage -- --maxWorkers=3` → 76 archivos, 672/672; global 98.73 stmts ·
+  96.59 branch · 98.81 funcs · 99.26 lines; `BulkActions.tsx` 100/93.33/100/100.
+- `npm run perf:check` → TOTAL inicial 4 archivos JS, 701.9 kB crudo / **218.9 kB gzip** /
+  186.2 kB brotli; chunk diferido más pesado 147.8 kB gzip; dentro del presupuesto.
+- `verify_refs.py` y `verify_refs_basenames.py` sobre este .md → exit 0 (32 refs únicas, 60
+  rangos/líneas; 54 citas de basename resueltas).
+
+### 13.5 Revisión y cierre
+
+- Revisión del agente (PR #163): diff de los commits `08e5b86`, `fac5146`, `88d506c`, `5140ca7`
+  y `4b989f0` contra §6 y el «No se toca»; excepción autorizada de `BulkActions` (§13.1); refs
+  verdes; lint, build, tests, cobertura y presupuesto reproducidos; sin cambios de backend ni
+  contrato.
+- Prueba del responsable (2026-12-23): probó la selección y «Eliminar todo» y funcionó como
+  esperaba; pidió retirar el botón «Ir a Nueva generación» del vacío de Documentos (aplicado en
+  `4b989f0`). Dio OK para cerrar.
+- Estado: ✅ cerrado. Queda pendiente solo el merge de la PR #163, que hace el responsable; al
+  mergear se cierran #139 y #104.
