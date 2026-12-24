@@ -1,22 +1,20 @@
 # Issue d-12-v2 — Documentos: filtros arriba, acciones como las otras tablas, vista previa y descarga por fila
 
-> **Estado:** 🟡 implementado, pendiente de revisión visual del responsable (redactado e
-> implementado el 2026-12-15; revisión de código y prueba offline con mock sin bloqueantes el
-> 2026-12-15; detalle en §13)
-> **Rama:** el `.md` nació en `issue_d-12`, junto a `issue_d-12_vista_documentos.md` (base
-> `81d1482`, con `main` ya integrado en `4d8f571`), y la implementación y esta versión del
-> `.md` viven en `issue_d-12-v2`, empujada a `origin/issue_d-12-v2` (commits `ada0389`,
-> `c4c99da` y docs `308a40c`). Ni d-12 ni d-12-v2 están fusionados a `main` (`cd67e9b`): el
-> árbol de trabajo se queda en `issue_d-12-v2` para la prueba local del responsable.
+> **Estado:** ✅ cerrado (2026-12-24): revisión y prueba del responsable en local conformes
+> («funciona como se espera», chat 2026-12-24); revisión de código y prueba offline con mock
+> sin bloqueantes el 2026-12-15; detalle en §13. (Redactado e implementado el 2026-12-15.)
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #99 desde `issue_d-12-v2`
+> (merge `69fe1bd`, 2026-12-15) trajo la implementación de d-12 y esta segunda iteración; la
+> rama de este cierre (`docs/cierre-d-12-d-12-v2`) solo actualiza la documentación.
 > **Numeración:** d-12-v2 es la segunda iteración de la vista «Documentos» definida en d-12
 > (`issue_d-12_vista_documentos.md`). NO consume d-13 ni ningún número nuevo de la serie.
 > Comprobado el 2026-12-15 en todas las ramas remotas (`git ls-tree` de cada `origin/*`): no
 > existe ningún `issue_d-12-v2`. Relacionados en GitHub: **#46** (OPEN, «Reutilizar documento
 > subido con otra configuración»: fuera de alcance) y **#23** (CLOSED, descargas de la interfaz
 > anterior: fuera de alcance).
-> **Prioridad:** media · **Depende de:** d-12 (implementación en `issue_d-12`, commits
-> `03e77df` backend y `fce876c` frontend, pendiente de revisión/merge; d-12-v2 parte de esa
-> rama) · **Tipo:** frontend
+> **Prioridad:** media · **Depende de:** d-12 ✅ (implementación en `issue_d-12`, commits
+> `03e77df` backend y `fce876c` frontend, en `main` por PR #99; d-12-v2 partió de esa rama) ·
+> **Tipo:** frontend
 > (presentación, filtros y lógica de vista; sin backend nuevo ni dependencias nuevas)
 > **Nota de uso:** §2 y §5 son la recolección hecha al redactar, con refs verificadas sobre
 > `issue_d-12` (`81d1482`) el 2026-12-15. Quien implementa contrasta §2 con el árbol vivo antes
@@ -519,7 +517,8 @@ Leyenda: [x] verificado con la evidencia de §13.
 - [x] Diff acotado a §6; «No se toca» intacto (`git show --stat`).
 - [x] Cabecera a 🟡 y §13 lleno por quien implementa, con rama/commits entregados para
       revisión (commit y push antes de devolver si trabaja en otra máquina).
-- [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
+- [x] Revisión visual del responsable: vista «Documentos» probada en local y conforme
+      (2026-12-24, chat); cierre en §13.
 
 ## 11. Referencias
 
@@ -733,8 +732,11 @@ resto queda en gris. En la revisión offline también se verificaron borrado mix
 con fallo parcial. Cambios sin commit: quedan en el árbol de `issue_d-12-v2` para la prueba
 local del responsable.
 
-### Pendiente para la revisión
+### Revisión y cierre (2026-12-24)
 
-- Revisión visual del responsable (colores, espaciados y aspecto del modal) y paso a ✅; las
-  pruebas de este documento verificaron DOM, estados y peticiones, no la apariencia.
-- No ejecutado: contra el backend real; con teclado/lector de pantalla; en móvil (PDF embebido).
+El responsable probó la vista «Documentos» en local y confirmó en chat que funciona como se
+espera (2026-12-24). La implementación ya estaba en `main` (PR #99, merge `69fe1bd`); el ajuste
+D-7 y el arreglo del icono de descarga viajaron en el mismo PR (commit `6d874e9`). Este cierre
+es documental: cabecera a ✅ y §10 marcado, sin cambios de código. Límites declarados que no
+bloquean: no se recorrió con teclado/lector de pantalla ni en móvil (PDF embebido); los
+pendientes de la serie siguen en §12.
