@@ -1,0 +1,29 @@
+# Etiquetas automáticas por rutas tocadas (workflow pr-labels.yml, actions/labeler).
+# Las etiquetas ya existen en el repo; se suman a las que ponga Dependabot.
+
+# Toca código o docs del frontend
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - frontend/**
+          - .github/workflows/frontend-ci.yml
+
+# Toca código o docs del backend
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - backend/**
+          - .github/workflows/backend-ci.yml
+
+# Documentación en cualquier carpeta (README, docs/, fichas de issue)
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - docs/**
+
+# Cambios en los workflows o configuración de GitHub
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
