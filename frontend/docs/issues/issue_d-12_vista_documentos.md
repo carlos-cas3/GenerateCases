@@ -1,11 +1,13 @@
 # Issue d-12 — Vista «Documentos»: listar, descargar y eliminar los archivos subidos (backend + frontend)
 
-> **Estado:** 🟡 implementado-pendiente-de-revisión (2026-12-15, rama `issue_d-12`: backend
-> `03e77df`, frontend `fce876c`; redactado 2026-12-14)
-> **Rama:** vive en `main` (integrado por PR #93 desde `issue_d-01`, 2026-12-15). Implementar
-> en una rama nueva desde `main` (p. ej. `issue_d-12`): el backend pequeño viaja en el mismo
-> issue que la vista (pedido del responsable para aligerar), en commit propio (§7.1).
-> La rama no se asume: confirmar con `git branch -r --contains <commit>`.
+> **Estado:** ✅ cerrado (2026-12-24): revisión y prueba del responsable en local sobre la
+> vista «Documentos», conforme («funciona como se espera», chat 2026-12-24); evidencia en §13.
+> Implementado el 2026-12-15 en la rama `issue_d-12` (backend `03e77df`, frontend `fce876c`;
+> redactado 2026-12-14).
+> **Rama:** el `.md` vive en `main` (integrado por PR #93 desde `issue_d-01`, 2026-12-15); la
+> implementación entró a `main` con la PR #99 (`issue_d-12-v2`, que partió de `issue_d-12`;
+> merge `69fe1bd`, 2026-12-15). La rama de este cierre (`docs/cierre-d-12-d-12-v2`) solo
+> actualiza la documentación.
 > **Numeración:** d-12. **NO consume d-11**, reservado en `d-10` §12
 > (`issue_d-10_trazabilidad_radial.md:545`) para el issue de limpieza de
 > `ExecutionDetailHeader.tsx`, `ExecutionFailureCard.tsx` y `TraceabilityResults.tsx`.
@@ -570,7 +572,8 @@ sin marcar o con la nota correspondiente.
 - [x] Commits separados según §7.1 (docs base si aplica, backend, frontend).
 - [x] Cabecera a 🟡 y §13 lleno por quien implementa, con el commit/rama entregado para
       revisión (si trabaja en otra máquina, commit y push antes de devolver).
-- [ ] Revisión visual del responsable; solo él pasa a ✅ (nadie cierra su propio issue).
+- [x] Revisión visual del responsable: vista «Documentos» probada en local y conforme
+      (2026-12-24, chat); cierre en §13.
 
 ## 11. Referencias
 
@@ -873,7 +876,11 @@ de `DocumentsRoute-CQiWRcGu.js`. Se comprobó que el contenido es el mismo: se r
 en un worktree aparte (vuelve a dar `CQiWRcGu`) y se compararon los dos chunks. La única línea
 distinta es el import de `./index-C7R_RM8b.js` → `./index-zSlmuNtJ.js`; `index` creció
 (23.34 → 25.78 kB) por d-02. El código de la vista no cambia; solo cambia el hash que hereda.
-### Pendiente para la revisión
+### Revisión y cierre (2026-12-24)
 
-- Revisión visual del responsable y paso a ✅ (solo él cierra el issue); la prueba contra el
-  backend real queda en esa revisión.
+El responsable probó la vista «Documentos» en local y confirmó en chat que funciona como se
+espera (2026-12-24). La implementación ya estaba en `main` (PR #99, desde `issue_d-12-v2`); la
+segunda iteración de la vista es d-12-v2 (✅). Este cierre es documental: cabecera a ✅, §10
+marcado y sin cambios de código. Los límites conocidos siguen en §9 y los pendientes de la
+serie en §12 (desambiguación de nombres en el ZIP, `q`/`sort` en `GET /documents`, auth/RLS);
+ninguno bloquea el cierre. La rama de cierre solo toca este `.md` y el de d-12-v2.
