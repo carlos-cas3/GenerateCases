@@ -13,6 +13,10 @@ import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+// Import directo (no del barrel): esta tarjeta va en la carga inicial y el barrel arrastraría a ella
+// la vista Documentos completa (misma razón que en `GenerationRoute.tsx`).
+import { LocalFilePreviewDialog } from '@/features/documents/components/LocalFilePreviewDialog';
 import { BaseCard } from '@/shared/components/BaseCard';
 import { formatFileSize } from '@/shared/utils/formatFileSize';
 import type { StartPhase } from '../hooks/useStartGeneration';
@@ -88,6 +92,9 @@ export function DocumentUploadCard({
   const switchHelpId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  // Archivo cuya vista previa está abierta: al quitarlo o cambiarlo deja de coincidir y se cierra.
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const previewOpen = previewFile !== null && previewFile === file;
   const contentRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -149,6 +156,7 @@ export function DocumentUploadCard({
 
   const handleRemove = () => {
     setValidationError(null);
+    setPreviewFile(null);
     onFileChange(null);
   };
 
@@ -202,6 +210,18 @@ export function DocumentUploadCard({
                 {getExtension(file.name).toUpperCase()} · {formatFileSize(file.size)}
               </Typography>
             </Box>
+            <Tooltip title="Vista previa">
+              <span>
+                <IconButton
+                  aria-label={`Ver vista previa de ${file.name}`}
+                  onClick={() => setPreviewFile(file)}
+                  disabled={locked}
+                  size="small"
+                >
+                  <VisibilityOutlinedIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
             <Tooltip title="Reemplazar archivo">
               <span>
                 <IconButton aria-label="Reemplazar archivo" onClick={openPicker} disabled={locked} size="small">
@@ -264,6 +284,8 @@ export function DocumentUploadCard({
             </Typography>
           </Box>
         )}
+
+        <LocalFilePreviewDialog open={previewOpen} file={file} onClose={() => setPreviewFile(null)} />
 
         {shownError && (
           <Alert severity="error" variant="outlined" role="alert">

@@ -4,4 +4,6 @@
  */
 export { DocumentsPage } from "./pages/DocumentsPage";
 export type { DocumentsPageProps } from "./pages/DocumentsPage";
+export { LocalFilePreviewDialog } from "./components/LocalFilePreviewDialog";
+export type { LocalFilePreviewDialogProps } from "./components/LocalFilePreviewDialog";
 export type { DocumentRecord, DocumentFileType } from "./types";
