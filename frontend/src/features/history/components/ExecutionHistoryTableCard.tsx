@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -27,6 +28,8 @@ export interface ExecutionHistoryTableCardProps {
     rows: ExecutionRecord[];
     /** Total de filas tras aplicar los filtros. */
     totalCount: number;
+    /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
+    targetRows: ExecutionRecord[];
     hasActiveFilters: boolean;
     onClearFilters: () => void;
 
@@ -40,6 +43,8 @@ export interface ExecutionHistoryTableCardProps {
 
     selected: ExecutionRecord[];
     onToggleSelect: (record: ExecutionRecord) => void;
+    /** Marca o desmarca todas las filas filtradas (`targetRows`), de todas las páginas. */
+    onToggleAll: (select: boolean) => void;
     onClearSelection: () => void;
 
     onView: (record: ExecutionRecord) => void;
@@ -49,6 +54,8 @@ export interface ExecutionHistoryTableCardProps {
     onDownloadRequest: (targets: ExecutionRecord[]) => void;
     /** Hay una descarga en curso o en espera: los iconos de descarga se bloquean. */
     isDownloadBusy?: boolean;
+    /** Hay un borrado en curso: «Eliminar todo» queda deshabilitado. */
+    isDeleting?: boolean;
 
     isLoading?: boolean;
     errorMessage?: string;
@@ -152,9 +159,44 @@ const clusteringLabel = (record: ExecutionRecord) => `${record.clustering ? "con
 /** Nombre accesible único: dos filas pueden tener el mismo documento (con y sin clustering). */
 const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clusteringLabel(record)})`;
 
+/** Botón de lote de la cabecera, con el estilo de «Actualizar» de Historial. Con motivo, queda deshabilitado. */
+function BulkButton({
+    label,
+    icon,
+    color,
+    disabledReason,
+    onClick,
+}: {
+    label: string;
+    icon: ReactNode;
+    color: "primary" | "error";
+    disabledReason?: string;
+    onClick: () => void;
+}) {
+    return (
+        <Tooltip title={disabledReason ?? ""} describeChild>
+            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
+            <span>
+                <Button
+                    size="medium"
+                    variant="outlined"
+                    color={color}
+                    startIcon={icon}
+                    disabled={disabledReason !== undefined}
+                    onClick={onClick}
+                    sx={{ minHeight: 42, px: 2.5 }}
+                >
+                    {label}
+                </Button>
+            </span>
+        </Tooltip>
+    );
+}
+
 export function ExecutionHistoryTableCard({
     rows,
     totalCount,
+    targetRows,
     hasActiveFilters,
     onClearFilters,
     sort,
@@ -165,11 +207,13 @@ export function ExecutionHistoryTableCard({
     onPageSizeChange,
     selected,
     onToggleSelect,
+    onToggleAll,
     onClearSelection,
     onView,
     onDeleteRequest,
     onDownloadRequest,
     isDownloadBusy = false,
+    isDeleting = false,
     isLoading = false,
     errorMessage,
     onRetry,
@@ -178,6 +222,23 @@ export function ExecutionHistoryTableCard({
     // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
     const singleOnlyReason = "Disponible solo con una generación a la vez";
+
+    // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
+    const targets = isLoading || errorMessage ? [] : targetRows;
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
+    const noRows = targets.length === 0;
+    const downloadAllBlocked = noRows
+        ? "No hay filas para descargar"
+        : isDownloadBusy
+          ? "Hay una descarga en curso"
+          : undefined;
+    const deleteAllBlocked = noRows
+        ? "No hay filas para eliminar"
+        : isDeleting
+          ? "Hay una eliminación en curso"
+          : undefined;
 
     const renderActions = (record: ExecutionRecord) => {
         const actionTargets = getActionTargets(record, selected);
@@ -253,25 +314,40 @@ export function ExecutionHistoryTableCard({
             title="Generaciones"
             description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
-                selected.length > 0 ? (
-                    <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1.5 }}
-                    >
-                        <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            aria-live="polite"
-                        >
-                            {selected.length}{" "}
-                            {selected.length === 1
-                                ? "seleccionada"
-                                : "seleccionadas"}
-                        </Typography>
-                        <Button size="small" onClick={onClearSelection}>
-                            Limpiar selección
-                        </Button>
-                    </Box>
-                ) : undefined
+                <Box
+                    sx={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        gap: 1.5,
+                    }}
+                >
+                    {selected.length > 0 && (
+                        <>
+                            <Typography variant="body2" color="text.secondary" aria-live="polite">
+                                {selected.length} {selected.length === 1 ? "seleccionada" : "seleccionadas"}
+                            </Typography>
+                            <Button size="small" onClick={onClearSelection}>
+                                Limpiar selección
+                            </Button>
+                        </>
+                    )}
+                    <BulkButton
+                        label={`Descargar todo (${targets.length})`}
+                        icon={<FileDownloadOutlinedIcon />}
+                        color="primary"
+                        disabledReason={downloadAllBlocked}
+                        onClick={() => onDownloadRequest(targets)}
+                    />
+                    <BulkButton
+                        label={`Eliminar todo (${targets.length})`}
+                        icon={<DeleteOutlineRoundedIcon />}
+                        color="error"
+                        disabledReason={deleteAllBlocked}
+                        onClick={() => onDeleteRequest(targets)}
+                    />
+                </Box>
             }
             sx={sx}
             contentSx={{ gap: 1 }}
@@ -308,6 +384,13 @@ export function ExecutionHistoryTableCard({
                         selected,
                         onToggle: onToggleSelect,
                         getLabel: (record) => `Seleccionar ${record.documentName}, ${clusteringLabel(record)}`,
+                        headerCheckbox: {
+                            checked: allSelected,
+                            indeterminate: selectedInTargets > 0 && !allSelected,
+                            disabled: targets.length === 0,
+                            onChange: () => onToggleAll(!allSelected),
+                            ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+                        },
                     }}
                     actions={{
                         render: renderActions,

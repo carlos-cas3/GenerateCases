@@ -20,6 +20,7 @@ import { ConfirmDeleteGenerationDialog } from "../components/ConfirmDeleteGenera
 import { GenerationDownloadDialog } from "../components/GenerationDownloadDialog";
 import { GenerationListCard } from "../components/GenerationListCard";
 import { useGenerationList } from "../hooks/useGenerationList";
+import { isActiveStatus } from "../services/generationMappers";
 import { generationService } from "../services/generationService";
 import type { Generation } from "../types";
 import {
@@ -94,6 +95,14 @@ function partialDeleteMessage(
     ].join("\n");
 }
 
+/** Aviso de borrado completo; con «Eliminar todo» añade cuántas en curso se omitieron. */
+function deletedMessage(deletedCount: number, skippedActive: number): string {
+    const deleted =
+        deletedCount === 1 ? "Generación eliminada." : `${deletedCount} generaciones eliminadas.`;
+    if (skippedActive === 0) return deleted;
+    return `${deleted} ${skippedActive} en curso no se ${skippedActive === 1 ? "eliminó" : "eliminaron"}.`;
+}
+
 export interface GenerationsPageProps {
     /** Abre el pipeline de una generación (la app decide la ruta). */
     onOpenExecution: (executionId: string) => void;
@@ -114,6 +123,12 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     // Se guardan ids y se derivan las generaciones: al recargar, la selección no queda obsoleta.
     // Se conserva al cambiar de página o de filtros.
     const selection = useIdSelection(generations);
+    // Checkbox de cabecera: todo lo filtrado (todas las páginas); no toca lo marcado fuera del filtro.
+    const toggleAll = (select: boolean) =>
+        selection.toggleMany(
+            results.map(({ id }) => id),
+            select,
+        );
 
     // Los destinos se conservan al cerrar cada diálogo para no vaciar su animación de salida.
     const [downloadTargets, setDownloadTargets] = useState<Generation[]>([]);
@@ -127,10 +142,19 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string>();
 
-    const requestDelete = (targets: Generation[]) => {
+    /** Generaciones en curso que «Eliminar todo» dejó fuera (se informa al terminar). */
+    const [skippedActive, setSkippedActive] = useState(0);
+
+    const requestDelete = (targets: Generation[], skipped = 0) => {
         setDeleteTargets(targets);
+        setSkippedActive(skipped);
         setDeleteError(undefined);
         setDeleteOpen(true);
+    };
+
+    const requestDeleteAll = () => {
+        const finished = results.filter(({ status }) => !isActiveStatus(status));
+        requestDelete(finished, results.length - finished.length);
     };
 
     const confirmDelete = async () => {
@@ -148,7 +172,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
             setDeleteOpen(false);
             setNotice({
                 severity: "success",
-                message: total === 1 ? "Generación eliminada." : `${total} generaciones eliminadas.`,
+                message: deletedMessage(total, skippedActive),
             });
             return;
         }
@@ -228,6 +252,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                 <GenerationListCard
                     rows={rows}
                     totalCount={results.length}
+                    targetRows={results}
                     page={page}
                     pageSize={pageSize}
                     onPageChange={setRequestedPage}
@@ -239,6 +264,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     onClearFilters={clearFilters}
                     selected={selection.selected}
                     onToggleSelect={selection.toggle}
+                    onToggleAll={toggleAll}
                     onClearSelection={selection.clear}
                     onOpen={onOpenExecution}
                     onDownload={(targets) => {
@@ -249,7 +275,8 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                         setCancelTarget(generation);
                         setCancelOpen(true);
                     }}
-                    onDelete={requestDelete}
+                    onDelete={(targets) => requestDelete(targets)}
+                    onDeleteAll={requestDeleteAll}
                     isDeleting={isDeleting}
                     isLoading={isLoading}
                     isFetching={isFetching}

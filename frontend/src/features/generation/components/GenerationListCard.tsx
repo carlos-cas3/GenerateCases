@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -30,6 +31,8 @@ export interface GenerationListCardProps {
     rows: Generation[];
     /** Total de filas tras aplicar los filtros. */
     totalCount: number;
+    /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
+    targetRows: Generation[];
     page: number;
     pageSize: number;
     onPageChange: (page: number) => void;
@@ -39,6 +42,8 @@ export interface GenerationListCardProps {
     /** Generaciones seleccionadas, también las de otras páginas o fuera de los filtros. */
     selected: Generation[];
     onToggleSelect: (generationId: string) => void;
+    /** Marca o desmarca todas las filas filtradas (`targetRows`), de todas las páginas. */
+    onToggleAll: (select: boolean) => void;
     onClearSelection: () => void;
     onOpen: (generationId: string) => void;
     /** Descargar desde una fila: la fila sola o toda la selección si la fila está marcada. */
@@ -46,6 +51,8 @@ export interface GenerationListCardProps {
     onCancel: (generation: Generation) => void;
     /** Eliminar desde una fila: mismo criterio de destinos que Descargar. */
     onDelete: (generations: Generation[]) => void;
+    /** «Eliminar todo»: la página omite las generaciones en curso y elimina las demás. */
+    onDeleteAll: () => void;
     /** Hay un borrado en curso: la papelera queda deshabilitada. */
     isDeleting: boolean;
     isLoading: boolean;
@@ -117,6 +124,13 @@ function deleteBlockedReason(targets: Generation[]): string | undefined {
     return targets.length > 1
         ? "Incluye generaciones en curso"
         : "Solo disponible cuando la generación ha terminado";
+}
+
+/** «Eliminar todo» omite las generaciones en curso: lo explica antes de pulsar. */
+function skippedActiveHint(finished: number, active: number): string {
+    const deleted = finished === 1 ? "Se eliminará la terminada" : `Se eliminarán las ${finished} terminadas`;
+    const skipped = active === 1 ? "se omitirá la que está en curso" : `se omitirán las ${active} en curso`;
+    return `${deleted}; ${skipped}`;
 }
 
 const getRowLabel = (generation: Generation) =>
@@ -191,9 +205,46 @@ const COLUMNS: DataTableColumn<Generation>[] = [
     },
 ];
 
+/** Botón de lote de la cabecera, con el estilo de «Actualizar» de Historial. Con motivo, queda deshabilitado. */
+function BulkButton({
+    label,
+    icon,
+    color,
+    disabledReason,
+    hint = "",
+    onClick,
+}: {
+    label: string;
+    icon: ReactNode;
+    color: "primary" | "error";
+    disabledReason?: string;
+    /** Aclaración cuando está habilitado. */
+    hint?: string;
+    onClick: () => void;
+}) {
+    return (
+        <Tooltip title={disabledReason ?? hint} describeChild>
+            {/* El <span> permite mostrar el tooltip aunque el botón esté deshabilitado. */}
+            <span>
+                <Button
+                    size="medium"
+                    variant="outlined"
+                    color={color}
+                    startIcon={icon}
+                    disabled={disabledReason !== undefined}
+                    onClick={onClick}
+                    sx={{ minHeight: 42, px: 2.5 }}
+                >
+                    {label}
+                </Button>
+            </span>
+        </Tooltip>
+    );
+}
+
 /**
  * Cabecera en dos bloques: texto a la izquierda y, a la derecha, el conteo de la selección,
- * «Limpiar selección» y «Actualizar» (siempre el último).
+ * «Limpiar selección», los botones de lote y «Actualizar» (siempre el último).
  */
 function ListHeader({
     isFetching,
@@ -201,9 +252,25 @@ function ListHeader({
     onRefresh,
     selectedCount,
     onClearSelection,
-}: Pick<GenerationListCardProps, "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection"> & {
+    targets,
+    isDeleting,
+    onDownload,
+    onDeleteAll,
+}: Pick<
+    GenerationListCardProps,
+    "isFetching" | "isRefreshing" | "onRefresh" | "onClearSelection" | "isDeleting" | "onDownload" | "onDeleteAll"
+> & {
     selectedCount: number;
+    /** Filas sobre las que actúan los botones de lote. */
+    targets: Generation[];
 }) {
+    const activeCount = targets.filter(({ status }) => isActiveStatus(status)).length;
+    const finishedCount = targets.length - activeCount;
+    let deleteAllBlocked: string | undefined;
+    if (targets.length === 0) deleteAllBlocked = "No hay filas para eliminar";
+    else if (isDeleting) deleteAllBlocked = "Hay una eliminación en curso";
+    else if (finishedCount === 0) deleteAllBlocked = "Todas las generaciones están en curso";
+
     return (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}>
             <Box sx={{ flex: "1 1 14rem", minWidth: 0 }}>
@@ -238,6 +305,21 @@ function ListHeader({
                         </Button>
                     </>
                 )}
+                <BulkButton
+                    label={`Descargar todo (${targets.length})`}
+                    icon={<FileDownloadOutlinedIcon />}
+                    color="primary"
+                    disabledReason={targets.length === 0 ? "No hay filas para descargar" : undefined}
+                    onClick={() => onDownload(targets)}
+                />
+                <BulkButton
+                    label={`Eliminar todo (${targets.length})`}
+                    icon={<DeleteOutlineRoundedIcon />}
+                    color="error"
+                    disabledReason={deleteAllBlocked}
+                    hint={activeCount > 0 ? skippedActiveHint(finishedCount, activeCount) : undefined}
+                    onClick={onDeleteAll}
+                />
                 <Button
                     size="medium"
                     variant="outlined"
@@ -264,6 +346,7 @@ function ListHeader({
 export function GenerationListCard({
     rows,
     totalCount,
+    targetRows,
     page,
     pageSize,
     onPageChange,
@@ -272,11 +355,13 @@ export function GenerationListCard({
     onClearFilters,
     selected,
     onToggleSelect,
+    onToggleAll,
     onClearSelection,
     onOpen,
     onDownload,
     onCancel,
     onDelete,
+    onDeleteAll,
     isDeleting,
     isLoading,
     isFetching,
@@ -287,6 +372,12 @@ export function GenerationListCard({
 }: GenerationListCardProps) {
     const isEmpty = !isLoading && rows.length === 0;
     const multiSelection = isMultiSelection(selected);
+
+    // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
+    const targets = isLoading || errorMessage ? [] : targetRows;
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    const selectedInTargets = targets.filter(({ id }) => selectedIds.has(id)).length;
+    const allSelected = targets.length > 0 && selectedInTargets === targets.length;
 
     const renderActions = (generation: Generation) => {
         const rowLabel = getRowLabel(generation);
@@ -354,6 +445,10 @@ export function GenerationListCard({
                     onRefresh={onRefresh}
                     selectedCount={selected.length}
                     onClearSelection={onClearSelection}
+                    targets={targets}
+                    isDeleting={isDeleting}
+                    onDownload={onDownload}
+                    onDeleteAll={onDeleteAll}
                 />
             }
             sx={{ height: "auto" }}
@@ -415,6 +510,13 @@ export function GenerationListCard({
                         selected,
                         onToggle: (generation) => onToggleSelect(generation.id),
                         getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
+                        headerCheckbox: {
+                            checked: allSelected,
+                            indeterminate: selectedInTargets > 0 && !allSelected,
+                            disabled: targets.length === 0,
+                            onChange: () => onToggleAll(!allSelected),
+                            ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+                        },
                     }}
                     actions={{ render: renderActions }}
                     pagination={

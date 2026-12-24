@@ -1,7 +1,7 @@
 # Issue d-15 — Tablas: «Seleccionar todo», «Descargar todo» y «Eliminar todo» (hasta las filas cargadas)
 
-> **Estado:** 🔲 redactado (2026-12-22; refrescado contra `main` el 2026-12-23 tras d-19 y d-20;
-> pendiente de implementar)
+> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`);
+> pendiente de revisión y cierre del responsable. Evidencia en §13.
 > **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
 > (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
 > d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
@@ -554,31 +554,31 @@ Sin decisiones abiertas: todas quedaron fijadas en §5.4 (D-1 a D-7, responsable
 
 ## 10. Criterios de cierre
 
-- [ ] Checkbox de cabecera tri-estado global (filas filtradas cargadas, todas las páginas) en
+- [x] Checkbox de cabecera tri-estado global (filas filtradas cargadas, todas las páginas) en
       Documentos, Resultados e Historial de generaciones, configurado con
       `selection.headerCheckbox` de `DataTable` (sin tocar `shared/`; único control de
       selección masiva, D-2), con texto/aria en español y estados accesibles; Documentos deja
       de decir «de la página». Marcar añade todo lo filtrado sin duplicar y desmarcar quita
       solo lo filtrado (lo seleccionado fuera del filtro no se pierde); «Limpiar selección»
       sigue vaciando todo (§5.1).
-- [ ] Botones «Descargar todo (N)» y «Eliminar todo (N)» en las tres tablas, con el estilo del
+- [x] Botones «Descargar todo (N)» y «Eliminar todo (N)» en las tres tablas, con el estilo del
       botón «Actualizar» de Historial y a la derecha de la cabecera (D-3); actúan sobre las
       N filas filtradas cargadas (D-1), con diálogo/confirmación y Snackbar/errores de los
       flujos existentes; deshabilitados con motivo cuando no aplican.
-- [ ] Documentos: «Descargar todo» usa `useDocumentDownload` (ZIP cliente); «Eliminar todo»
+- [x] Documentos: «Descargar todo» usa `useDocumentDownload` (ZIP cliente); «Eliminar todo»
       usa `removeDocuments` (allSettled, 409 visibles). Resultados: descarga por el flujo
       simulado actual; «Eliminar todo» tolera fallos parciales (D-6). Historial: descarga real;
       «Eliminar todo» omite las activas y borra las terminadas, con aviso de las omitidas y
       deshabilitado solo si todas están en curso (D-4).
-- [ ] Los iconos de fila, la selección por fila, los bloqueos con activas y los textos de los
+- [x] Los iconos de fila, la selección por fila, los bloqueos con activas y los textos de los
       diálogos no regresionan (tests existentes en verde).
-- [ ] Tests nuevos/actualizados de las tres vistas; `npm run lint`, `npm run build`,
+- [x] Tests nuevos/actualizados de las tres vistas; `npm run lint`, `npm run build`,
       `npm run test`, `npm run test:coverage` y `npm run perf:check` verdes, con output real en
       §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend y
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend y
       contrato intactos; sin errores de consola.
-- [ ] Checklist manual §7.2 corrido y anotado en §13, incluido el tamaño de la carga inicial.
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
+- [x] Checklist manual §7.2 corrido y anotado en §13, incluido el tamaño de la carga inicial.
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
       evidencia real, rama/commit empujados; el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -606,22 +606,241 @@ Sin decisiones abiertas: todas quedaron fijadas en §5.4 (D-1 a D-7, responsable
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-refrescado contra main 8810ebc (d-19 y d-20) el 2026-12-23. -->
-
-**Estado:** 🔲 pendiente de implementar (refresco 2026-12-23 contra `main` `8810ebc`; sin corrida
-de implementación).
+**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`).
+Pendiente de revisión y cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código. -->
+- `6c130b4` solo añade los .md de la serie sobre `8810ebc`: las referencias de §2 coinciden. d-15 va
+  encima de d-16, en un commit aparte; el único archivo de producción compartido es
+  `ExecutionHistoryTableCard.tsx`.
+- **«Todo» son las filas filtradas ya cargadas**, 100 como máximo por vista, no el total del servidor.
+- **Resultados sigue simulado:** «Descargar todo» usa la descarga de prueba actual hasta d-13.
+- **404 al eliminar en Resultados:** cuenta como eliminada, igual que ya hacía Historial: ya no existe.
+- **Detalle del fallo parcial en Resultados:** va en una sola frase, no en lista, porque
+  `ConfirmDeleteDialog` no respeta saltos de línea y está en «No se toca».
+- **«Descargar todo» en Historial** no tiene estado «en curso»: la descarga ocurre dentro de su diálogo
+  modal, que ya tapa la tabla.
+- Cargando o con error los botones muestran «(0)» y quedan deshabilitados con su motivo.
+- Tests existentes ajustados: los que citaban «de la página» y los que contaban todos los checkboxes.
+- Sin dependencias nuevas, sin tocar `shared/` ni nada fuera de §6.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. -->
+Windows 11, **Node 24.24.0** portátil (la CI usa Node 24; con el 22.12 instalado en el equipo los
+tests no arrancan, tampoco en `main`). Tests con pocos workers por la memoria del equipo (8 GB).
+
+**Carga inicial:** la de «TOTAL inicial» en `perf:check`, abajo. Los tests incluyen los de d-16.
+
+`npm run lint`
+
+```text
+> generatecases@0.0.0 lint
+> eslint .
+
+exit 0
+```
+
+`npm run build`
+
+```text
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 856 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.35 kB
+dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
+dist/assets/HistoryRoute-vsYiDEc8.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/ExecutionDetailRoute-B7ay-O5Q.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-B8s_Swy4.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
+dist/assets/SettingsRoute-zUVukJ-F.js           2.24 kB │ gzip:   1.17 kB
+dist/assets/RowActionButton-Bf4gfACo.js         4.14 kB │ gzip:   1.88 kB
+dist/assets/stageProgress-fTmRZFIZ.js           8.53 kB │ gzip:   3.63 kB
+dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
+dist/assets/GenerationsRoute-D_0nqFJv.js       14.25 kB │ gzip:   5.42 kB
+dist/assets/history-DbhhtrjT.js                20.87 kB │ gzip:   7.44 kB
+dist/assets/DocumentsRoute-D7DuPll0.js         23.35 kB │ gzip:   8.18 kB
+dist/assets/generation-Dfgbt-vP.js             31.09 kB │ gzip:   9.88 kB
+dist/assets/index-BETM75pq.js                  34.19 kB │ gzip:  12.46 kB
+dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
+dist/assets/vendor-mui-B0BvvpIP.js            373.55 kB │ gzip: 115.82 kB
+dist/assets/traceability-RBcPENdj.js          481.74 kB │ gzip: 152.76 kB
+
+✓ built in 414ms
+exit 0
+```
+
+`npm run test -- --maxWorkers=2`
+
+```text
+> generatecases@0.0.0 test
+> vitest run --maxWorkers=2
+
+
+ RUN  v5.1.2 …/frontend
+
+
+ Test Files  75 passed (75)
+      Tests  668 passed (668)
+   Start at  20:59:45
+   Duration  179.04s (environment 40%, tests 31%, import 17%, setup 9%, transform 1%)
+
+Environment  jsdom was created 75 times · 133.08s total, 40% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0
+```
+
+`npm run test:coverage -- --maxWorkers=1`
+
+```text
+> generatecases@0.0.0 test:coverage
+> vitest run --coverage --maxWorkers=1
+
+
+ RUN  v5.1.2 …/frontend
+      Coverage enabled with v8
+
+
+ Test Files  75 passed (75)
+      Tests  668 passed (668)
+   Start at  21:05:48
+   Duration  396.47s (tests 36%, environment 35%, import 17%, setup 9%, worker 2%, transform 1%)
+
+Environment  jsdom was created 75 times · 126.83s total, 35% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.73 |    96.67 |   98.81 |   99.27 |
+ app               |   98.75 |    95.83 |   97.43 |   98.52 |
+  App.tsx          |       0 |      100 |       0 |       0 | 6
+  AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
+ app/providers     |   97.01 |      100 |   94.11 |   96.55 |
+  AppProviders.tsx |       0 |      100 |       0 |       0 | 9
+  theme.ts         |       0 |      100 |     100 |       0 | 8
+ components/layout |   73.68 |    94.44 |      60 |   73.68 |
+  AppLayout.tsx    |   73.68 |    94.44 |      60 |   73.68 | ...02,177-195,212
+ ...ocuments/hooks |   95.93 |    89.83 |   95.45 |   97.11 |
+  ...ntDownload.ts |     100 |    91.66 |     100 |     100 | 78
+  ...entPreview.ts |   91.52 |     87.5 |    90.9 |   93.75 | 76-77,95
+ ...ocuments/pages |   99.01 |    95.65 |     100 |     100 |
+  ...mentsPage.tsx |   99.01 |    95.65 |     100 |     100 | 157,259
+ ...ocuments/utils |     100 |       96 |     100 |     100 |
+  ...entPreview.ts |     100 |       95 |     100 |     100 | 34
+  messages.ts      |     100 |    95.83 |     100 |     100 | 36
+ ...ion/components |   99.68 |    98.48 |   99.18 |     100 |
+  ...ploadCard.tsx |     100 |    98.75 |     100 |     100 | 58
+  ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
+ ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
+  ...onProgress.ts |     100 |    93.75 |     100 |     100 | 28
+  ...Generation.ts |   98.85 |    93.18 |     100 |     100 | 44,94,126
+ ...neration/pages |   99.51 |    97.29 |     100 |     100 |
+  ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
+  ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
+  ...tionsPage.tsx |     100 |    95.12 |     100 |     100 | 90-91
+ ...ory/components |   89.61 |    90.19 |   92.68 |   91.42 |
+  ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
+  ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
+ .../history/hooks |     100 |    83.33 |     100 |     100 |
+  useExecutions.ts |     100 |       50 |     100 |     100 | 41
+  ...storyQuery.ts |     100 |       75 |     100 |     100 | 57
+ .../history/pages |   98.61 |    97.61 |     100 |   98.57 |
+  HistoryPage.tsx  |   98.46 |    95.83 |     100 |   98.41 | 25
+ .../history/utils |     100 |    97.18 |     100 |     100 |
+  historyQuery.ts  |     100 |    95.74 |     100 |     100 | 71-72
+ ...ity/components |      99 |    96.89 |     100 |     100 |
+  GraphView.tsx    |   98.15 |    93.44 |     100 |     100 | ...28,358,416-426
+  ...yExplorer.tsx |   98.68 |    93.33 |     100 |     100 | 140-147,163,194
+ ...ability/layout |   97.19 |    93.61 |     100 |     100 |
+  radial.ts        |   97.19 |    93.61 |     100 |     100 | 161-180,188
+ ...ility/services |   99.26 |    94.76 |     100 |   99.55 |
+  ...ilityGraph.ts |    98.8 |     93.6 |     100 |   99.24 | 37
+  ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
+ shared/api        |   98.85 |    95.31 |     100 |     100 |
+  http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
+ shared/components |   98.18 |    93.13 |     100 |     100 |
+  BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
+  StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
+ shared/hooks      |     100 |    98.59 |     100 |     100 |
+  useAsyncData.ts  |     100 |    98.59 |     100 |     100 | 176
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.73% ( 2977/3015 )
+Branches     : 96.67% ( 2239/2316 )
+Functions    : 98.81% ( 918/929 )
+Lines        : 99.27% ( 2584/2603 )
+================================================================================
+exit 0
+```
+
+`npm run perf:check`
+
+```text
+> generatecases@0.0.0 perf:check
+> node scripts/perf-budget.mjs
+
+
+Carga inicial de «/» (●) y chunks diferidos — kB
+
+  archivo                                     crudo     gzip   brotli
+  traceability-RBcPENdj.js                    470.5    147.8    125.2
+● vendor-mui-B0BvvpIP.js                      364.8    112.1     93.1
+● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
+● index-BETM75pq.js                            33.4     12.1     10.9
+  generation-Dfgbt-vP.js                       30.4      9.6      8.7
+  DocumentsRoute-D7DuPll0.js                   22.8        8      7.2
+  history-DbhhtrjT.js                          20.4      7.2      6.5
+  browser-BYE00aQ2.js                          12.9      6.3      5.7
+  GenerationsRoute-D_0nqFJv.js                 13.9      5.3      4.8
+  traceability-Cev67ez4.css                    17.2      3.6      3.1
+  stageProgress-fTmRZFIZ.js                     8.3      3.5      3.2
+  RowActionButton-Bf4gfACo.js                     4      1.8      1.6
+  SettingsRoute-zUVukJ-F.js                     2.2      1.1        1
+● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
+  saveBlob-Ch_XW-tm.js                          0.3      0.3      0.2
+  ExecutionRoute-B8s_Swy4.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-B7ay-O5Q.js              0.3      0.2      0.2
+  HistoryRoute-vsYiDEc8.js                      0.2      0.2      0.1
+
+TOTAL inicial: 4 archivos JS, 701.9 kB crudo / 218.9 kB gzip / 186.2 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
+Chunk diferido más pesado: traceability-RBcPENdj.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+
+Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
+
+Dentro del presupuesto.
+exit 0
+```
 
 ### 13.3 Prueba manual
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+El checklist §7.2 se corrió **automatizado, no a mano**: Chrome headless sobre el build de la rama
+con una **API simulada**, no contra el backend real. Queda para el responsable una pasada a mano.
+
+Con 12 documentos y 12 generaciones (8 terminadas y 4 en curso):
+
+1. **Checkbox de cabecera (las tres vistas):** vacío → 12 de las 3 páginas → indeterminado con 11 → 0. Se
+   conserva al cambiar de página y «Limpiar selección» vacía todo. ✔
+2. **Documentos:** con filtro suma a lo marcado fuera. «Descargar todo (4)» pide exactamente 4 archivos;
+   «Eliminar todo (4)» con un 409 borra 3 y deja el fallido en el diálogo. ✔
+3. **Resultados:** 12 abre el diálogo y 1 descarga directo. «Eliminar todo (12)» con 4 en curso muestra «Se
+   eliminaron 8 de 12…» con las fallidas; el reintento elimina las 4. ✔
+4. **Historial:** tooltip «Se eliminarán las 8 terminadas; se omitirán las 4 en curso», solo 8 `DELETE` y
+   aviso final. Con todas en curso, deshabilitado con su motivo. ✔
+5. **Vacío, error y carga:** botones deshabilitados con motivo en las tres vistas. ✔
+6. **390 px:** botones dentro de la pantalla y sin desborde de página (Resultados desbordaba 37 px en `main`;
+   ya no). Consola sin errores. ✔
+
+No se probó con 100 filas reales ni la descarga real del ZIP de Historial (solo que abre su diálogo).

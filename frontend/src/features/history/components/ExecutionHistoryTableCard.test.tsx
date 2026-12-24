@@ -23,6 +23,7 @@ const makeProps = (
     overrides: Partial<ExecutionHistoryTableCardProps> = {},
 ): ExecutionHistoryTableCardProps => ({
     rows: [],
+    targetRows: overrides.rows ?? [],
     totalCount: 0,
     hasActiveFilters: false,
     onClearFilters: vi.fn(),
@@ -34,6 +35,7 @@ const makeProps = (
     onPageSizeChange: vi.fn(),
     selected: [],
     onToggleSelect: vi.fn(),
+    onToggleAll: vi.fn(),
     onClearSelection: vi.fn(),
     onView: vi.fn(),
     onDeleteRequest: vi.fn(),
@@ -64,7 +66,10 @@ describe('ExecutionHistoryTableCard', () => {
         )
 
         expect(container.querySelectorAll('tbody tr[aria-busy="true"]')).toHaveLength(5)
-        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('checkbox', { name: 'Seleccionar todas las generaciones' }),
+        ).toBeDisabled()
+        expect(screen.getAllByRole('checkbox')).toHaveLength(1)
         expect(
             screen.queryByText('Aún no hay generaciones registradas.'),
         ).not.toBeInTheDocument()
@@ -332,5 +337,61 @@ describe('ExecutionHistoryTableCard', () => {
         await user.click(screen.getByRole('combobox', { name: 'Filas por página' }))
         await user.click(await screen.findByRole('option', { name: '10' }))
         expect(props.onPageSizeChange).toHaveBeenCalledWith(10)
+    })
+})
+
+describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', () => {
+    it('el checkbox de cabecera refleja y alterna todas las filas filtradas', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3 })
+        const { rerender } = render(<ExecutionHistoryTableCard {...props} />)
+
+        const header = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Seleccionar todas las generaciones' })
+        expect(header.indeterminate).toBe(false)
+        await user.click(header)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(true)
+
+        rerender(<ExecutionHistoryTableCard {...props} selected={[r1, r2]} />)
+        expect(header).not.toBeChecked()
+        expect(header.indeterminate).toBe(true)
+
+        rerender(<ExecutionHistoryTableCard {...props} selected={[r1, r2, r3]} />)
+        const all = screen.getByRole('checkbox', { name: 'Deseleccionar todas las generaciones' })
+        expect(all).toBeChecked()
+        await user.click(all)
+        expect(props.onToggleAll).toHaveBeenLastCalledWith(false)
+    })
+
+    it('los botones de lote piden descargar y eliminar todas las filas filtradas', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [r1, r2], targetRows: [r1, r2, r3], totalCount: 3, selected: [r1] })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
+        expect(props.onDownloadRequest).toHaveBeenCalledWith([r1, r2, r3])
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (3)' }))
+        expect(props.onDeleteRequest).toHaveBeenCalledWith([r1, r2, r3])
+    })
+
+    it.each([
+        [{ rows: [] }, 0, 'No hay filas para descargar', 'No hay filas para eliminar'],
+        [
+            { rows: [r1], isDownloadBusy: true, isDeleting: true },
+            1,
+            'Hay una descarga en curso',
+            'Hay una eliminación en curso',
+        ],
+    ])('deshabilita los botones de lote con su motivo (caso %#)', async (overrides, n, noDownload, noDelete) => {
+        const user = userEvent.setup()
+        render(<ExecutionHistoryTableCard {...makeProps(overrides)} />)
+
+        const download = screen.getByRole('button', { name: `Descargar todo (${n})` })
+        const remove = screen.getByRole('button', { name: `Eliminar todo (${n})` })
+        expect(download).toBeDisabled()
+        expect(remove).toBeDisabled()
+        await user.hover(download.parentElement as HTMLElement)
+        expect(await screen.findByText(noDownload)).toBeInTheDocument()
+        await user.hover(remove.parentElement as HTMLElement)
+        expect(await screen.findByText(noDelete)).toBeInTheDocument()
     })
 })

@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
+import { isApiError } from "@/shared/api";
 import { useIdSelection } from "@/shared/hooks/useIdSelection";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
 import { ConfirmDownloadDialog } from "../components/ConfirmDownloadDialog";
@@ -11,8 +12,31 @@ import { ExecutionFiltersCard } from "../components/ExecutionFiltersCard";
 import { ExecutionHistoryTableCard } from "../components/ExecutionHistoryTableCard";
 import { useDownloadExecutions } from "../hooks/useDownloadExecutions";
 import { useExecutions } from "../hooks/useExecutions";
+import type { RemoveFailure } from "../hooks/useExecutions";
 import { useHistoryQuery } from "../hooks/useHistoryQuery";
 import type { ExecutionRecord } from "../types";
+
+/** Motivo legible de un borrado fallido (sin punto final: va dentro de una frase o lista). */
+function deleteFailureReason(error: unknown): string {
+    if (isApiError(error) && error.status === 409)
+        return "La generación sigue en curso y no se puede eliminar";
+    if (isApiError(error) && error.status === 0)
+        return "No se pudo conectar con el servidor";
+    return "No se pudo completar la eliminación. Inténtalo nuevamente";
+}
+
+/** Error del diálogo tras un borrado con fallos: cuántas se eliminaron y cuáles quedan, con su motivo. */
+function deleteErrorMessage(attempted: number, failures: RemoveFailure[]): string {
+    if (attempted === 1) return `${deleteFailureReason(failures[0].error)}.`;
+    const failed =
+        failures.length === 1
+            ? "No se pudo eliminar 1 generación"
+            : `No se pudieron eliminar ${failures.length} generaciones`;
+    const details = failures
+        .map(({ record, error }) => `«${record.documentName}» (${deleteFailureReason(error)})`)
+        .join(", ");
+    return `Se eliminaron ${attempted - failures.length} de ${attempted}. ${failed}: ${details}.`;
+}
 
 export interface HistoryPageProps {
     /** La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes). */
@@ -27,6 +51,12 @@ export function HistoryPage({ onView }: HistoryPageProps) {
     // Se guardan ids y se derivan los registros: si se elimina o actualiza uno, la selección no queda obsoleta.
     // La selección se conserva al cambiar de página o de filtros.
     const selection = useIdSelection(records);
+    // Checkbox de cabecera: todo lo filtrado (todas las páginas); no toca lo marcado fuera del filtro.
+    const toggleAll = (select: boolean) =>
+        selection.toggleMany(
+            query.filteredRows.map((r) => r.id),
+            select,
+        );
 
     const [deleteTargets, setDeleteTargets] = useState<ExecutionRecord[]>([]);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -84,12 +114,15 @@ export function HistoryPage({ onView }: HistoryPageProps) {
         setIsDeleting(true);
         setDeleteError(undefined);
         try {
-            await remove(deleteTargets);
-            selection.toggleMany(
-                deleteTargets.map((t) => t.id),
-                false,
-            );
-            setDeleteOpen(false);
+            const { deletedIds, failures } = await remove(deleteTargets);
+            selection.toggleMany(deletedIds, false);
+            if (failures.length === 0) {
+                setDeleteOpen(false);
+                return;
+            }
+            // Quedan solo las fallidas: el diálogo sigue abierto para reintentar.
+            setDeleteTargets(failures.map(({ record }) => record));
+            setDeleteError(deleteErrorMessage(deleteTargets.length, failures));
         } catch {
             setDeleteError(
                 "No se pudo completar la eliminación. Inténtalo nuevamente.",
@@ -142,6 +175,7 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                 <ExecutionHistoryTableCard
                     rows={query.rows}
                     totalCount={query.totalCount}
+                    targetRows={query.filteredRows}
                     hasActiveFilters={query.hasActiveFilters}
                     onClearFilters={query.clearFilters}
                     sort={query.sort}
@@ -152,12 +186,14 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     onPageSizeChange={query.changePageSize}
                     selected={selection.selected}
                     onToggleSelect={(record) => selection.toggle(record.id)}
+                    onToggleAll={toggleAll}
                     onClearSelection={selection.clear}
                     // «Ver resultados» lo conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
                     onDeleteRequest={requestDelete}
                     onDownloadRequest={requestDownload}
                     isDownloadBusy={downloads.isBusy}
+                    isDeleting={isDeleting}
                     isLoading={isLoading}
                     errorMessage={error}
                     onRetry={reload}

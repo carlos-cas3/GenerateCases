@@ -202,12 +202,12 @@ describe('DocumentsPage', () => {
         expect(screen.getByText('anexo.pdf')).toBeInTheDocument()
     })
 
-    it('selecciona y desmarca filas y la página completa', async () => {
+    it('selecciona y desmarca filas y la lista completa', async () => {
         const user = userEvent.setup()
         setup({ documents: [docA, docB, docC] })
 
         const header = () =>
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' })
+            screen.getByRole('checkbox', { name: /^(S|Des)eleccionar todos los documentos$/ })
 
         await user.click(header())
         expect(screen.getByText('3 seleccionados')).toBeInTheDocument()
@@ -439,7 +439,7 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA, docB, docC], download })
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
         )
         await user.click(
             screen.getAllByRole('button', { name: 'Descargar los 3 documentos seleccionados' })[0],
@@ -535,7 +535,7 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA, docB, docC], removeDocuments })
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos de la página' }),
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
         )
         expect(screen.getByText('3 seleccionados')).toBeInTheDocument()
         await user.click(
@@ -582,5 +582,108 @@ describe('DocumentsPage', () => {
             resolveDelete({ deletedIds: ['a'], failed: [] })
         })
         expect(await screen.findByText('Documento eliminado')).toBeInTheDocument()
+    })
+})
+
+describe('DocumentsPage: seleccionar, descargar y eliminar todo', () => {
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+        doc(`n${index + 1}`, { filename: `nota-${index + 1}.${index < 7 ? 'pdf' : 'txt'}`, fileType: index < 7 ? 'pdf' : 'txt' }),
+    )
+    const header = () =>
+        screen.getByRole<HTMLInputElement>('checkbox', { name: /^(S|Des)eleccionar todos los documentos$/ })
+    const filterBy = (value: string) =>
+        fireEvent.change(screen.getByLabelText('Buscar por nombre del documento'), { target: { value } })
+
+    beforeEach(() => {
+        mocks.useDocuments.mockReset()
+        mocks.useDocumentDownload.mockReset()
+    })
+
+    it('la cabecera selecciona los documentos de todas las páginas y los vuelve a quitar', () => {
+        setup({ documents: twelve })
+
+        fireEvent.click(header())
+        expect(screen.getByText('12 seleccionados')).toBeInTheDocument()
+        expect(header()).toBeChecked()
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' }))
+        expect(header()).not.toBeChecked()
+        expect(header().indeterminate).toBe(true)
+
+        fireEvent.click(header())
+        expect(screen.getByText('12 seleccionados')).toBeInTheDocument()
+        fireEvent.click(header())
+        expect(screen.queryByText(/seleccionados?$/)).not.toBeInTheDocument()
+    })
+
+    it('con filtro, marcar y desmarcar todo no toca lo seleccionado fuera del filtro', () => {
+        setup({ documents: twelve })
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' }))
+        filterBy('.txt')
+        expect(header().indeterminate).toBe(false)
+        fireEvent.click(header())
+        expect(screen.getByText('6 seleccionados')).toBeInTheDocument()
+        fireEvent.click(header())
+        expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+
+        filterBy('')
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar nota-1.pdf' })).toBeChecked()
+        fireEvent.click(screen.getByRole('button', { name: 'Limpiar selección' }))
+        expect(screen.queryByText('1 seleccionado')).not.toBeInTheDocument()
+    })
+
+    it('«Descargar todo» confirma con todas las filas filtradas', async () => {
+        const user = userEvent.setup()
+        const download = vi.fn().mockResolvedValue({ kind: 'saved', fileName: 'documentos.zip', failed: [] })
+        setup({ documents: twelve, download })
+
+        filterBy('.pdf')
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (7)' }))
+        expect(screen.getByText('Descargar documentos')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Descargar (7)' }))
+        expect(download).toHaveBeenCalledWith(twelve.slice(0, 7))
+        expect(await screen.findByText('Descarga iniciada: documentos.zip')).toBeInTheDocument()
+    })
+
+    it('«Descargar todo» con una sola fila descarga sin diálogo', async () => {
+        const user = userEvent.setup()
+        const download = vi.fn().mockResolvedValue({ kind: 'saved', fileName: 'nota-12.txt', failed: [] })
+        setup({ documents: twelve, download })
+
+        filterBy('nota-12')
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (1)' }))
+        expect(download).toHaveBeenCalledWith([twelve[11]])
+        expect(screen.queryByText('Descargar documentos')).not.toBeInTheDocument()
+        expect(await screen.findByText('Descarga iniciada: nota-12.txt')).toBeInTheDocument()
+    })
+
+    it('«Eliminar todo» confirma, elimina lo filtrado y avisa el resultado', async () => {
+        const user = userEvent.setup()
+        const targets = twelve.slice(7)
+        const removeDocuments = vi.fn().mockResolvedValue({ deletedIds: targets.map(({ id }) => id), failed: [] })
+        setup({ documents: twelve, removeDocuments })
+
+        filterBy('.txt')
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (5)' }))
+        expect(removeDocuments).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Eliminar (5)' }))
+        await waitFor(() => expect(removeDocuments).toHaveBeenCalledWith(targets))
+        expect(await screen.findByText('5 documentos eliminados')).toBeInTheDocument()
+    })
+
+    it('«Eliminar todo» con un 409 conserva el fallido en el diálogo', async () => {
+        const user = userEvent.setup()
+        const removeDocuments = vi.fn().mockResolvedValue({
+            deletedIds: ['a'],
+            failed: [{ document: docB, error: new ApiError(409, 'DOCUMENT_IN_USE', 'En uso') }],
+        })
+        setup({ documents: [docA, docB], removeDocuments })
+
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
+        const dialog = await screen.findByRole('dialog')
+        expect(await within(dialog).findByText(/En uso/)).toBeInTheDocument()
+        expect(within(dialog).getByText('«contrato.docx»')).toBeInTheDocument()
     })
 })

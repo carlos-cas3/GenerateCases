@@ -77,6 +77,8 @@ export function useHistoryQuery(records: ExecutionRecord[]) {
         pageSize,
         changePageSize,
         rows,
+        /** Filas filtradas y ordenadas de todas las páginas (selección y acciones «todo»). */
+        filteredRows: sorted,
         totalCount: sorted.length,
     };
 }

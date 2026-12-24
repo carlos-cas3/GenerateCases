@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api'
+import type { RemoveOutcome } from '../hooks/useExecutions'
 import type { ExecutionRecord, HistoryFilters, SortState } from '../types'
 
 const mocks = vi.hoisted(() => ({
@@ -49,7 +51,12 @@ const makeExecutions = (records: ExecutionRecord[]) => ({
     isLoading: false,
     error: undefined as string | undefined,
     reload: vi.fn(),
-    remove: vi.fn().mockResolvedValue(undefined),
+    remove: vi.fn(
+        async (targets: ExecutionRecord[]): Promise<RemoveOutcome> => ({
+            deletedIds: targets.map(({ id }) => id),
+            failures: [],
+        }),
+    ),
 })
 
 const makeQuery = (records: ExecutionRecord[]) => ({
@@ -64,6 +71,7 @@ const makeQuery = (records: ExecutionRecord[]) => ({
     pageSize: 5 as 5 | 10,
     changePageSize: vi.fn(),
     rows: records.slice(0, 2),
+    filteredRows: records,
     totalCount: records.length,
 })
 
@@ -374,5 +382,93 @@ describe('HistoryPage', () => {
 
         await user.click(screen.getByRole('button', { name: 'Página siguiente' }))
         expect(query.setPage).toHaveBeenCalledWith(1)
+    })
+})
+
+describe('HistoryPage: seleccionar, descargar y eliminar todo', () => {
+    const r3 = record({ id: 'c', documentName: 'tres.pdf' })
+    const header = () =>
+        screen.getByRole<HTMLInputElement>('checkbox', { name: /^(S|Des)eleccionar todas las generaciones$/ })
+
+    it('la cabecera selecciona todas las páginas y conserva lo marcado fuera del filtro', () => {
+        const { query } = setup({ records: [r1, r2, r3] })
+        const { rerender } = render(<HistoryPage />)
+
+        fireEvent.click(header())
+        expect(screen.getByText('3 seleccionadas')).toBeInTheDocument()
+        expect(header()).toBeChecked()
+
+        mocks.useHistoryQuery.mockReturnValue({ ...query, rows: [r2, r3], filteredRows: [r2, r3], totalCount: 2 })
+        rerender(<HistoryPage />)
+        expect(header()).toBeChecked()
+        fireEvent.click(header())
+        expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+        expect(header().indeterminate).toBe(false)
+    })
+
+    it('«Descargar todo» confirma con todas y con una sola fila es directo', async () => {
+        const user = userEvent.setup()
+        const { downloads, query } = setup({ records: [r1, r2, r3] })
+        const { rerender } = render(<HistoryPage />)
+
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
+        await user.click(screen.getByRole('button', { name: 'Descargar (3)' }))
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2, r3]))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+        mocks.useHistoryQuery.mockReturnValue({ ...query, rows: [r3], filteredRows: [r3], totalCount: 1 })
+        rerender(<HistoryPage />)
+        await user.click(screen.getByRole('button', { name: 'Descargar todo (1)' }))
+        await waitFor(() => expect(downloads.download).toHaveBeenLastCalledWith([r3]))
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('«Eliminar todo» con fallo parcial informa, conserva las fallidas y permite reintentar', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup({ records: [r1, r2, r3] })
+        executions.remove.mockResolvedValueOnce({
+            deletedIds: ['a'],
+            failures: [
+                { record: r2, error: new ApiError(409, 'GENERATION_CONFLICT', 'x') },
+                { record: r3, error: new ApiError(0, 'NETWORK_ERROR', 'x') },
+            ],
+        })
+        render(<HistoryPage />)
+
+        fireEvent.click(header())
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (3)' }))
+        await user.click(screen.getByRole('button', { name: 'Eliminar (3)' }))
+        expect(executions.remove).toHaveBeenCalledWith([r1, r2, r3])
+        expect(
+            await screen.findByText(
+                'Se eliminaron 1 de 3. No se pudieron eliminar 2 generaciones: «dos.pdf» (La generación sigue en curso y no se puede eliminar), «tres.pdf» (No se pudo conectar con el servidor).',
+            ),
+        ).toBeInTheDocument()
+        expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
+        expect(executions.remove).toHaveBeenLastCalledWith([r2, r3])
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(screen.queryByText(/seleccionadas?$/)).not.toBeInTheDocument()
+    })
+
+    it('usa el singular cuando solo falla una y un mensaje breve cuando era la única', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup()
+        executions.remove.mockResolvedValue({
+            deletedIds: [],
+            failures: [{ record: r2, error: new ApiError(409, 'GENERATION_CONFLICT', 'x') }],
+        })
+        render(<HistoryPage />)
+
+        await user.click(screen.getByRole('button', { name: 'Eliminar todo (2)' }))
+        await user.click(screen.getByRole('button', { name: 'Eliminar (2)' }))
+        expect(
+            await screen.findByText(/^Se eliminaron 1 de 2\. No se pudo eliminar 1 generación: «dos\.pdf»/),
+        ).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+        expect(
+            await screen.findByText('La generación sigue en curso y no se puede eliminar.'),
+        ).toBeInTheDocument()
     })
 })

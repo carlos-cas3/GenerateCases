@@ -27,6 +27,8 @@ describe('useHistoryQuery', () => {
         expect(result.current.totalCount).toBe(12)
         expect(result.current.rows).toHaveLength(5)
         expect(result.current.rows[0].id).toBe('id-11')
+        expect(result.current.filteredRows).toHaveLength(12)
+        expect(result.current.filteredRows.slice(0, 5)).toEqual(result.current.rows)
         expect(result.current.hasActiveFilters).toBe(false)
     })
 
@@ -44,6 +46,7 @@ describe('useHistoryQuery', () => {
         expect(result.current.page).toBe(0)
         expect(result.current.totalCount).toBe(1)
         expect(result.current.rows[0].id).toBe('id-01')
+        expect(result.current.filteredRows.map(({ id }) => id)).toEqual(['id-01'])
         expect(result.current.hasActiveFilters).toBe(true)
         act(() => {
             result.current.clearFilters()
