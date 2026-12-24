@@ -4,16 +4,9 @@ import { documentsService } from "../services/documentsService";
 import type { DocumentRecord } from "../types";
 import { DocxPreviewError, extractDocxText, readTextPreview } from "../utils/documentPreview";
 import { DOCX_PREVIEW_UNREADABLE, isDocumentGone, previewErrorMessage } from "../utils/messages";
+import type { PreviewState } from "../utils/previewTypes";
 
-export type PreviewContent =
-    | { kind: "text"; text: string; truncated: boolean; /** DOCX: solo texto de párrafos. */ extracted: boolean }
-    | { kind: "pdf"; url: string };
-
-export type PreviewState =
-    | { status: "loading" }
-    | { status: "ready"; content: PreviewContent }
-    /** `retryable`: falló la petición (no el contenido del DOCX), así que reintentar tiene sentido. */
-    | { status: "error"; message: string; retryable: boolean };
+export type { PreviewContent, PreviewState } from "../utils/previewTypes";
 
 const LOADING: PreviewState = { status: "loading" };
 

@@ -3,4 +3,6 @@
  * La capa app importa SOLO desde aquí, nunca rutas internas.
  */
 export { DocumentsPage } from "./pages/DocumentsPage";
+export { LocalFilePreviewDialog } from "./components/LocalFilePreviewDialog";
+export type { LocalFilePreviewDialogProps } from "./components/LocalFilePreviewDialog";
 export type { DocumentRecord, DocumentFileType } from "./types";

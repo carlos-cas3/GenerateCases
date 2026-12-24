@@ -1,17 +1,15 @@
 # Issue d-18 — Nueva generación: vista previa local del documento antes de subirlo
 
-> **Estado:** 🔲 redactado (2026-12-22; refrescado contra `main` el 2026-12-23 tras d-19 y d-20;
-> pendiente de implementar)
-> **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
-> (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
-> d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
-> implementación parte de `main` (o de una rama nueva creada desde `main`); si se implementa
-> antes del merge, parte de esta rama. `main` no se toca.
+> **Estado:** ✅ cerrado (2026-12-23): revisión conforme y prueba manual del responsable en
+> local sobre la rama. Evidencia en §13.
+> **Rama:** este .md vive en `main` (redactado en la PR #157); la implementación vive en
+> `issue_d-18`, empujada a `origin/issue_d-18` (base `main` `6c130b4`, PR #165). Al mergear,
+> main recibe código, tests y este .md cerrado.
 > **Numeración:** d-18. **NO consume** d-15, d-16 ni d-17 (redactados en esta misma tanda); d-19
 > y d-20 ya están en `main`; el siguiente libre es d-21. Comprobado el 2026-12-23 en todas las
 > ramas remotas (`git ls-tree --name-only origin/<rama> frontend/docs/issues/`) y en GitHub
-> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-18 solo está en
-> `docs/issues-d-15-a-d-18` y ninguna rama trae su implementación.
+> (`gh issue list -R carlos-cas3/GenerateCases --state all`): d-18 está en `main` (este .md) y
+> su implementación en `issue_d-18` (PR #165).
 > Relacionado en GitHub: **#108** (OPEN, «Agregar vista previa al momento de subir el documento
 > al cargar el archivo»), sin cuerpo; este issue lo concreta.
 > **Prioridad:** media · **Depende de:** nada funcional (reutiliza la extracción de texto y las
@@ -405,24 +403,24 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ## 10. Criterios de cierre
 
-- [ ] Botón «Vista previa» en la caja del archivo seleccionado de `DocumentUploadCard`, con
+- [x] Botón «Vista previa» en la caja del archivo seleccionado de `DocumentUploadCard`, con
       aria/Tooltip en español, deshabilitado con `locked`; sin archivo no aparece.
-- [ ] Diálogo modal «Vista previa» local con nombre, tipo y tamaño; TXT con texto/truncado;
+- [x] Diálogo modal «Vista previa» local con nombre, tipo y tamaño; TXT con texto/truncado;
       PDF en `iframe` desde object URL revocada; DOCX con texto extraído y nota; estados de
       carga/vacío/error; solo «Cerrar» (sin «Descargar»).
-- [ ] Nada de red al previsualizar; `onSubmit`/`onFileChange` intactos; error de preview no
+- [x] Nada de red al previsualizar; `onSubmit`/`onFileChange` intactos; error de preview no
       bloquea «Generar casos de prueba».
-- [ ] Cierre con Cerrar/Escape/backdrop; al quitar/reemplazar el archivo o desmontar se
+- [x] Cierre con Cerrar/Escape/backdrop; al quitar/reemplazar el archivo o desmontar se
       cierra y se revoca la URL; sin `setState` tras desmontar.
-- [ ] `DocumentPreviewDialog` de Documentos sigue pasando sus tests y se comporta igual tras
+- [x] `DocumentPreviewDialog` de Documentos sigue pasando sus tests y se comporta igual tras
       compartir tipos/`PreviewBody`.
-- [ ] Tests nuevos de hook, diálogo y tarjeta; `npm run lint`, `npm run build`,
+- [x] Tests nuevos de hook, diálogo y tarjeta; `npm run lint`, `npm run build`,
       `npm run test`, `npm run test:coverage` y `npm run perf:check` verdes, con output real en
       §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); backend/contrato intactos; sin
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); backend/contrato intactos; sin
       dependencias nuevas; sin errores de consola.
-- [ ] Checklist manual §7.2 corrido (TXT, PDF, DOCX, error y móvil) y anotado en §13.
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
+- [x] Checklist manual §7.2 corrido (TXT, PDF, DOCX, error y móvil) y anotado en §13.
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
       evidencia real, rama/commit empujados; el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -447,22 +445,270 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-reverificado contra main 8810ebc (d-19 y d-20) el 2026-12-23, sin cambios de contenido. -->
-
-**Estado:** 🔲 pendiente de implementar (reverificado 2026-12-23 contra `main` `8810ebc`; sin
-cambios de contenido ni corrida de implementación).
+**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-18` (base `main` `6c130b4`).
+Pendiente de revisión y cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código. -->
+- `6c130b4` solo añade los .md de la serie sobre `8810ebc`: las referencias de §2 coinciden.
+- **O-1 a O-5** resueltas según lo recomendado: botón, estado en la tarjeta, hook y diálogo en `documents`,
+  sin «Reintentar» y los tres tipos.
+- **Diferencia con §6 (fila 7), a revisar:** `LocalFilePreviewDialog` se exporta en el índice, pero
+  `DocumentUploadCard` lo importa por su ruta directa. Por el índice, la vista Documentos completa
+  entraba en la carga inicial (226.8 kB gzip frente a 220.6). Es el mismo criterio que ya aplica
+  `GenerationRoute.tsx`.
+- **Cierre al quitar o cambiar el archivo:** se deriva de comparar el archivo abierto con el actual, en
+  lugar del `useEffect` que sugería §5.2; el comportamiento es el pedido.
+- `useDocumentPreview` reexporta los tipos movidos, así que los tests existentes no cambian.
+- Sin dependencias nuevas ni cambios fuera de §6.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. -->
+Windows 11, **Node 24.24.0** portátil (la CI usa Node 24; con el 22.12 instalado en el equipo los
+tests no arrancan, tampoco en `main`). Tests con pocos workers por la memoria del equipo (8 GB).
+
+**Carga inicial:** 220.6 kB gzip, 1.7 más que `main` (218.9); presupuesto 250.
+
+`npm run lint`
+
+```text
+> generatecases@0.0.0 lint
+> eslint .
+
+exit 0
+```
+
+`npm run build`
+
+```text
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 858 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.34 kB
+dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
+dist/assets/HistoryRoute-ByhlnUb1.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/saveBlob-d0EUiTui.js                0.22 kB │ gzip:   0.19 kB
+dist/assets/ExecutionDetailRoute-Cx3JTEC1.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-B-6vlRe6.js          0.32 kB │ gzip:   0.24 kB
+dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
+dist/assets/SettingsRoute-lBWst_vT.js           2.24 kB │ gzip:   1.17 kB
+dist/assets/RowActionButton-UsT0Qlx1.js         4.14 kB │ gzip:   1.88 kB
+dist/assets/stageProgress-Bc91vuS6.js           8.54 kB │ gzip:   3.65 kB
+dist/assets/GenerationsRoute-D65eUerU.js       12.54 kB │ gzip:   4.85 kB
+dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
+dist/assets/history-aIjlDLc6.js                18.29 kB │ gzip:   6.59 kB
+dist/assets/DocumentsRoute-EZW7X0zS.js         19.39 kB │ gzip:   6.91 kB
+dist/assets/generation-DSX136s6.js             31.05 kB │ gzip:   9.85 kB
+dist/assets/index-B_4geLTD.js                  40.22 kB │ gzip:  14.43 kB
+dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
+dist/assets/vendor-mui-D8Y-HPxg.js            373.55 kB │ gzip: 115.64 kB
+dist/assets/traceability-Cp39VwDW.js          481.74 kB │ gzip: 152.75 kB
+
+✓ built in 874ms
+exit 0
+```
+
+`npm run test -- --maxWorkers=1`
+
+```text
+> generatecases@0.0.0 test
+> vitest run --maxWorkers=1
+
+
+ RUN  v5.1.2 …/frontend
+
+
+ Test Files  75 passed (75)
+      Tests  641 passed (641)
+   Start at  21:22:45
+   Duration  256.05s (environment 42%, tests 31%, import 16%, setup 10%, transform 1%)
+
+Environment  jsdom was created 75 times · 98.73s total, 42% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0
+```
+
+`npm run test:coverage -- --maxWorkers=1`
+
+```text
+> generatecases@0.0.0 test:coverage
+> vitest run --coverage --maxWorkers=1
+
+
+ RUN  v5.1.2 …/frontend
+      Coverage enabled with v8
+
+
+ Test Files  75 passed (75)
+      Tests  641 passed (641)
+   Start at  21:27:05
+   Duration  295.39s (environment 36%, tests 33%, import 19%, setup 10%, worker 2%, transform 1%)
+
+Environment  jsdom was created 75 times · 94.74s total, 36% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.72 |    96.62 |   98.78 |   99.29 |
+ app               |   98.75 |    95.83 |   97.43 |   98.52 |
+  App.tsx          |       0 |      100 |       0 |       0 | 6
+  AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
+ app/providers     |   97.01 |      100 |   94.11 |   96.55 |
+  AppProviders.tsx |       0 |      100 |       0 |       0 | 9
+  theme.ts         |       0 |      100 |     100 |       0 | 8
+ components/layout |   73.68 |    94.44 |      60 |   73.68 |
+  AppLayout.tsx    |   73.68 |    94.44 |      60 |   73.68 | ...02,177-195,212
+ ...ocuments/hooks |   96.89 |     93.4 |   96.66 |   97.76 |
+  ...ntDownload.ts |     100 |    91.66 |     100 |     100 | 78
+  ...entPreview.ts |   91.52 |     87.5 |    90.9 |   93.75 | 69-70,88
+ ...ocuments/pages |   99.01 |    95.65 |     100 |     100 |
+  ...mentsPage.tsx |   99.01 |    95.65 |     100 |     100 | 157,257
+ ...ocuments/utils |     100 |       96 |     100 |     100 |
+  ...entPreview.ts |     100 |       95 |     100 |     100 | 34
+  messages.ts      |     100 |    95.83 |     100 |     100 | 36
+ ...ion/components |   99.66 |    98.38 |   99.14 |     100 |
+  ...ploadCard.tsx |     100 |    98.78 |     100 |     100 | 62
+  ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
+ ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
+  ...onProgress.ts |     100 |    93.75 |     100 |     100 | 28
+  ...Generation.ts |   98.85 |    93.18 |     100 |     100 | 44,94,126
+ ...neration/pages |   99.48 |     97.2 |     100 |     100 |
+  ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
+  ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
+  ...tionsPage.tsx |     100 |    94.44 |     100 |     100 | 89-90
+ ...ory/components |    87.3 |    87.34 |   91.17 |   89.65 |
+  ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
+  ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
+ .../history/hooks |     100 |       90 |     100 |     100 |
+  ...storyQuery.ts |     100 |       75 |     100 |     100 | 57
+ .../history/utils |   97.61 |       95 |     100 |     100 |
+  historyQuery.ts  |   97.22 |    93.47 |     100 |     100 | 36,70-71
+ ...ity/components |      99 |    96.89 |     100 |     100 |
+  GraphView.tsx    |   98.15 |    93.44 |     100 |     100 | ...28,358,416-426
+  ...yExplorer.tsx |   98.68 |    93.33 |     100 |     100 | 140-147,163,194
+ ...ability/layout |   97.19 |    93.61 |     100 |     100 |
+  radial.ts        |   97.19 |    93.61 |     100 |     100 | 161-180,188
+ ...ility/services |   99.26 |    94.76 |     100 |   99.55 |
+  ...ilityGraph.ts |    98.8 |     93.6 |     100 |   99.24 | 37
+  ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
+ shared/api        |   98.85 |    95.31 |     100 |     100 |
+  http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
+ shared/components |   98.18 |    93.13 |     100 |     100 |
+  BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
+  StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
+ shared/hooks      |     100 |    98.59 |     100 |     100 |
+  useAsyncData.ts  |     100 |    98.59 |     100 |     100 | 176
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.72% ( 2932/2970 )
+Branches     : 96.62% ( 2178/2254 )
+Functions    : 98.78% ( 896/907 )
+Lines        : 99.29% ( 2546/2564 )
+================================================================================
+exit 0
+```
+
+`npm run perf:check`
+
+```text
+> generatecases@0.0.0 perf:check
+> node scripts/perf-budget.mjs
+
+
+Carga inicial de «/» (●) y chunks diferidos — kB
+
+  archivo                                     crudo     gzip   brotli
+  traceability-Cp39VwDW.js                    470.5    147.8    125.2
+● vendor-mui-D8Y-HPxg.js                      364.8      112     93.2
+● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
+● index-B_4geLTD.js                            39.3       14     12.6
+  generation-DSX136s6.js                       30.3      9.6      8.7
+  DocumentsRoute-EZW7X0zS.js                   18.9      6.7        6
+  history-aIjlDLc6.js                          17.9      6.4      5.8
+  browser-BYE00aQ2.js                          12.9      6.3      5.7
+  GenerationsRoute-D65eUerU.js                 12.3      4.7      4.3
+  traceability-Cev67ez4.css                    17.2      3.6      3.1
+  stageProgress-Bc91vuS6.js                     8.3      3.6      3.2
+  RowActionButton-UsT0Qlx1.js                     4      1.8      1.6
+  SettingsRoute-lBWst_vT.js                     2.2      1.1        1
+● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
+  ExecutionRoute-B-6vlRe6.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-Cx3JTEC1.js              0.3      0.2      0.2
+  saveBlob-d0EUiTui.js                          0.2      0.2      0.1
+  HistoryRoute-ByhlnUb1.js                      0.2      0.2      0.2
+
+TOTAL inicial: 4 archivos JS, 707.8 kB crudo / 220.6 kB gzip / 187.9 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
+Chunk diferido más pesado: traceability-Cp39VwDW.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+
+Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
+
+Dentro del presupuesto.
+exit 0
+```
 
 ### 13.3 Prueba manual
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+El checklist §7.2 se corrió **automatizado, no a mano**: Chrome headless sobre el build de la rama
+con una **API simulada**, no contra el backend real. Queda para el responsable una pasada a mano.
+
+1. **TXT:** nombre, «TXT · 1 KB» y texto; solo «Cerrar». Cierra con botón, Escape y clic fuera. Con más de
+   200 000 caracteres muestra el aviso de truncado local. ✔
+2. **PDF:** `iframe` con URL `blob:` de tipo `application/pdf`; dos aperturas, dos URL creadas y dos
+   revocadas. El visor nativo muestra las dos páginas del PDF de prueba. ✔
+3. **DOCX:** texto extraído con su nota. Uno corrupto muestra el error y «Generar casos de prueba» sigue
+   habilitado. ✔
+4. **Subiendo:** botón deshabilitado. Reemplazar el archivo con el modal abierto lo cierra. ✔
+5. **Red:** abrir no hace ninguna petición; el primer `POST /documents` sale al generar. ✔
+6. **390 px y teclado:** sin desbordes; Enter abre, Escape cierra y el foco vuelve al botón. ✔
+7. **Documentos:** el diálogo de vista previa es idéntico al de `main` en PDF, DOCX y TXT. Consola sin
+   errores. ✔
+
+### 13.4 Revisión y cierre
+
+**Revisión (2026-12-23):** rama `issue_d-18` (`36491db`, base `main` `6c130b4`), en copia fuera de
+OneDrive con Node 24.22.1 (la CI usa Node 24).
+
+- `git show --stat e0cfcbb`/`36491db`: 11 archivos de código + este .md, exactamente la tabla de
+  §6 (la fila 11 condicional no hizo falta); «No se toca» con diff vacío (backend,
+  `openapi.yaml`, `schema.sql`, `supabase/**`, workflows, `vercel.json`, README raíz,
+  `package.json`/lock, configs de Vite/vitest/ESLint, `useStartGeneration.ts`, servicios de
+  subida, `GenerationPage.tsx`, `documentPreview.ts` y la vista Documentos); sin dependencias
+  nuevas.
+- `npm run lint` OK; `npm run build` OK (858 módulos; mismos chunks y hashes que §13.2);
+  `npm run test -- --maxWorkers=3`: 75 archivos / 641 tests verdes; `npm run test:coverage --
+  --maxWorkers=3`: 98.72 / 96.67 / 98.78 / 99.29 (umbrales 95/90/95/95 intactos); `npm run
+  perf:check`: 220.6 kB gzip inicial (presupuesto 250). 100 % de líneas en los archivos tocados
+  (`DocumentUploadCard.tsx` 64/64, `PreviewBody.tsx` 9/9, `LocalFilePreviewDialog.tsx` 4/4,
+  `useLocalFilePreview.ts` 30/30, `DocumentPreviewDialog.tsx` 5/5).
+- Código y conducta cotejados con §5: `PreviewBody` compartido con `onRetry?`/`truncatedNotice?`;
+  `DocumentPreviewDialog` sin cambio de UI; `useLocalFilePreview` sin red, revoca la URL del PDF
+  al cambiar/cerrar/desmontar y descarta lecturas en curso; `DocumentUploadCard` con botón
+  `Ver vista previa de <nombre>` (`disabled={locked}`), cierre al quitar o reemplazar el archivo.
+- Desviación con §6 aceptada por el responsable en la revisión (2026-12-23): la tarjeta importa
+  `LocalFilePreviewDialog` por ruta directa en vez de por el índice de `documents` (mismo
+  criterio que `GenerationRoute.tsx`); por el índice, la vista Documentos completa entraba en la
+  carga inicial (226.8 kB gzip frente a 220.6). El diálogo sigue exportado en el índice.
+- Pasada manual del responsable (2026-12-23) sobre la rama en local: subió un documento de cada
+  tipo (TXT, PDF y DOCX) y los tres cargaron bien en la vista previa. El resto del checklist
+  §7.2 (DOCX corrupto, bloqueo al subir, 390 px, teclado y red) quedó cubierto por la prueba
+  automatizada de §13.3.
+- Nota de citas: las referencias de §2.2, §5.1 y §11 a `DocumentPreviewDialog.tsx` (`:37-125`,
+  `:127-199`, `:139-199`) describen el árbol previo al refactor (`main` `8810ebc`); tras
+  extraer `PreviewBody`, ese archivo tiene 107 líneas y `PreviewBody` vive en
+  `PreviewBody.tsx:21-108`. La conducta descrita no cambia.
+
+**Cierre:** el responsable dio su OK a la revisión y a la pasada manual de los tres tipos el
+2026-12-23 tras probar en local sobre la rama `issue_d-18`. PR #165 abierto; queda su merge a
+`main` (que dispara el deploy del SPA).

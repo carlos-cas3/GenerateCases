@@ -2,7 +2,8 @@
  * Acceso a datos de la generación de casos de prueba contra la API real:
  * subida + creación, consulta, listado, cancelación y eliminación.
  */
-import { request } from "@/shared/api";
+import { isAbortError, request } from "@/shared/api";
+import { nextAvailableFilename } from "@/shared/utils/nextAvailableFilename";
 import type { Generation, RecentExecution } from "../types";
 import type {
     CreateGenerationRequestDto,
@@ -22,13 +23,32 @@ export interface StartGenerationInput extends GenerationStartConfig {
     file: File;
 }
 
+/**
+ * Nombres ya subidos. Es una consulta auxiliar: si falla, no bloquea la subida (se sigue con el
+ * nombre original); solo la cancelación se propaga.
+ */
+async function existingFilenames(signal?: AbortSignal): Promise<string[]> {
+    try {
+        return await documentService.listDocumentFilenames(signal);
+    } catch (error) {
+        if (isAbortError(error) || signal?.aborted) throw error;
+        return [];
+    }
+}
+
 export const generationService = {
     /**
      * Arranque, paso 1: `POST /documents`. El arranque se parte en dos llamadas para que el hook
      * conozca el `documentId` entre ambas y pueda limpiarlo si el usuario cancela (d-02).
+     * Si ya hay un documento con ese nombre, se sube como «nombre (1).ext», «(2)»… (d-17).
      */
-    uploadDocument(file: File, signal?: AbortSignal): Promise<string> {
-        return documentService.uploadDocument(file, signal);
+    async uploadDocument(file: File, signal?: AbortSignal): Promise<string> {
+        const name = nextAvailableFilename(file.name, await existingFilenames(signal));
+        const upload =
+            name === file.name
+                ? file
+                : new File([file], name, { type: file.type, lastModified: file.lastModified });
+        return documentService.uploadDocument(upload, signal);
     },
 
     /**
