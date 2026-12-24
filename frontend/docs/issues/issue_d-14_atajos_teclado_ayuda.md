@@ -3,8 +3,8 @@
 > **Estado:** 🔲 redactado (2026-12-22; actualizado el 2026-12-24 con las decisiones del
 > responsable; pendiente de implementar)
 > **Rama:** este `.md` vive en la rama `issue_d-14` (base `origin/main` `4da4e09`,
-> 2026-12-24), empujada a `origin/issue_d-14` con una PR solo de documentación → `main`, y se
-> mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
+> 2026-12-24), empujada a `origin/issue_d-14` con la PR #170 (solo de documentación) → `main`,
+> y se mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
 > creada desde `main` una vez mergeada la PR de docs (el nombre queda libre al borrarse la
 > rama del PR). Detalle en §7.3.
 > **Numeración:** d-14. **NO consume** d-15+ (pendientes de la serie); el siguiente libre es
