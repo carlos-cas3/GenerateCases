@@ -46,7 +46,6 @@ interface SetupOptions {
     download?: ReturnType<typeof vi.fn>
     isDownloading?: boolean
     activeIds?: string[]
-    onCreateGeneration?: () => void
 }
 
 const setup = (options: SetupOptions = {}) => {
@@ -67,7 +66,7 @@ const setup = (options: SetupOptions = {}) => {
         isDownloading: options.isDownloading ?? false,
         activeIds: options.activeIds ?? [],
     })
-    const view = render(<DocumentsPage onCreateGeneration={options.onCreateGeneration} />)
+    const view = render(<DocumentsPage />)
     return { ...view, reload, removeDocuments, download }
 }
 
@@ -105,17 +104,7 @@ describe('DocumentsPage', () => {
         expect(reload).toHaveBeenCalledTimes(1)
     })
 
-    it('sin documentos muestra el estado vacío y lleva a nueva generación', async () => {
-        const user = userEvent.setup()
-        const onCreateGeneration = vi.fn()
-        setup({ onCreateGeneration })
-
-        expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: 'Ir a Nueva generación' }))
-        expect(onCreateGeneration).toHaveBeenCalledTimes(1)
-    })
-
-    it('sin callback de nueva generación no muestra ese botón en el estado vacío', () => {
+    it('sin documentos muestra solo el estado vacío, sin botón de nueva generación', () => {
         setup()
 
         expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()

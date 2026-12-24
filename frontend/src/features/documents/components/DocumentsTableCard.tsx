@@ -66,8 +66,6 @@ export interface DocumentsTableCardProps {
     isLoading?: boolean;
     errorMessage?: string;
     onRetry?: () => void;
-    /** Estado vacío: lleva a «Nueva generación», donde se suben documentos. */
-    onCreateGeneration?: () => void;
     sx?: SxProps<Theme>;
 }
 
@@ -171,7 +169,6 @@ export function DocumentsTableCard({
     isLoading = false,
     errorMessage,
     onRetry,
-    onCreateGeneration,
     sx,
 }: DocumentsTableCardProps) {
     // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
@@ -246,11 +243,6 @@ export function DocumentsTableCard({
             return emptyContent(
                 <FolderOpenOutlinedIcon sx={{ fontSize: 36 }} aria-hidden />,
                 "Aún no hay documentos subidos.",
-                onCreateGeneration && (
-                    <Button size="small" variant="contained" onClick={onCreateGeneration}>
-                        Ir a Nueva generación
-                    </Button>
-                ),
             );
         }
         // Con coincidencias en otra página no hay fila vacía.

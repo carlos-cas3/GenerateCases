@@ -113,30 +113,7 @@ describe('DocumentsTableCard', () => {
         ).toBeInTheDocument()
     })
 
-    it('sin documentos cargados muestra el estado vacío y la acción de nueva generación', async () => {
-        const user = userEvent.setup()
-        const onCreateGeneration = vi.fn()
-        render(
-            <DocumentsTableCard
-                {...makeProps({
-                    rows: [],
-                    loadedCount: 0,
-                    filteredCount: 0,
-                    serverTotal: 0,
-                    onCreateGeneration,
-                })}
-            />,
-        )
-
-        expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
-        expect(
-            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
-        ).toBeDisabled()
-        await user.click(screen.getByRole('button', { name: 'Ir a Nueva generación' }))
-        expect(onCreateGeneration).toHaveBeenCalledTimes(1)
-    })
-
-    it('en el estado vacío sin callback no muestra el botón de nueva generación', () => {
+    it('sin documentos cargados muestra solo el estado vacío, sin botón de nueva generación', () => {
         render(
             <DocumentsTableCard
                 {...makeProps({ rows: [], loadedCount: 0, filteredCount: 0, serverTotal: 0 })}
@@ -144,6 +121,9 @@ describe('DocumentsTableCard', () => {
         )
 
         expect(screen.getByText('Aún no hay documentos subidos.')).toBeInTheDocument()
+        expect(
+            screen.getByRole('checkbox', { name: 'Seleccionar todos los documentos' }),
+        ).toBeDisabled()
         expect(screen.queryByRole('button', { name: 'Ir a Nueva generación' })).not.toBeInTheDocument()
     })
 

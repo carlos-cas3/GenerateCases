@@ -21,11 +21,6 @@ import type { DeleteFailure } from "../hooks/useDocuments";
 import type { DocumentFilters, DocumentRecord } from "../types";
 import { deleteErrorReason, downloadErrorMessage, isDocumentGone, isDocumentInUse } from "../utils/messages";
 
-export interface DocumentsPageProps {
-    /** Estado vacío: abre «Nueva generación» (la app decide la ruta). */
-    onCreateGeneration?: () => void;
-}
-
 interface Notice {
     severity: "success" | "info" | "warning" | "error";
     message: string;
@@ -60,7 +55,7 @@ function downloadFailureNotice(failed: DownloadFailure[], saved: boolean): Notic
 }
 
 /** Vista «Documentos»: listar, filtrar, descargar el original (o un ZIP) y eliminar. */
-export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
+export function DocumentsPage() {
     const { documents, total, isLoading, error, reload, removeDocuments } = useDocuments();
 
     // ---- Filtros (nombre AND tipo) y paginación en cliente sobre lo cargado (limit=100) ----
@@ -222,7 +217,6 @@ export function DocumentsPage({ onCreateGeneration }: DocumentsPageProps) {
                     isLoading={isLoading}
                     errorMessage={error}
                     onRetry={reload}
-                    onCreateGeneration={onCreateGeneration}
                 />
             </Box>
 
