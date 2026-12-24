@@ -12,6 +12,7 @@ const rec = (partial: Partial<ExecutionRecord> & { id: string }): ExecutionRecor
     documentName: `${partial.id}.pdf`,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
+    startedAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -122,6 +123,41 @@ describe('sortRecords', () => {
         expect(
             sortRecords(ties, { key: 'documentName', direction: 'asc' }).map((r) => r.id),
         ).toEqual(['id-a', 'id-b'])
+    })
+
+    it('ordena por duración en ms, con las filas sin duración al final en ambos sentidos', () => {
+        const start = '2026-01-01T10:00:00Z'
+        const timed = [
+            rec({ id: 'corta', startedAt: start, completedAt: '2026-01-01T10:00:09Z' }),
+            rec({ id: 'activa', startedAt: start }),
+            rec({ id: 'larga', startedAt: start, completedAt: '2026-01-01T10:02:05Z' }),
+            rec({ id: 'invalida', startedAt: 'x', completedAt: '2026-01-01T10:09:00Z' }),
+            // La subida no cuenta: la cola quedaría incluida en la cifra.
+            rec({
+                id: 'encolada',
+                uploadedAt: '2025-12-31T00:00:00Z',
+                startedAt: start,
+                completedAt: '2026-01-01T10:00:30Z',
+            }),
+        ]
+        expect(sortRecords(timed, { key: 'duration', direction: 'desc' }).map((r) => r.id)).toEqual(
+            ['larga', 'encolada', 'corta', 'activa', 'invalida'],
+        )
+        expect(sortRecords(timed, { key: 'duration', direction: 'asc' }).map((r) => r.id)).toEqual(
+            ['corta', 'encolada', 'larga', 'activa', 'invalida'],
+        )
+    })
+
+    it('con la misma duración desempata por subida reciente y luego id', () => {
+        const same = { startedAt: '2026-01-01T10:00:00Z', completedAt: '2026-01-01T10:00:05Z' }
+        const ties = [
+            rec({ id: 'b', ...same }),
+            rec({ id: 'a', ...same }),
+            rec({ id: 'reciente', uploadedAt: '2026-01-02T00:00:00Z', ...same }),
+        ]
+        expect(sortRecords(ties, { key: 'duration', direction: 'desc' }).map((r) => r.id)).toEqual(
+            ['reciente', 'a', 'b'],
+        )
     })
 
     it('con búsqueda activa la relevancia manda y el orden ordena dentro del nivel', () => {

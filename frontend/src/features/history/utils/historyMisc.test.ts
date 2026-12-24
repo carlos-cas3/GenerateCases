@@ -51,6 +51,7 @@ describe('toExecutionRecord', () => {
             documentName: 'historias.pdf',
             uploadedAt: '2026-01-01T00:00:00Z',
             completedAt: '2026-01-01T01:00:00Z',
+            startedAt: null,
             status: 'completed',
             huCount: 3,
             rfCount: 4,

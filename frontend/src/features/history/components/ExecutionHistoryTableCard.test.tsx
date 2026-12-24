@@ -10,6 +10,7 @@ const record = (overrides: Partial<ExecutionRecord> & { id: string }): Execution
     documentName: `${overrides.id}.pdf`,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
+    startedAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -129,13 +130,13 @@ describe('ExecutionHistoryTableCard', () => {
 
         const table = screen.getByRole('table', { name: 'Generaciones' })
         expect(table).toBeInTheDocument()
-        expect(screen.getAllByRole('columnheader')).toHaveLength(9)
+        expect(screen.getAllByRole('columnheader')).toHaveLength(10)
         expect(within(table).getByText('Completada')).toBeInTheDocument()
         expect(within(table).getByText('Fallida')).toBeInTheDocument()
         expect(within(table).getByText('3')).toBeInTheDocument()
         expect(within(table).getByText('4')).toBeInTheDocument()
         expect(within(table).getByText('5')).toBeInTheDocument()
-        expect(within(table).getAllByText('—')).toHaveLength(4)
+        expect(within(table).getAllByText('—')).toHaveLength(6)
         expect(
             within(table).getByText(formatDateTime('2026-02-01T10:00:00Z')),
         ).toBeInTheDocument()
@@ -145,6 +146,7 @@ describe('ExecutionHistoryTableCard', () => {
         const sortable: [string, string][] = [
             ['Documento', 'documentName'],
             ['Fecha de término', 'completedAt'],
+            ['Duración', 'duration'],
             ['HU', 'huCount'],
             ['RF', 'rfCount'],
             ['CP', 'cpCount'],
@@ -180,6 +182,29 @@ describe('ExecutionHistoryTableCard', () => {
         expect(props.onDownloadRequest).toHaveBeenCalledWith([r1])
         await user.click(remove)
         expect(props.onDeleteRequest).toHaveBeenCalledWith([r2])
+    })
+
+    it('«Duración» va entre fecha y estado, a la derecha, y muestra «—» sin marcas válidas', () => {
+        const completedAt = '2026-01-01T02:00:05Z'
+        const rows = [
+            record({ id: 'ok', uploadedAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T02:00:00Z', completedAt }),
+            record({ id: 'larga', startedAt: '2026-01-01T01:58:00Z', completedAt }),
+            record({ id: 'activa', status: 'in_progress', startedAt: '2026-01-01T02:00:00Z' }),
+            record({ id: 'sin-inicio', completedAt }),
+            record({ id: 'invalida', startedAt: 'x', completedAt }),
+        ]
+        render(<ExecutionHistoryTableCard {...makeProps({ rows, totalCount: 5 })} />)
+
+        const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+        const index = headers.indexOf('Duración')
+        expect(headers[index - 1]).toBe('Fecha de término')
+        expect(headers[index + 1]).toBe('Estado')
+        const cells = screen
+            .getAllByRole('row')
+            .slice(1)
+            .map((row) => within(row).getAllByRole('cell')[index])
+        expect(cells.map((cell) => cell.textContent)).toEqual(['5 s', '2 min 5 s', '—', '—', '—'])
+        expect(cells[0]).toHaveClass('MuiTableCell-alignRight')
     })
 
     it('con una sola seleccionada muestra el contador y permite limpiar o alternar', async () => {

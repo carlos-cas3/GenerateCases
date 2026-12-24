@@ -9,6 +9,7 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import { formatDuration } from "@/features/generation";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
@@ -89,6 +90,16 @@ const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
                 <span>{record.completedAt ? formatDateTime(record.completedAt) : "—"}</span>
             </Tooltip>
         ),
+    },
+    {
+        key: "duration",
+        header: "Duración",
+        sortKey: "duration",
+        align: "right",
+        // Relleno izquierdo mínimo: con el normal, la tabla ya no cabe a 1280 px y aparece scroll.
+        headerSx: { pl: 0.5 },
+        cellSx: { ...numericCell, pl: 0.5, whiteSpace: "nowrap" },
+        cell: (record) => formatDuration(record.startedAt, record.completedAt) ?? "—",
     },
     {
         key: "status",

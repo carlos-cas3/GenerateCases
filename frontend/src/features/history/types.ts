@@ -8,6 +8,8 @@ export interface ExecutionRecord {
     uploadedAt: string;
     /** ISO string. `null` = la ejecución no ha terminado. */
     completedAt: string | null;
+    /** ISO string. `null` = la generación aún no arranca o el backend no lo informó. */
+    startedAt: string | null;
     status: ExecutionStatus;
     /** Historias de usuario, requisitos funcionales y casos de prueba. `null` = aún no disponible. */
     huCount: number | null;
@@ -28,6 +30,7 @@ export interface HistoryFilters {
 export type SortKey =
     | "documentName"
     | "completedAt"
+    | "duration"
     | "huCount"
     | "rfCount"
     | "cpCount";

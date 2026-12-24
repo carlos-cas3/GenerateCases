@@ -1,5 +1,6 @@
 import { getMatchRank, MATCH_RANK, normalize } from "@/shared/utils/textSearch";
 import type { ExecutionRecord, HistoryFilters, SortState } from "../types";
+import { durationMs } from "./duration";
 
 export { getMatchRank, MATCH_RANK };
 export type { MatchRank } from "@/shared/utils/textSearch";
@@ -89,6 +90,15 @@ export function sortRecords(
                 result = compareNullable(
                     toTime(a.completedAt),
                     toTime(b.completedAt),
+                    factor,
+                );
+                break;
+            }
+
+            case "duration": {
+                result = compareNullable(
+                    durationMs(a.startedAt, a.completedAt),
+                    durationMs(b.startedAt, b.completedAt),
                     factor,
                 );
                 break;

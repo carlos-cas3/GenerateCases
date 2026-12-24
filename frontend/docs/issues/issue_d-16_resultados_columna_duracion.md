@@ -1,7 +1,7 @@
 # Issue d-16 — Resultados: columna «Duración» en la tabla de generaciones
 
-> **Estado:** 🔲 redactado (2026-12-22; refrescado contra `main` el 2026-12-23 tras d-20;
-> pendiente de implementar)
+> **Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`);
+> pendiente de revisión y cierre del responsable. Evidencia en §13.
 > **Rama:** este .md vive en `docs/issues-d-15-a-d-18`, empujada a `origin/docs/issues-d-15-a-d-18`
 > (PR #157). Refresco contra `main` `8810ebc` (2026-12-23), que ya incluye d-19 ✅ (PR #160) y
 > d-20 ✅ (PR #162); la rama se actualizó con `merge origin/main`. Una vez mergeada la PR #157 la
@@ -336,23 +336,23 @@ generaciones» si se pide (§12), ya declarado fuera de alcance en §4.
 
 ## 10. Criterios de cierre
 
-- [ ] `ExecutionRecord.startedAt` añadido y mapeado en `toExecutionRecord`; fixtures y tests
+- [x] `ExecutionRecord.startedAt` añadido y mapeado en `toExecutionRecord`; fixtures y tests
       actualizados sin errores de tipos.
-- [ ] Columna «Duración» visible en Resultados entre «Fecha de término» y «Estado», alineada a
+- [x] Columna «Duración» visible en Resultados entre «Fecha de término» y «Estado», alineada a
       la derecha, con `formatDuration(startedAt, completedAt) ?? "—"`.
-- [ ] Filas activas/sin marcas/inválidas muestran «—» sin lanzar.
-- [ ] Orden por duración (D-1): asc/desc por ms, nulos al final, `aria-sort`/indicador como
+- [x] Filas activas/sin marcas/inválidas muestran «—» sin lanzar.
+- [x] Orden por duración (D-1): asc/desc por ms, nulos al final, `aria-sort`/indicador como
       las demás; orden por defecto sin cambios.
-- [ ] Columna en `COLUMNS` con `sortKey: "duration"` y sin Tooltip (D-3); skeleton/vacío
+- [x] Columna en `COLUMNS` con `sortKey: "duration"` y sin Tooltip (D-3); skeleton/vacío
       heredan la columna de `DataTable`; sin desbordes nuevos en escritorio/móvil.
-- [ ] Tests nuevos de celda, mapeo, helper y orden; `npm run lint`, `npm run build`,
+- [x] Tests nuevos de celda, mapeo, helper y orden; `npm run lint`, `npm run build`,
       `npm run test`, `npm run test:coverage` y `npm run perf:check` verdes con output real en
       §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); backend/contrato intactos; sin
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); backend/contrato intactos; sin
       dependencias nuevas.
-- [ ] Checklist manual §7.2 corrido y anotado en §13 (incluida la comparación con «Duración
+- [x] Checklist manual §7.2 corrido y anotado en §13 (incluida la comparación con «Duración
       total» de la vista de ejecución).
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13 con
       evidencia real, rama/commit empujados; el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -380,22 +380,225 @@ generaciones» si se pide (§12), ya declarado fuera de alcance en §4.
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-refrescado contra main 8810ebc (d-20) el 2026-12-23. -->
-
-**Estado:** 🔲 pendiente de implementar (refresco 2026-12-23 contra `main` `8810ebc`; sin corrida
-de implementación).
+**Estado:** 🟡 implementado el 2026-12-23 en la rama `issue_d-15_d-16` (base `main` `6c130b4`).
+Pendiente de revisión y cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código. -->
+- `6c130b4` solo añade los .md de la serie sobre `8810ebc`: las referencias de §2 coinciden.
+- **Ancho de tabla:** el `minWidth` de 960 px no era el límite. Con la columna nueva y el relleno normal,
+  el contenido pasaba en 6 px del contenedor a 1280 px y aparecía una barra horizontal. Se corrigió
+  dentro de la columna nueva (`pl: 0.5` en cabecera y celda, y `nowrap`), sin tocar las demás.
+- Tests existentes que contaban columnas o celdas «—» se actualizaron por la columna nueva.
+- Sin dependencias nuevas ni cambios fuera de §6. Comparte rama con d-15, en commits separados.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. -->
+Windows 11, **Node 24.24.0** portátil (la CI usa Node 24; con el 22.12 instalado en el equipo los
+tests no arrancan, tampoco en `main`). Tests con `--maxWorkers=2` por la memoria del equipo (8 GB).
+
+**Carga inicial:** la de «TOTAL inicial» en `perf:check`, abajo. La suite sube de 619 a 634 tests.
+
+`npm run lint`
+
+```text
+> generatecases@0.0.0 lint
+> eslint .
+
+exit 0
+```
+
+`npm run build`
+
+```text
+> generatecases@0.0.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 856 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.65 kB │ gzip:   0.34 kB
+dist/assets/traceability-Cev67ez4.css          17.57 kB │ gzip:   3.68 kB
+dist/assets/HistoryRoute-B0hMG3Zj.js            0.22 kB │ gzip:   0.18 kB
+dist/assets/ExecutionDetailRoute-CnbtixnT.js    0.28 kB │ gzip:   0.22 kB
+dist/assets/ExecutionRoute-D5PBTlp0.js          0.32 kB │ gzip:   0.23 kB
+dist/assets/saveBlob-Ch_XW-tm.js                0.34 kB │ gzip:   0.26 kB
+dist/assets/rolldown-runtime-Dl_DZoUm.js        0.59 kB │ gzip:   0.35 kB
+dist/assets/SettingsRoute-CEg1UL_b.js           2.24 kB │ gzip:   1.17 kB
+dist/assets/RowActionButton-DlFEXkcL.js         4.14 kB │ gzip:   1.88 kB
+dist/assets/stageProgress-PupzBcrQ.js           8.53 kB │ gzip:   3.63 kB
+dist/assets/GenerationsRoute-DV2WweH5.js       12.58 kB │ gzip:   4.86 kB
+dist/assets/browser-BYE00aQ2.js                13.20 kB │ gzip:   6.46 kB
+dist/assets/history-gEs89HQg.js                18.71 kB │ gzip:   6.71 kB
+dist/assets/DocumentsRoute-Cw0mrpdh.js         22.51 kB │ gzip:   7.95 kB
+dist/assets/generation-CuOka8Rs.js             31.09 kB │ gzip:   9.87 kB
+dist/assets/index-CM-AnBmY.js                  34.19 kB │ gzip:  12.46 kB
+dist/assets/vendor-react-CX7guKTK.js          310.39 kB │ gzip:  97.81 kB
+dist/assets/vendor-mui-B0BvvpIP.js            373.55 kB │ gzip: 115.82 kB
+dist/assets/traceability-CcofEfl6.js          481.74 kB │ gzip: 152.76 kB
+
+✓ built in 1.04s
+exit 0
+```
+
+`npm run test -- --maxWorkers=2`
+
+```text
+> generatecases@0.0.0 test
+> vitest run --maxWorkers=2
+
+
+ RUN  v5.1.2 …/frontend
+
+
+ Test Files  75 passed (75)
+      Tests  634 passed (634)
+   Start at  20:49:31
+   Duration  187.01s (environment 43%, tests 28%, import 18%, setup 10%, transform 1%)
+
+Environment  jsdom was created 75 times · 146.98s total, 43% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0
+```
+
+`npm run test:coverage -- --maxWorkers=2`
+
+```text
+> generatecases@0.0.0 test:coverage
+> vitest run --coverage --maxWorkers=2
+
+
+ RUN  v5.1.2 …/frontend
+      Coverage enabled with v8
+
+
+ Test Files  75 passed (75)
+      Tests  634 passed (634)
+   Start at  20:52:42
+   Duration  208.20s (environment 39%, tests 31%, import 17%, setup 10%, worker 2%, transform 1%)
+
+Environment  jsdom was created 75 times · 146.20s total, 39% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.73 |    96.63 |   98.77 |   99.28 |
+ app               |   98.75 |    95.83 |   97.43 |   98.52 |
+  App.tsx          |       0 |      100 |       0 |       0 | 6
+  AppShell.tsx     |     100 |    93.75 |     100 |     100 | 64
+ app/providers     |   97.01 |      100 |   94.11 |   96.55 |
+  AppProviders.tsx |       0 |      100 |       0 |       0 | 9
+  theme.ts         |       0 |      100 |     100 |       0 | 8
+ components/layout |   73.68 |    94.44 |      60 |   73.68 |
+  AppLayout.tsx    |   73.68 |    94.44 |      60 |   73.68 | ...02,177-195,212
+ ...ocuments/hooks |   95.93 |    89.83 |   95.45 |   97.11 |
+  ...ntDownload.ts |     100 |    91.66 |     100 |     100 | 78
+  ...entPreview.ts |   91.52 |     87.5 |    90.9 |   93.75 | 76-77,95
+ ...ocuments/pages |   99.01 |    95.65 |     100 |     100 |
+  ...mentsPage.tsx |   99.01 |    95.65 |     100 |     100 | 157,257
+ ...ocuments/utils |     100 |       96 |     100 |     100 |
+  ...entPreview.ts |     100 |       95 |     100 |     100 | 34
+  messages.ts      |     100 |    95.83 |     100 |     100 | 36
+ ...ion/components |   99.65 |    98.37 |   99.13 |     100 |
+  ...ploadCard.tsx |     100 |    98.75 |     100 |     100 | 58
+  ...ailDialog.tsx |   99.01 |    94.84 |   97.77 |     100 | ...95-226,238,647
+ ...neration/hooks |   99.25 |     94.2 |     100 |     100 |
+  ...onProgress.ts |     100 |    93.75 |     100 |     100 | 28
+  ...Generation.ts |   98.85 |    93.18 |     100 |     100 | 44,94,126
+ ...neration/pages |   99.48 |     97.2 |     100 |     100 |
+  ...utionPage.tsx |     100 |    98.96 |     100 |     100 | 506
+  ...ationPage.tsx |   94.44 |       90 |     100 |     100 | 52
+  ...tionsPage.tsx |     100 |    94.44 |     100 |     100 | 89-90
+ ...ory/components |    87.5 |    87.65 |   91.42 |   89.83 |
+  ...ltersCard.tsx |     100 |       75 |     100 |     100 | 32
+  ...dFileName.tsx |   38.46 |    18.18 |      25 |   45.45 | 34-42
+ .../history/hooks |     100 |       90 |     100 |     100 |
+  ...storyQuery.ts |     100 |       75 |     100 |     100 | 57
+ .../history/utils |     100 |    97.18 |     100 |     100 |
+  historyQuery.ts  |     100 |    95.74 |     100 |     100 | 71-72
+ ...ity/components |      99 |    96.89 |     100 |     100 |
+  GraphView.tsx    |   98.15 |    93.44 |     100 |     100 | ...28,358,416-426
+  ...yExplorer.tsx |   98.68 |    93.33 |     100 |     100 | 140-147,163,194
+ ...ability/layout |   97.19 |    93.61 |     100 |     100 |
+  radial.ts        |   97.19 |    93.61 |     100 |     100 | 161-180,188
+ ...ility/services |   99.26 |    94.76 |     100 |   99.55 |
+  ...ilityGraph.ts |    98.8 |     93.6 |     100 |   99.24 | 37
+  ...lityMapper.ts |     100 |    96.66 |     100 |     100 | 194,242
+ shared/api        |   98.85 |    95.31 |     100 |     100 |
+  http.ts          |   98.52 |    94.82 |     100 |     100 | 11-15,32
+ shared/components |   98.18 |    93.13 |     100 |     100 |
+  BaseCard.tsx     |     100 |    94.11 |     100 |     100 | 90
+  CardHeader.tsx   |   66.66 |    66.66 |     100 |     100 | 27-39,57
+  StatusChip.tsx   |     100 |    83.33 |     100 |     100 | 37
+ shared/hooks      |     100 |    98.59 |     100 |     100 |
+  useAsyncData.ts  |     100 |    98.59 |     100 |     100 | 176
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.73% ( 2893/2930 )
+Branches     : 96.63% ( 2152/2227 )
+Functions    : 98.77% ( 887/898 )
+Lines        : 99.28% ( 2513/2531 )
+================================================================================
+exit 0
+```
+
+`npm run perf:check`
+
+```text
+> generatecases@0.0.0 perf:check
+> node scripts/perf-budget.mjs
+
+
+Carga inicial de «/» (●) y chunks diferidos — kB
+
+  archivo                                     crudo     gzip   brotli
+  traceability-CcofEfl6.js                    470.5    147.8    125.1
+● vendor-mui-B0BvvpIP.js                      364.8    112.1     93.1
+● vendor-react-CX7guKTK.js                    303.1     94.3     81.9
+● index-CM-AnBmY.js                            33.4     12.1     10.9
+  generation-CuOka8Rs.js                       30.4      9.6      8.7
+  DocumentsRoute-Cw0mrpdh.js                     22      7.7        7
+  history-gEs89HQg.js                          18.3      6.5      5.9
+  browser-BYE00aQ2.js                          12.9      6.3      5.7
+  GenerationsRoute-DV2WweH5.js                 12.3      4.7      4.3
+  traceability-Cev67ez4.css                    17.2      3.6      3.1
+  stageProgress-PupzBcrQ.js                     8.3      3.5      3.2
+  RowActionButton-DlFEXkcL.js                     4      1.8      1.6
+  SettingsRoute-CEg1UL_b.js                     2.2      1.1        1
+● rolldown-runtime-Dl_DZoUm.js                  0.6      0.3      0.3
+  saveBlob-Ch_XW-tm.js                          0.3      0.3      0.2
+  ExecutionRoute-D5PBTlp0.js                    0.3      0.2      0.2
+  ExecutionDetailRoute-CnbtixnT.js              0.3      0.2      0.2
+  HistoryRoute-B0hMG3Zj.js                      0.2      0.2      0.2
+
+TOTAL inicial: 4 archivos JS, 701.9 kB crudo / 218.9 kB gzip / 186.2 kB brotli  (sin CSS bloqueante: los estilos los inyecta Emotion desde el JS)
+Chunk diferido más pesado: traceability-CcofEfl6.js — 147.8 kB gzip (se descarga solo al entrar a su ruta)
+
+Presupuesto: inicial ≤ 250 kB gzip · chunk lazy ≤ 200 kB gzip
+
+Dentro del presupuesto.
+exit 0
+```
 
 ### 13.3 Prueba manual
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+El checklist §7.2 se corrió **automatizado, no a mano**: Chrome headless sobre el build de la rama
+con una **API simulada**, no contra el backend real. Queda para el responsable una pasada a mano.
+
+1. **Columna y valor:** entre «Fecha de término» y «Estado», a la derecha y con cifras tabulares. En una
+   completada («37 s») y una fallida («1 min 14 s») coincide con la «Duración total» del detalle. ✔
+2. **Sin marcas:** en cola y en ejecución muestran «—». ✔
+3. **Orden:** primer clic descendente, segundo ascendente, «—» al final en ambos; `aria-sort` correcto. ✔
+4. **Filtro, carga y vacío:** el filtro conserva la columna, el esqueleto tiene 10 celdas y el vacío ocupa
+   todo el ancho. ✔
+5. **Anchos:** sin scroll interno a 1280, 1366, 1440 ni 1536 px. A 390 px la página desborda 37 px,
+   igual que `main`. Sin tooltip en la celda. ✔
+6. **Consola:** sin errores. ✔

@@ -9,6 +9,7 @@ const records: ExecutionRecord[] = Array.from({ length: 12 }, (_, index) => ({
     documentName: `documento ${String(index).padStart(2, '0')}.pdf`,
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: `2026-01-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+    startedAt: null,
     status: index % 2 === 0 ? 'completed' : 'failed',
     huCount: null,
     rfCount: null,

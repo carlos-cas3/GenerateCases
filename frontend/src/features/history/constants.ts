@@ -12,10 +12,11 @@ export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 export const DEFAULT_FILTERS: HistoryFilters = { query: '', status: 'all', clustering: 'all' };
 export const DEFAULT_SORT: SortState = { key: 'completedAt', direction: 'desc' };
 
-/** Primer sentido al ordenar una columna: nombre A→Z; fecha y conteos de mayor a menor. */
+/** Primer sentido al ordenar una columna: nombre A→Z; fecha, duración y conteos de mayor a menor. */
 export const DEFAULT_DIRECTION: Record<SortKey, SortDirection> = {
   documentName: 'asc',
   completedAt: 'desc',
+  duration: 'desc',
   huCount: 'desc',
   rfCount: 'desc',
   cpCount: 'desc',
