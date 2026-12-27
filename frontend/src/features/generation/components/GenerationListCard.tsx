@@ -283,6 +283,18 @@ function headerCheckbox(targets: Generation[], selected: Generation[], onToggleA
     };
 }
 
+/** Caja centrada de los estados sin filas: error (fuera de la tabla) y vacío (dentro, bajo las cabeceras). */
+const STATE_BOX_SX = {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 1,
+    py: 5,
+    textAlign: "center",
+    color: "text.secondary",
+    "& > svg": { fontSize: 36 },
+};
+
 /** Tabla de generaciones con sus estados (carga, vacío, error) y la paginación. */
 export function GenerationListCard({
     rows,
@@ -311,7 +323,6 @@ export function GenerationListCard({
     onRefresh,
     onRetry,
 }: GenerationListCardProps) {
-    const isEmpty = !isLoading && rows.length === 0;
     const multiSelection = isMultiSelection(selected);
 
     // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
@@ -397,38 +408,13 @@ export function GenerationListCard({
                 )}
             </Box>
 
-            {errorMessage || isEmpty ? (
-                <Box
-                    role="status"
-                    sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: 1,
-                        py: 5,
-                        textAlign: "center",
-                        color: "text.secondary",
-                        "& > svg": { fontSize: 36 },
-                    }}
-                >
-                    {errorMessage ? <CloudOffRoundedIcon aria-hidden /> : <SearchOffOutlinedIcon aria-hidden />}
-                    <Typography variant="body2">
-                        {errorMessage ??
-                            (hasActiveFilters
-                                ? "No se encontraron generaciones con los filtros aplicados."
-                                : "Aún no hay generaciones.")}
-                    </Typography>
-                    {errorMessage ? (
-                        <Button size="small" onClick={onRetry}>
-                            Reintentar
-                        </Button>
-                    ) : (
-                        hasActiveFilters && (
-                            <Button size="small" onClick={onClearFilters}>
-                                Limpiar filtros
-                            </Button>
-                        )
-                    )}
+            {errorMessage ? (
+                <Box role="status" sx={STATE_BOX_SX}>
+                    <CloudOffRoundedIcon aria-hidden />
+                    <Typography variant="body2">{errorMessage}</Typography>
+                    <Button size="small" onClick={onRetry}>
+                        Reintentar
+                    </Button>
                 </Box>
             ) : (
                 <DataTable
@@ -450,10 +436,24 @@ export function GenerationListCard({
                         headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
                     }}
                     actions={{ render: renderActions }}
+                    empty={
+                        <Box role="status" sx={STATE_BOX_SX}>
+                            <SearchOffOutlinedIcon aria-hidden />
+                            <Typography variant="body2">
+                                {hasActiveFilters
+                                    ? "No se encontraron generaciones con los filtros aplicados."
+                                    : "Aún no hay generaciones registradas."}
+                            </Typography>
+                            {hasActiveFilters && (
+                                <Button size="small" onClick={onClearFilters}>
+                                    Limpiar filtros
+                                </Button>
+                            )}
+                        </Box>
+                    }
                     pagination={
-                        isLoading
-                            ? undefined
-                            : {
+                        !isLoading && totalCount > 0
+                            ? {
                                   count: totalCount,
                                   page,
                                   pageSize,
@@ -463,6 +463,7 @@ export function GenerationListCard({
                                   getItemAriaLabel: (type) =>
                                       type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
                               }
+                            : undefined
                     }
                 />
             )}

@@ -1,6 +1,6 @@
 # Issue d-22 — Historial de generaciones: encabezados visibles en el vacío, «Limpiar filtros» siempre presente y textos homogéneos
 
-> **Estado:** 🔲 redactado (2026-12-24; pendiente de implementación).
+> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26, rama `issue_d-22`; evidencia en §13).
 > **Rama:** este `.md` vive en la rama `issue_d-22` (base `origin/main` `3b63d6e`), empujada a
 > `origin/issue_d-22` con la PR #169 (solo documentación) → `main`, y se mergea a `main` antes de
 > implementar. La implementación va en una rama `issue_d-22` nueva creada desde `main` una vez
@@ -403,24 +403,24 @@ las cabeceras, placeholder, estado de error como `Alert`) queda en §12, fuera d
 
 ## 10. Criterios de cierre
 
-- [ ] El vacío de «Historial de generaciones» se pinta dentro de la `DataTable` (`empty`); con
+- [x] El vacío de «Historial de generaciones» se pinta dentro de la `DataTable` (`empty`); con
       0 filas (sin generaciones o sin coincidencias) la fila de cabeceras sigue visible.
-- [ ] Sin filtros el texto es «Aún no hay generaciones registradas.»; con filtros se mantiene
+- [x] Sin filtros el texto es «Aún no hay generaciones registradas.»; con filtros se mantiene
       «No se encontraron generaciones con los filtros aplicados.» y su botón «Limpiar filtros».
-- [ ] La barra de filtros muestra «Limpiar filtros» al costado de «Estado» siempre:
+- [x] La barra de filtros muestra «Limpiar filtros» al costado de «Estado» siempre:
       deshabilitado sin filtros, habilitado con ellos; limpia como antes.
-- [ ] La búsqueda se rotula «Buscar por nombre del documento».
-- [ ] Con la tabla vacía no aparece paginación («Filas por página» / «0–0 de 0»); cargando se
+- [x] La búsqueda se rotula «Buscar por nombre del documento».
+- [x] Con la tabla vacía no aparece paginación («Filas por página» / «0–0 de 0»); cargando se
       mantiene el esqueleto de 5 filas.
-- [ ] El estado de error queda como hoy (caja `role="status"` con «Reintentar» fuera de la
+- [x] El estado de error queda como hoy (caja `role="status"` con «Reintentar» fuera de la
       tabla).
-- [ ] Tests de `GenerationListCard.test.tsx` y `GenerationsPage.test.tsx` actualizados y nuevos
+- [x] Tests de `GenerationListCard.test.tsx` y `GenerationsPage.test.tsx` actualizados y nuevos
       según §7.1; `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` en verde con output real en §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; `DataTable`
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; `DataTable`
       y las demás vistas intactas.
-- [ ] Checklist manual §7.2 corrido y anotado en §13.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); commit(s)
+- [x] Checklist manual §7.2 corrido y anotado en §13.
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); commit(s)
       en la rama `issue_d-22` empujados; el responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -452,20 +452,46 @@ las cabeceras, placeholder, estado de error como `Alert`) queda en §12, fuera d
 
 ## 13. Estado de implementación
 
-**Estado:** 🔲 pendiente de implementación.
+**Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-26).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-(La llena quien implementa.)
+El árbol coincide con §2 (`origin/main` `84650ef`). `DataTable` ya admite `empty`. La caja centrada de
+error y vacío pasa a la constante `STATE_BOX_SX` de `GenerationListCard.tsx`, porque ahora se usa en
+dos sitios. Sin desviaciones respecto a §5.
 
 ### 13.2 Evidencia de pruebas
 
-(La llena quien implementa: salida real de `lint`, `build`, `test`, `test:coverage` y
-`perf:check`.)
+Con Node 24.24.0. La versión instalada en el equipo (22.12) es anterior a la que exige `jsdom` y con
+ella la suite no arranca, tampoco en `main`.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 79 passed (79) · Tests 716 passed (716)
+npm run test:coverage   Test Files 79 passed (79) · Tests 716 passed (716)
+                        Statements 98.76 % · Branches 96.7 % · Functions 98.83 % · Lines 99.28 %
+npm run perf:check      inicial 220.9 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
 
 ### 13.3 Checklist manual
 
-(La llena quien implementa con el resultado de §7.2.)
+Build de producción en Chrome, a 1366×768 y 390×800, con las respuestas de la API simuladas (lista
+vacía, el fixture `generation-list.json` y error 500).
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Vacío: 7 cabeceras visibles, el mensaje como única fila y sin «Filas por página» |
+| 2 | ✔ «Limpiar filtros» al costado de «Estado», deshabilitado sin filtros |
+| 3 | ✔ Sin coincidencias: cabeceras visibles y dos botones; cualquiera de los dos restaura la lista |
+| 4 | ✔ Etiqueta «Buscar por nombre del documento» |
+| 5 | ✔ Con filas: tabla, selección y paginación. Descargar, cancelar y eliminar, solo con los tests |
+| 6 | ✔ Error: caja con «Reintentar» y sin tabla |
+| 7 | ✔ «Resultados» y «Documentos»: misma barra y vacío dentro de la tabla |
+| 8 | ✔ Comandos en verde (§13.2) |
+
+A 390 px la página no se desborda. Consola sin errores, salvo los 500 provocados.
 
 ### 13.4 Revisión y cierre
 
