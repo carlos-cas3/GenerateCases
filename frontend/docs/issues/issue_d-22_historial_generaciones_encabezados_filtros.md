@@ -1,6 +1,7 @@
 # Issue d-22 — Historial de generaciones: encabezados visibles en el vacío, «Limpiar filtros» siempre presente y textos homogéneos
 
-> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26, rama `issue_d-22`; evidencia en §13).
+> **Estado:** ✅ cerrado (2026-12-27): revisión y prueba del responsable en local, conformes;
+> evidencia en §13 y cierre en §13.4. Implementación mergeada en `main` con la PR #173 (`3307408`).
 > **Rama:** este `.md` vive en la rama `issue_d-22` (base `origin/main` `3b63d6e`), empujada a
 > `origin/issue_d-22` con la PR #169 (solo documentación) → `main`, y se mergea a `main` antes de
 > implementar. La implementación va en una rama `issue_d-22` nueva creada desde `main` una vez
@@ -452,7 +453,7 @@ las cabeceras, placeholder, estado de error como `Alert`) queda en §12, fuera d
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-26).
+**Estado:** ✅ cerrado (2026-12-27). Mergeada en `main` con la PR #173 (`3307408`).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -493,7 +494,14 @@ vacía, el fixture `generation-list.json` y error 500).
 
 A 390 px la página no se desborda. Consola sin errores, salvo los 500 provocados.
 
-### 13.4 Revisión y cierre
+### 13.4 Revisión y cierre (2026-12-27)
 
-(La llena el responsable/revisor al cerrar: ✅, diff contra §6, refs, evidencia y prueba
-manual.)
+El responsable revisó y probó la vista «Historial de generaciones» en local (vacío con cabeceras,
+«Limpiar filtros» siempre presente, textos y búsqueda) y la PR #173 se mergeó en `main` el
+2026-12-27 (`3307408`). Se revisó el diff contra §6: solo `GenerationListCard.tsx` y su test,
+`GenerationsPage.tsx` y su test, y este `.md`; sin backend ni dependencias. La verificación local
+en la rama de la PR coincidió con §13.2 (79 archivos, 716 tests; 98.76 % statements, 98.83 %
+functions, 99.28 % lines; 220.9 kB gzip inicial y chunk de 147.8 kB) y los checks de la PR
+quedaron en verde (Validate frontend, Validate backend, PR title, SonarCloud). Cierre documental:
+cabecera a ✅ y este §13.4; sin cambios de código. Los pendientes de la serie siguen en §12 y no
+bloquean el cierre.

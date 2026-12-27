@@ -1,6 +1,8 @@
 # Issue d-14 — Atajos de teclado nativos de la SPA, panel de ayuda (`?`) y vista «Ajustes»
 
-> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26; evidencia en §13)
+> **Estado:** ✅ cerrado (2026-12-27): revisión y prueba del responsable en local, conformes; ajustes
+> de revisión en §13.4 y cierre en §13.5. Implementación mergeada en `main` con la PR #175
+> (`561cc6f`); README y captura actualizados en la PR #176 (`aa1d38a`).
 > **Rama:** este `.md` vive en la rama `issue_d-14` (base `origin/main` `4da4e09`,
 > 2026-12-24), empujada a `origin/issue_d-14` con la PR #170 (solo de documentación) → `main`,
 > y se mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
@@ -897,8 +899,8 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-26). Rama `issue_d-14`
-desde `origin/main` `84650ef`.
+**Estado:** ✅ cerrado (2026-12-27). Rama `issue_d-14` desde `origin/main` `84650ef`; mergeada en
+`main` con la PR #175 (`561cc6f`).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -967,3 +969,13 @@ están cubiertas en `shortcuts.test.ts`.
 - Comprobado en el navegador: el modal abre con las secciones Navegación, Ayuda y Búsqueda,
   sin divisor, sin interruptor y sin texto de Vimium; Ajustes muestra la nota de Vimium en
   «Preferencias».
+
+### 13.5 Revisión y cierre (2026-12-27)
+
+El responsable revisó y probó la implementación en local: el panel de atajos, la navegación con
+`Alt+1..5`, `Alt+/`, la búsqueda de Trazabilidad, el interruptor «Atajos de la página» y la vista
+«Ajustes». Los dos ajustes pedidos en revisión quedaron en §13.4 y en la rama `issue_d-14` antes
+del merge. La PR #175 entró a `main` el 2026-12-27 (`561cc6f`) y la PR #176 actualizó el README
+raíz, `backend/README.md` y la captura de Ajustes (`aa1d38a`). Este cierre es documental: cabecera
+a ✅ y §13; sin cambios de código. Los pendientes de la serie siguen en §12 y no bloquean el
+cierre.
