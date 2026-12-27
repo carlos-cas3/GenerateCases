@@ -67,6 +67,8 @@ class CreateGenerationRequest(BaseModel):
 
     document_id: UUID
     configuration: GenerationConfiguration = Field(default_factory=GenerationConfiguration)
+    # F12-02: generación origen cuyos artefactos de P1 y P2 se copian. Ausente o `null` = generación normal.
+    reuse_from_generation_id: UUID | None = None
 
 
 class StageWarning(BaseModel):

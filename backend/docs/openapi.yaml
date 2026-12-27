@@ -345,6 +345,12 @@ paths:
         `config_snapshot`, que queda fija desde este momento) y sus siete etapas en `pending`,
         y programa el pipeline. La respuesta es inmediata (`202 Accepted`); el
         progreso se consulta con polling sobre `GET /generations/{generation_id}`.
+
+        Con `reuse_from_generation_id` (F12-02) se copian las HU, clasificaciones, RF y vínculos
+        HU–RF de esa generación: P1 y P2 terminan `completed` sin leer el documento ni llamar al
+        LLM (`runtime_info.reused=true` y `runtime_info.reused_from_generation_id`), y el pipeline
+        sigue en P3 o en P5 según `semantic_clustering_enabled`. La generación origen no se
+        modifica. Si no se puede reutilizar, la petición se rechaza sin registrar nada.
       requestBody:
         required: true
         content:
@@ -388,7 +394,9 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/DocumentNotFound"
+          $ref: "#/components/responses/ReuseSourceNotFound"
+        "409":
+          $ref: "#/components/responses/ReuseSourceInvalid"
         "503":
           description: |
             Falló la comprobación previa de las dependencias de IA (LLM o embeddings). La
@@ -1039,6 +1047,35 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             error: { code: GENERATION_NOT_FOUND, message: La generación indicada no existe. }
+    ReuseSourceNotFound:
+      description: No existe el documento o la generación origen de `reuse_from_generation_id`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            document_not_found:
+              summary: Documento inexistente
+              value:
+                error: { code: DOCUMENT_NOT_FOUND, message: El documento indicado no existe., details: {} }
+            reuse_source_not_found:
+              summary: Generación origen inexistente
+              value:
+                error: { code: REUSE_SOURCE_NOT_FOUND, message: La generación origen indicada no existe., details: {} }
+    ReuseSourceInvalid:
+      description: |
+        La generación origen no se puede reutilizar. `details.reason` indica el motivo:
+        `document_mismatch` (el contenido del documento es distinto), `p1_not_completed`,
+        `p2_not_completed` o `no_requirements` (P2 terminó sin RF).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: REUSE_SOURCE_INVALID
+              message: La generación origen no se puede reutilizar.
+              details: { reason: document_mismatch }
     TestCaseNotFound:
       description: No existe la generación o el caso de prueba no pertenece a ella.
       content:
@@ -1203,6 +1240,12 @@ components:
       properties:
         document_id: { type: string, format: uuid }
         configuration: { $ref: "#/components/schemas/GenerationConfiguration" }
+        reuse_from_generation_id:
+          type: string
+          format: uuid
+          description: >-
+            Generación origen cuyos artefactos de P1 y P2 se copian a esta generación. Debe ser del
+            mismo documento (mismo checksum SHA-256), tener P1 y P2 en `completed` y al menos 1 RF.
     GenerationStage:
       type: object
       description: Tabla `generation_stages`. El `name` proviene de un catálogo del código y no se almacena.

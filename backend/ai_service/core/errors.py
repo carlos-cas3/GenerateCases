@@ -65,6 +65,20 @@ class GenerationNotActive(AppError):
     default_message = "La generación ya terminó y no puede cancelarse."
 
 
+class ReuseSourceNotFound(AppError):
+    """La generación origen de `reuse_from_generation_id` no existe (F12-02)."""
+
+    code = "REUSE_SOURCE_NOT_FOUND"
+    default_message = "La generación origen indicada no existe."
+
+
+class ReuseSourceInvalid(AppError):
+    """La generación origen no cumple las condiciones para reutilizar P1/P2; `details.reason` dice cuál."""
+
+    code = "REUSE_SOURCE_INVALID"
+    default_message = "La generación origen no se puede reutilizar."
+
+
 class TestCaseNotFound(AppError):
     __test__ = False  # no es una clase de pytest
 

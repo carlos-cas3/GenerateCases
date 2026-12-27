@@ -12,6 +12,9 @@
    Si se cancela la generación (F9-05), se corta antes del siguiente lote o reintento y se
    persisten igual los lotes ya completados (aviso `CANCELLED_WITH_PARTIAL`).
 5. 0 RF → aviso `NO_REQUIREMENTS_EXTRACTED` y `skip_remaining=True` (D-29).
+
+Con `context.reuse_from_generation_id` (F12-02) no hay lotes ni LLM: se copian las clasificaciones,
+los RF y los vínculos de otra generación, con `id` nuevos y los mismos códigos.
 """
 
 import asyncio
@@ -21,7 +24,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
@@ -30,7 +33,7 @@ from ai_service.core.errors import LlmContextLengthError, LlmError, PersistenceE
 from ai_service.pipeline.cancellation import CANCELLED_WITH_PARTIAL_CODE, PipelineCancelled
 from ai_service.pipeline.context import PipelineContext
 from ai_service.pipeline.contracts.common import StoryClassificationCategory, StoryValidationStatus
-from ai_service.pipeline.contracts.p1 import UserStory
+from ai_service.pipeline.contracts.p1 import P1Output, UserStory
 from ai_service.pipeline.contracts.p2 import (
     FunctionalRequirement,
     P2Config,
@@ -48,7 +51,8 @@ from ai_service.pipeline.stages.llm_output import (
     drop_blank_list_items as _drop_blank_list_items,
     strip_code_fence as _strip_code_fence,
 )
-from ai_service.repositories.pipeline_results import PipelineResultsRepository
+from ai_service.pipeline.stages.p1_normalize import load_reuse_source, reuse_invalid, reuse_unavailable
+from ai_service.repositories.pipeline_results import PipelineResultsRepository, ReusableArtifacts
 from ai_service.schemas.generations import LlmRun, StageKey, StageWarning
 
 logger = logging.getLogger(__name__)
@@ -88,6 +92,8 @@ class RequirementsStage(StageBase):
     async def run(self, context: PipelineContext) -> StageResult:
         if context.p1_output is None:
             raise RuntimeError("P2 requiere p1_output: P1 no se ejecutó")
+        if context.reuse_from_generation_id is not None:
+            return await self._reuse(context, context.p1_output, context.reuse_from_generation_id)
         stories = tuple(s for s in context.p1_output.user_stories if s.validation_status != StoryValidationStatus.INVALID)
         if not stories:  # P1Output lo impide; defensa en profundidad (D-29)
             return StageResult(
@@ -113,10 +119,7 @@ class RequirementsStage(StageBase):
                 "P2 RF no funcional descartado generation_id=%s description=%s",
                 context.generation_id, draft.description,
             )
-        try:
-            await self._results.persist_p2_requirements(context.generation_id, output.to_rpc_payload())
-        except PersistenceError as exc:
-            raise StageError(exc.code, exc.message, retryable=True, details=exc.details or None) from exc
+        await self._persist(context, output)
 
         context.p2_output = output
         categories = Counter(item.category.value for item in output.classifications)
@@ -129,6 +132,78 @@ class RequirementsStage(StageBase):
             llm_runs=tuple(result.run for result in results),
             runtime_info=self._runtime_info(prompt, output, results),
             skip_remaining=not output.requirements,
+        )
+
+    async def _persist(self, context: PipelineContext, output: P2Output) -> None:
+        try:
+            await self._results.persist_p2_requirements(context.generation_id, output.to_rpc_payload())
+        except PersistenceError as exc:
+            raise StageError(exc.code, exc.message, retryable=True, details=exc.details or None) from exc
+
+    # ------------------------------------------------------------ reutilización (F12-02)
+    async def _reuse(self, context: PipelineContext, p1_output: P1Output, source_id: UUID) -> StageResult:
+        """Copia clasificaciones, RF y vínculos de la generación origen. No llama al LLM."""
+        artifacts = await load_reuse_source(self._results, source_id)
+        if not artifacts.requirements:
+            # El servicio ya exigió ≥1 RF al crear: si no hay, se borraron después. Terminar con 0 RF
+            # y `completed` ocultaría que la comparación no es válida.
+            raise reuse_unavailable(source_id)
+        try:
+            output = self._copy_output(artifacts)
+        except ValidationError as exc:
+            raise reuse_invalid(source_id, "requirements") from exc
+        processable = {s.code for s in p1_output.user_stories if s.validation_status != StoryValidationStatus.INVALID}
+        if {item.user_story_code for item in output.classifications} != processable:
+            raise reuse_invalid(source_id, "classifications")
+        await self._persist(context, output)
+
+        context.p2_output = output
+        logger.info(
+            "P2 reutilizada generation_id=%s reuse_from=%s rf=%s",
+            context.generation_id, source_id, len(output.requirements),
+        )
+        return StageResult(
+            runtime_info={
+                "reused": True,
+                "reused_from_generation_id": str(source_id),
+                "stories_processed": len(output.classifications),
+                "requirements_count": len(output.requirements),
+                "batches": 0,
+            }
+        )
+
+    @staticmethod
+    def _copy_output(artifacts: ReusableArtifacts) -> P2Output:
+        """`P2Output` nuevo; `P2Output` valida que cada RF apunte a HU clasificadas y no `no_aplicable`."""
+        classifications = [
+            {
+                "user_story_code": story.code,
+                "category": story.classification,
+                "rationale": story.classification_rationale,
+                "clarification_items": story.clarification_items,
+            }
+            for story in artifacts.user_stories
+            if story.classification is not None
+        ]
+        requirements = [
+            {
+                "id": uuid4(),
+                "code": requirement.code,
+                "description": requirement.description,
+                "source_text": requirement.source_text,
+                "user_story_codes": requirement.user_story_codes,
+            }
+            for requirement in artifacts.requirements
+        ]
+        covered = {code for requirement in artifacts.requirements for code in requirement.user_story_codes}
+        return P2Output.model_validate(
+            {
+                "classifications": classifications,
+                "requirements": requirements,
+                "stories_without_requirements": [
+                    item["user_story_code"] for item in classifications if item["user_story_code"] not in covered
+                ],
+            }
         )
 
     def _runtime_info(

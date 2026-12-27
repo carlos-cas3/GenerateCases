@@ -105,6 +105,27 @@ def test_error_contracts(client: TestClient, store, validate) -> None:
         validate(response.json(), "Error")
 
 
+def test_reuse_source_contracts(client: TestClient, store, validate) -> None:
+    """F12-02: `reuse_from_generation_id` y sus errores 404/409 cumplen el YAML."""
+    from ai_service.schemas.generations import CreateGenerationRequest
+
+    body = {"document_id": str(DOCUMENT_ID), "reuse_from_generation_id": str(uuid4())}
+    validate(body, "CreateGenerationRequest")
+    spec = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
+    schema = spec["components"]["schemas"]["CreateGenerationRequest"]
+    assert set(schema["properties"]) == set(CreateGenerationRequest.model_fields)
+    assert schema["required"] == ["document_id"] and schema["additionalProperties"] is False
+
+    missing = client.post(URL, json=body)
+    not_ready = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.QUEUED)
+    invalid = client.post(URL, json={**body, "reuse_from_generation_id": str(not_ready)})
+    assert (missing.status_code, invalid.status_code) == (404, 409)
+    for response, component in ((missing, "ReuseSourceNotFound"), (invalid, "ReuseSourceInvalid")):
+        validate(response.json(), "Error")
+        declared = spec["paths"][URL]["post"]["responses"][str(response.status_code)]
+        assert declared == {"$ref": f"#/components/responses/{component}"}
+
+
 def test_stage_metadata_contract(store, validate) -> None:
     from ai_service.schemas.generations import LlmRun, StageWarning
     from ai_service.services.generations import to_generation

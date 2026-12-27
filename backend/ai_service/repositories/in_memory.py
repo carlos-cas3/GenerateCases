@@ -19,6 +19,7 @@ from ai_service.core.errors import (
     MissingIdentifierError,
 )
 from ai_service.core.time import utc_now
+from ai_service.repositories.pipeline_results import ReusableArtifacts, build_reusable_artifacts
 from ai_service.repositories.results import (
     ClusterMemberRow,
     ClusterRow,
@@ -425,6 +426,17 @@ class InMemoryPipelineResultsRepository:
             existing["requirement_codes"].extend(
                 code for code in case.get("requirement_codes", []) if code not in existing["requirement_codes"]
             )
+
+    async def load_reusable_artifacts(self, generation_id: UUID) -> ReusableArtifacts | None:
+        self.calls.append(("load_reusable_artifacts", generation_id))
+        codes_by_requirement: dict[str, set[str]] = {}
+        for story_code, requirement_code in self._store.story_requirements.get(generation_id, set()):
+            codes_by_requirement.setdefault(requirement_code, set()).add(story_code)
+        return build_reusable_artifacts(
+            list(self._store.user_stories.get(generation_id, {}).values()),
+            list(self._store.requirements.get(generation_id, {}).values()),
+            codes_by_requirement,
+        )
 
 
 _STEP_NAMESPACE = UUID("5b0f3c1e-7a2d-4e8f-9c61-0d2a4b6e8f10")

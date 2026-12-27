@@ -62,6 +62,8 @@ class PipelineContext:
     ------------------
     ``generation_id``, ``document_id`` y ``configuration`` los fija el servicio
     de ejecución antes de llamar al orquestador y no se modifican después.
+    ``reuse_from_generation_id`` (F12-02) también se fija ahí: con valor, P1 y P2 copian los
+    artefactos de esa generación en lugar de leer el documento y llamar al LLM.
 
     Outputs de etapa
     ----------------
@@ -84,6 +86,7 @@ class PipelineContext:
     generation_id: UUID
     document_id: UUID
     configuration: PipelineConfiguration
+    reuse_from_generation_id: UUID | None = None
 
     # --- outputs de etapa (None hasta que la etapa completa con éxito) ---
     p1_output: P1Output | None = field(default=None)
