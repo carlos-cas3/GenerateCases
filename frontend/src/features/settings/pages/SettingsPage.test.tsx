@@ -195,6 +195,9 @@ describe('SettingsPage', () => {
             expect(toggle).toBeChecked()
             expect(within(preferences).getByText('Activados')).toBeInTheDocument()
             expect(within(preferences).getByText(/extensión como Vimium/)).toBeInTheDocument()
+            expect(
+                within(preferences).getByText(/desactívala para este sitio/),
+            ).toBeInTheDocument()
 
             await user.click(toggle)
             expect(onShortcutsChange).toHaveBeenLastCalledWith(false)

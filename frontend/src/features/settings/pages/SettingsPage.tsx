@@ -150,7 +150,7 @@ export function SettingsPage({
                         checked={shortcutsEnabled}
                         onChange={onShortcutsChange}
                         stateText={{ on: "Activados", off: "Desactivados" }}
-                        description="Atajos de teclado del sitio en este navegador. Consulta la lista con ? o con el botón de teclado de la barra superior. Si tienes una extensión como Vimium, puede que ? no funcione: usa Ctrl/Cmd + / como alternativa."
+                        description="Pulsa ? o el botón de teclado de la barra superior para ver la lista. Si una extensión como Vimium interfiere, desactívala para este sitio."
                     />
                 </SettingsCard>
             </Stack>

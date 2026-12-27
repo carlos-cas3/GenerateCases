@@ -954,8 +954,8 @@ están cubiertas en `shortcuts.test.ts`.
   interruptor «Atajos de la página» y la sección «Con Vimium». El interruptor ya está en
   Ajustes → Preferencias, así que en el panel era repetición.
 - La advertencia de Vimium pasa a la descripción del interruptor en Ajustes → Preferencias:
-  «Si tienes una extensión como Vimium, puede que ? no funcione: usa Ctrl/Cmd + / como
-  alternativa.»
+  «Pulsa ? o el botón de teclado de la barra superior para ver la lista. Si una extensión como
+  Vimium interfiere, desactívala para este sitio.»
 - Tests actualizados: `ShortcutsProvider.test.tsx` (el panel abre sin divisor, interruptor ni
   nota; el apagado/encendido se prueba a través de la preferencia) y `SettingsPage.test.tsx`
   (texto de Vimium en «Preferencias»).
