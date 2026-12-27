@@ -947,3 +947,23 @@ Build de producción en Chrome contra un backend local, con teclas simuladas de 
 
 **Falta comprobar a mano:** Vimium y un teclado físico en español o latinoamericano. Sus combinaciones
 están cubiertas en `shortcuts.test.ts`.
+
+### 13.4 Cambios tras la revisión (2026-12-27)
+
+- El panel «Atajos de teclado» queda solo con la lista de atajos: se quitan el divisor, el
+  interruptor «Atajos de la página» y la sección «Con Vimium». El interruptor ya está en
+  Ajustes → Preferencias, así que en el panel era repetición.
+- La advertencia de Vimium pasa a la descripción del interruptor en Ajustes → Preferencias:
+  «Si tienes una extensión como Vimium, puede que ? no funcione: usa Ctrl/Cmd + / como
+  alternativa.»
+- Tests actualizados: `ShortcutsProvider.test.tsx` (el panel abre sin divisor, interruptor ni
+  nota; el apagado/encendido se prueba a través de la preferencia) y `SettingsPage.test.tsx`
+  (texto de Vimium en «Preferencias»).
+- Evidencia tras el cambio (Node 24.22.1): `npm run lint` exit 0; `npx tsc6 -b --force` exit 0;
+  `npx vite build` exit 0; `npm run perf:check` 224.7 kB gzip inicial (≤ 250) y chunk más pesado
+  147.8 kB gzip (≤ 200), dentro del presupuesto; `npm run test:coverage` Test Files 85 passed
+  (85) · Tests 848 passed (848); Statements 98.85 % · Branches 96.8 % · Functions 98.92 % ·
+  Lines 99.33 %.
+- Comprobado en el navegador: el modal abre con las secciones Navegación, Ayuda y Búsqueda,
+  sin divisor, sin interruptor y sin texto de Vimium; Ajustes muestra la nota de Vimium en
+  «Preferencias».

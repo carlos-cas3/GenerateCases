@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 
 export interface ShortcutsContextValue {
-    /** Preferencia «Atajos de la página»: única fuente para el panel de ayuda y Ajustes. */
+    /** Preferencia «Atajos de la página»: única fuente para los atajos del sitio y la vista Ajustes. */
     shortcutsEnabled: boolean;
     setShortcutsEnabled: (enabled: boolean) => void;
     openHelp: () => void;

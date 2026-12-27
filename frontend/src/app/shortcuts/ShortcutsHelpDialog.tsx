@@ -5,11 +5,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import Divider from "@mui/material/Divider";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
-import { PreferenceSwitch } from "@/shared/preferences/PreferenceSwitch";
 import { SHORTCUTS, type ShortcutDefinition, type ShortcutGroup } from "./shortcuts";
 
 const GROUPS: ShortcutGroup[] = ["Navegación", "Ayuda", "Búsqueda"];
@@ -73,17 +71,10 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDefinition }) {
 export interface ShortcutsHelpDialogProps {
     open: boolean;
     onClose: () => void;
-    shortcutsEnabled: boolean;
-    onShortcutsChange: (enabled: boolean) => void;
 }
 
-/** Panel «Atajos de teclado»: la lista sale del catálogo y el interruptor los apaga en este navegador. */
-export function ShortcutsHelpDialog({
-    open,
-    onClose,
-    shortcutsEnabled,
-    onShortcutsChange,
-}: ShortcutsHelpDialogProps) {
+/** Panel «Atajos de teclado»: solo la lista de atajos; el interruptor y la advertencia de Vimium viven en Ajustes. */
+export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps) {
     const id = useId();
     return (
         <Dialog
@@ -113,28 +104,6 @@ export function ShortcutsHelpDialog({
                             </Box>
                         </Box>
                     ))}
-                    <Divider />
-                    <PreferenceSwitch
-                        label="Atajos de la página"
-                        checked={shortcutsEnabled}
-                        onChange={onShortcutsChange}
-                        stateText={{ on: "Activados", off: "Desactivados" }}
-                        description={
-                            shortcutsEnabled
-                                ? "Se aplica a todo el sitio en este navegador."
-                                : "Ninguna tecla de esta lista responde. El botón de teclado de la barra superior sigue abriendo este panel para volver a activarlos."
-                        }
-                    />
-                    <Box component="section" aria-labelledby={`${id}-vimium`}>
-                        <Typography id={`${id}-vimium`} variant="subtitle2" component="h3">
-                            Con Vimium
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                            La extensión se queda con <Kbd>?</Kbd> y <Kbd>/</Kbd>. Usa <Kbd>Ctrl/Cmd</Kbd> +{" "}
-                            <Kbd>/</Kbd> y <Kbd>Alt</Kbd> + <Kbd>/</Kbd>, o añade este sitio a «Excluded URLs» en
-                            las opciones de Vimium.
-                        </Typography>
-                    </Box>
                 </Stack>
             </DialogContent>
             <DialogActions>

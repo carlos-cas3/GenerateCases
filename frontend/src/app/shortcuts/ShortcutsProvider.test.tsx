@@ -21,13 +21,14 @@ const onPage = vi.fn()
 
 function View({ children }: { children?: React.ReactNode }) {
     const { pathname } = useLocation()
-    const { openHelp, shortcutsEnabled } = useShortcuts()
+    const { openHelp, shortcutsEnabled, setShortcutsEnabled } = useShortcuts()
     usePageShortcut(TRACEABILITY_SEARCH_SHORTCUT, onPage)
     return (
         <>
             <output>{pathname}</output>
             <span>{shortcutsEnabled ? 'atajos sí' : 'atajos no'}</span>
             <button onClick={openHelp}>ayuda</button>
+            <button onClick={() => setShortcutsEnabled(!shortcutsEnabled)}>alternar atajos</button>
             {children}
         </>
     )
@@ -55,13 +56,17 @@ beforeEach(() => {
 })
 
 describe('panel de ayuda', () => {
-    it('? lo abre con las secciones, las teclas y la nota de Vimium', async () => {
+    it('? lo abre con las secciones y las teclas, sin divisor, interruptor ni nota de Vimium', async () => {
         setup()
         expect(press(HELP)).toBe(true)
         const panel = await dialog()
-        for (const group of ['Navegación', 'Ayuda', 'Búsqueda', 'Con Vimium']) {
+        for (const group of ['Navegación', 'Ayuda', 'Búsqueda']) {
             expect(within(panel).getByRole('region', { name: group })).toBeInTheDocument()
         }
+        expect(within(panel).queryByRole('region', { name: 'Con Vimium' })).not.toBeInTheDocument()
+        expect(within(panel).queryByRole('separator')).not.toBeInTheDocument()
+        expect(within(panel).queryByRole('switch')).not.toBeInTheDocument()
+        expect(within(panel).queryByText(/Vimium/)).not.toBeInTheDocument()
         const row = within(panel).getByText('Ir a Nueva generación').closest('li') as HTMLElement
         expect(Array.from(row.querySelectorAll('kbd')).map((key) => key.textContent)).toEqual(['Alt', '1'])
         expect(within(panel).getByText('Solo en Trazabilidad')).toBeInTheDocument()
@@ -151,36 +156,33 @@ describe('navegación y búsqueda', () => {
 })
 
 describe('interruptor «Atajos de la página»', () => {
-    it('apaga todos los atajos, lo recuerda y se reactiva desde el panel', async () => {
+    it('apaga todos los atajos, lo recuerda y se reactiva al cambiar la preferencia', async () => {
         const user = userEvent.setup()
         const { unmount } = setup(<input data-shortcut-search="" aria-label="buscar" />)
-        press(HELP)
-        let panel = await dialog()
-        const toggle = within(panel).getByRole('switch', { name: 'Atajos de la página' })
-        expect(toggle).toBeChecked()
-        expect(within(panel).getByText('Activados')).toBeInTheDocument()
-
-        await user.click(toggle)
-        expect(within(panel).getByText('Desactivados')).toBeInTheDocument()
-        expect(within(panel).getByText(/sigue abriendo este panel/)).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'alternar atajos' }))
         expect(screen.getByText('atajos no')).toBeInTheDocument()
         expect(window.localStorage.getItem(PREFERENCES_STORAGE_KEY)).toBe(
             '{"version":1,"values":{"shortcutsEnabled":false}}',
         )
-        await user.click(within(panel).getByRole('button', { name: 'Cerrar' }))
-        await expectClosed()
         for (const keys of [HELP, CTRL_SLASH, alt(1), ALT_SLASH, SLASH]) expect(press(keys)).toBe(false)
         expect(path()).toBe('/documents')
         expect(onPage).not.toHaveBeenCalled()
+
+        // Con los atajos apagados el botón «ayuda» sigue abriendo el panel, que ya no lleva interruptor.
+        await user.click(screen.getByRole('button', { name: 'ayuda' }))
+        const panel = await dialog()
+        expect(within(panel).queryByRole('switch')).not.toBeInTheDocument()
+        await user.click(within(panel).getByRole('button', { name: 'Cerrar' }))
+        await expectClosed()
         unmount()
 
         setup() // equivale a recargar
+        expect(screen.getByText('atajos no')).toBeInTheDocument()
         expect(press(HELP)).toBe(false)
-        await user.click(screen.getByRole('button', { name: 'ayuda' }))
-        panel = await dialog()
-        await user.click(within(panel).getByRole('switch', { name: 'Atajos de la página' }))
+        await user.click(screen.getByRole('button', { name: 'alternar atajos' }))
+        expect(screen.getByText('atajos sí')).toBeInTheDocument()
         expect(press(HELP)).toBe(true)
-        await expectClosed()
+        expect(await dialog()).toBeInTheDocument()
     })
 
     it('con la preferencia corrupta quedan activados', () => {

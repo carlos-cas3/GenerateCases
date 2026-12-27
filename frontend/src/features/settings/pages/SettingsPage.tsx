@@ -22,7 +22,7 @@ export interface SettingsPageProps {
     onSignOut: () => void;
     /** Tras guardar una clave válida. */
     onSignedIn: () => void;
-    /** Preferencia «Atajos de la página», la misma que muestra el panel de ayuda. */
+    /** Preferencia «Atajos de la página», compartida con el sistema de atajos del sitio. */
     shortcutsEnabled: boolean;
     onShortcutsChange: (enabled: boolean) => void;
 }
@@ -150,7 +150,7 @@ export function SettingsPage({
                         checked={shortcutsEnabled}
                         onChange={onShortcutsChange}
                         stateText={{ on: "Activados", off: "Desactivados" }}
-                        description="Atajos de teclado del sitio en este navegador. Consulta la lista con ? o con el botón de teclado de la barra superior."
+                        description="Atajos de teclado del sitio en este navegador. Consulta la lista con ? o con el botón de teclado de la barra superior. Si tienes una extensión como Vimium, puede que ? no funcione: usa Ctrl/Cmd + / como alternativa."
                     />
                 </SettingsCard>
             </Stack>

@@ -54,12 +54,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     return (
         <ShortcutsContext value={value}>
             {children}
-            <ShortcutsHelpDialog
-                open={helpOpen}
-                onClose={() => setHelpOpen(false)}
-                shortcutsEnabled={shortcutsEnabled}
-                onShortcutsChange={setShortcutsEnabled}
-            />
+            <ShortcutsHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
         </ShortcutsContext>
     );
 }

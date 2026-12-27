@@ -194,6 +194,7 @@ describe('SettingsPage', () => {
             const toggle = within(preferences).getByRole('switch', { name: 'Atajos de la página' })
             expect(toggle).toBeChecked()
             expect(within(preferences).getByText('Activados')).toBeInTheDocument()
+            expect(within(preferences).getByText(/extensión como Vimium/)).toBeInTheDocument()
 
             await user.click(toggle)
             expect(onShortcutsChange).toHaveBeenLastCalledWith(false)
