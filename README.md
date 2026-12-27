@@ -173,7 +173,7 @@ Scripts disponibles (desde `frontend/`):
 | `npm run test` | Suite de tests (Vitest). |
 | `npm run test:coverage` | Tests con cobertura (`coverage/`). |
 
-Vistas principales de la SPA: Nueva generación (`/`), Historial de generaciones (`/generations`), Resultados (`/results`), Documentos (`/documents`) y Configuración (`/settings`).
+Vistas principales de la SPA: Nueva generación (`/`), Historial de generaciones (`/generations`), Resultados (`/results`), Documentos (`/documents`) y Ajustes (`/settings`).
 
 ---
 
@@ -233,11 +233,11 @@ Detalles que conviene saber si lo activas en local:
 
 - **Generar un token:** `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 - **Con `curl`** hay que añadir `-H "Authorization: Bearer <token>"` a todas las peticiones salvo las dos de health.
-- **Con el SPA:** al abrir, el SPA sondea `GET /api/v1/documents?limit=1`; si recibe `401` te lleva a **Configuración** y te pide la clave. Escribe el mismo valor que pusiste en `backend/.env`. Se guarda en `localStorage` del navegador (clave `testgen.access_token`), no se compila en el bundle y se puede borrar con «Salir» en Configuración. Un `401` posterior (p. ej. tras rotar el token en el backend) borra la clave y vuelve a pedirla.
+- **Con el SPA:** al abrir, el SPA sondea `GET /api/v1/documents?limit=1`; si recibe `401` te lleva a **Ajustes** y te pide la clave. Escribe el mismo valor que pusiste en `backend/.env`. Se guarda en `localStorage` del navegador (clave `testgen.access_token`), no se compila en el bundle y se puede borrar con «Salir» en Ajustes. Un `401` posterior (p. ej. tras rotar el token en el backend) borra la clave y vuelve a pedirla.
 
-  ![Configuración: clave de acceso](docs/img/captura-acceso-clave.png)
+  ![Ajustes: clave de acceso](docs/img/captura-acceso-clave.png)
 
-  *Vista de Configuración con la clave de acceso: es la pantalla que muestra el SPA cuando la API responde `401` (es decir, con `ACCESS_TOKEN` definido en el backend).*
+  *Vista de Ajustes con las secciones «Acceso» y «Preferencias»: es la pantalla que muestra el SPA cuando la API responde `401` (es decir, con `ACCESS_TOKEN` definido en el backend).*
 - **Si `/docs` te da 404** estando en local, es precisamente porque tienes `ACCESS_TOKEN` definido: vacíala en `backend/.env` y reinicia el backend para recuperar Swagger (la especificación estática sigue en `backend/docs/openapi.yaml`).
 - **Si el SPA se queda en «necesita clave» y no quieres lidiar con el token en local:** deja `ACCESS_TOKEN=` vacío en `backend/.env`, reinicia el backend y recarga el SPA. (Si tenías una clave guardada, pulsa «Salir» o límpiala.)
 - `ACCESS_TOKEN` nunca va en una variable `VITE_*` ni en el repositorio: solo vive en el servidor (`.env` local o dashboard de Render).
@@ -313,4 +313,4 @@ El detalle de variables y operación está en `backend/README.md` (§8 y §9).
 - Los archivos `.env` están ignorados por git en backend y frontend; no los subas ni pegues su contenido en issues o PRs.
 - La clave `SUPABASE_SERVICE_ROLE_KEY`, las claves del proveedor LLM y `ACCESS_TOKEN` viven solo en el backend.
 - El frontend únicamente compila `VITE_API_URL`; nunca pongas secretos en variables `VITE_*`.
-- Sube siempre el mismo valor de `ACCESS_TOKEN` a la API y al SPA (se escribe en Configuración) cuando la auth esté activa.
+- Sube siempre el mismo valor de `ACCESS_TOKEN` a la API y al SPA (se escribe en Ajustes) cuando la auth esté activa.
