@@ -1,8 +1,8 @@
 # Issue d-21 — Reutilizar los mismos RF al generar con la configuración opuesta
 
-> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26, rama `issue_d-21` sobre
-> `issue_f12-02`; evidencia en §13). Ajuste de revisión 2026-12-27: aviso cuando ya existe una
-> generación con la misma configuración (D-8, §13.4).
+> **Estado:** ✅ cerrado (2026-12-27): revisión y prueba del responsable en local, conformes; ajuste
+> de revisión del 2026-12-27 (D-8, §13.4) y cierre en §13.5. Implementación mergeada en `main` con
+> la PR #174 (`5d2ce00`); evidencia en §13.
 > **Rama:** este `.md` vive en la rama de docs `analisis/issue-46-reutilizar-rfs` (base
 > `origin/main` `b765dad`) y se mergea a `main` antes de implementar. La implementación va en
 > una rama `issue_d-21` creada **desde `issue_f12-02`** (rama apilada: F12-02 puede estar aún
@@ -724,8 +724,8 @@ cambiarla.
 
 ## 13. Estado de implementación
 
-**🟡 implementado, pendiente de revisión visual** (2026-12-26). Rama `issue_d-21` desde `issue_f12-02`,
-sin cambios en backend. El ✅ lo pone el responsable.
+**✅ cerrado (2026-12-27).** Rama `issue_d-21` desde `issue_f12-02`, sin cambios en backend;
+mergeada en `main` con la PR #174 (`5d2ce00`).
 
 ### 13.1 Contraste y decisiones de implementación
 
@@ -803,3 +803,10 @@ agrupación y sin candidata opuesta): al subir el mismo archivo con la misma con
 una generación con esta configuración» con fecha y «1 RF»; «Generar de nuevo» crea `6002ff38…` sobre el
 mismo documento con P2 ejecutada con LLM (`batches=1`, sin `reused`). Sin cambios en el flujo de
 reutilización: con candidata opuesta sigue saliendo el modal de tres botones y «Cancelar» no crea nada.
+
+### 13.5 Revisión y cierre (2026-12-27)
+
+El responsable revisó y probó el flujo en local; de esa revisión salió el aviso de duplicado (D-8,
+§13.4) y, tras aplicarlo y verificarlo, la PR #174 se mergeó en `main` el 2026-12-27 (`5d2ce00`).
+Este cierre es documental: cabecera a ✅ y §13; sin cambios de código. Los pendientes de la serie
+siguen en §12 y no bloquean el cierre.
