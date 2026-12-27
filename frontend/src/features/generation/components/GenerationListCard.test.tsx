@@ -90,20 +90,38 @@ describe('GenerationListCard: estados de la lista', () => {
         expect(props.onRetry).toHaveBeenCalledTimes(1)
     })
 
-    it('muestra el vacío sin filtros', () => {
+    /** Con 0 filas la tabla conserva sus cabeceras y el mensaje es la única fila del cuerpo (d-22). */
+    const expectEmptyTable = (message: string) => {
+        const table = screen.getByRole('table', { name: 'Generaciones' })
+        expect(table).not.toHaveAttribute('aria-busy', 'true')
+        const headers = within(table).getAllByRole('columnheader')
+        expect(headers).toHaveLength(7)
+        expect(within(headers[0]).getByRole('checkbox')).toBeDisabled()
+        expect(headers.slice(1).map((header) => header.textContent)).toEqual([
+            'Documento',
+            'Fecha',
+            'Estado',
+            'Progreso',
+            'Clustering',
+            'Acciones',
+        ])
+        expect(within(table).getAllByRole('row')).toHaveLength(2)
+        expect(within(within(table).getByRole('status')).getByText(message)).toBeInTheDocument()
+        expect(screen.queryByText('Filas por página')).not.toBeInTheDocument()
+        expect(screen.queryByText(/de 0$/)).not.toBeInTheDocument()
+    }
+
+    it('muestra el vacío sin filtros bajo las cabeceras de la tabla', () => {
         renderCard({ rows: [], totalCount: 0 })
-        expect(screen.getByText('Aún no hay generaciones.')).toBeInTheDocument()
+        expectEmptyTable('Aún no hay generaciones registradas.')
         expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument()
-        expect(screen.queryByRole('table')).not.toBeInTheDocument()
     })
 
     it('muestra el vacío con filtros y limpia los filtros', async () => {
         const user = userEvent.setup()
         const { props } = renderCard({ hasActiveFilters: true })
 
-        expect(
-            screen.getByText('No se encontraron generaciones con los filtros aplicados.'),
-        ).toBeInTheDocument()
+        expectEmptyTable('No se encontraron generaciones con los filtros aplicados.')
         await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
         expect(props.onClearFilters).toHaveBeenCalledTimes(1)
     })

@@ -211,7 +211,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     >
                         <TextField
                             size="small"
-                            label="Buscar por documento"
+                            label="Buscar por nombre del documento"
                             value={filters.query}
                             onChange={(e) => changeFilters({ ...filters, query: e.target.value })}
                             sx={{ flex: "2 1 260px", minWidth: 0 }}
@@ -241,11 +241,15 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                                 </MenuItem>
                             ))}
                         </TextField>
-                        {hasActiveFilters && (
-                            <Button startIcon={<FilterAltOffOutlinedIcon />} onClick={clearFilters}>
-                                Limpiar filtros
-                            </Button>
-                        )}
+                        <Button
+                            variant="text"
+                            startIcon={<FilterAltOffOutlinedIcon />}
+                            onClick={clearFilters}
+                            disabled={!hasActiveFilters}
+                            sx={{ flexShrink: 0 }}
+                        >
+                            Limpiar filtros
+                        </Button>
                     </Box>
                 </BaseCard>
 

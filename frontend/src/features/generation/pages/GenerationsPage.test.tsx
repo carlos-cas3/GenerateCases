@@ -90,11 +90,11 @@ describe('GenerationsPage: carga y filtros', () => {
 
         expect(screen.getByRole('heading', { name: 'Historial de generaciones' })).toBeInTheDocument()
         expect(screen.getByText(/Busca una generación por su documento/)).toBeInTheDocument()
-        expect(screen.getByLabelText('Buscar por documento')).toBeInTheDocument()
+        expect(screen.getByLabelText('Buscar por nombre del documento')).toBeInTheDocument()
         expect(screen.getByRole('combobox', { name: 'Estado' })).toBeInTheDocument()
         expect(screen.getByText('informe.pdf')).toBeInTheDocument()
         expect(screen.getByText('reservas.docx')).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeDisabled()
 
         await user.click(screen.getByRole('button', { name: `Ver pipeline de ${rowLabel(first)}` }))
         expect(onOpenExecution).toHaveBeenCalledWith('g1')
@@ -128,7 +128,7 @@ describe('GenerationsPage: carga y filtros', () => {
         ]
         render(<GenerationsPage onOpenExecution={vi.fn()} />)
 
-        const search = screen.getByLabelText('Buscar por documento')
+        const search = screen.getByLabelText('Buscar por nombre del documento')
         await user.type(search, 'reservas')
         expect(screen.queryByText('informe.pdf')).not.toBeInTheDocument()
         expect(screen.getByText('reservas.docx')).toBeInTheDocument()
@@ -148,19 +148,43 @@ describe('GenerationsPage: carga y filtros', () => {
         expect(screen.getByText('reservas.docx')).toBeInTheDocument()
     })
 
+    it('«Limpiar filtros» está siempre en la barra y solo se habilita con filtros activos', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = [makeGeneration('g1', { documentName: 'informe.pdf' })]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        const bar = screen.getByRole('search', { name: 'Filtros de generaciones' })
+        const clear = within(bar).getByRole('button', { name: 'Limpiar filtros' })
+        const search = within(bar).getByLabelText('Buscar por nombre del documento')
+        expect(clear).toBeDisabled()
+
+        await user.type(search, 'informe')
+        expect(clear).toBeEnabled()
+        await user.click(clear)
+        expect(search).toHaveValue('')
+        expect(clear).toBeDisabled()
+
+        await user.click(within(bar).getByRole('combobox', { name: 'Estado' }))
+        await user.click(await screen.findByRole('option', { name: 'Completadas' }))
+        expect(clear).toBeEnabled()
+        await user.click(clear)
+        expect(clear).toBeDisabled()
+    })
+
     it('muestra el vacío con filtros activos y limpia desde la tarjeta', async () => {
         const user = userEvent.setup()
         mocks.list.generations = [makeGeneration('g1', { documentName: 'informe.pdf' })]
         render(<GenerationsPage onOpenExecution={vi.fn()} />)
 
-        await user.type(screen.getByLabelText('Buscar por documento'), 'inexistente')
+        await user.type(screen.getByLabelText('Buscar por nombre del documento'), 'inexistente')
         expect(
             screen.getByText('No se encontraron generaciones con los filtros aplicados.'),
         ).toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(2) // barra y vacío
         const status = screen.getByRole('status')
         await user.click(within(status).getByRole('button', { name: 'Limpiar filtros' }))
         expect(screen.getByText('informe.pdf')).toBeInTheDocument()
-        expect(screen.getByLabelText('Buscar por documento')).toHaveValue('')
+        expect(screen.getByLabelText('Buscar por nombre del documento')).toHaveValue('')
     })
 
     it('pagina, reinicia la página al filtrar y cambia el tamaño de página', async () => {
@@ -175,7 +199,7 @@ describe('GenerationsPage: carga y filtros', () => {
         expect(screen.getAllByRole('checkbox', { name: /^Seleccionar gen-/ })).toHaveLength(2)
         expect(screen.getByText('6–7 de 7')).toBeInTheDocument()
 
-        await user.type(screen.getByLabelText('Buscar por documento'), 'gen')
+        await user.type(screen.getByLabelText('Buscar por nombre del documento'), 'gen')
         expect(screen.getAllByRole('checkbox', { name: /^Seleccionar gen-/ })).toHaveLength(5)
         expect(screen.getByText('1–5 de 7')).toBeInTheDocument()
 
@@ -217,7 +241,7 @@ describe('GenerationsPage: selección y descarga', () => {
         await user.click(screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(second)}` }))
         expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
 
-        await user.type(screen.getByLabelText('Buscar por documento'), 'informe')
+        await user.type(screen.getByLabelText('Buscar por nombre del documento'), 'informe')
         expect(screen.getByRole('button', { name: 'Descargar todo (2)' })).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
 
@@ -578,7 +602,7 @@ describe('GenerationsPage: seleccionar, descargar y eliminar todo', () => {
     const header = () =>
         screen.getByRole<HTMLInputElement>('checkbox', { name: /^(S|Des)eleccionar todas las generaciones$/ })
     const filterBy = (value: string) =>
-        fireEvent.change(screen.getByLabelText('Buscar por documento'), { target: { value } })
+        fireEvent.change(screen.getByLabelText('Buscar por nombre del documento'), { target: { value } })
 
     beforeEach(() => {
         mocks.reload.mockReset()
