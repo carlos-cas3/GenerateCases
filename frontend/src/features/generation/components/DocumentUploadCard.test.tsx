@@ -269,6 +269,18 @@ describe('DocumentUploadCard: fases de arranque y cancelación', () => {
         expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeEnabled()
     })
 
+    it.each([
+        ['checking', 'Comprobando documento…', true],
+        ['awaiting_reuse', 'Esperando decisión…', false],
+    ] as const)('en la fase %s muestra «%s» y bloquea el formulario', (phase, label, spinner) => {
+        render(<DocumentUploadCard {...baseProps} file={makeFile('historia.pdf')} phase={phase} onCancel={vi.fn()} />)
+        const submit = screen.getByRole('button', { name: label })
+        expect(submit).toBeDisabled()
+        expect(submit.querySelectorAll('.MuiCircularProgress-root')).toHaveLength(spinner ? 1 : 0)
+        expect(screen.getByRole('switch', { name: 'Agrupación semántica' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Cancelar la generación en curso' })).toBeEnabled()
+    })
+
     it('sin fase muestra Iniciando generación… y oculta Cancelar si no hay callback', () => {
         const file = makeFile('historia.pdf')
         const { rerender } = render(

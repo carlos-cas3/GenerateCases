@@ -6,6 +6,7 @@ import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import { DocumentUploadCard } from '../components/DocumentUploadCard';
 import { RecentExecutionsCard } from '../components/RecentExecutionsCard';
+import { ReuseRequirementsDialog } from '../components/ReuseRequirementsDialog';
 import { useRecentExecutions } from '../hooks/useRecentExecutions';
 import { useStartGeneration } from '../hooks/useStartGeneration';
 import { isActiveStatus } from '../services/generationMappers';
@@ -120,6 +121,14 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           onViewDetails={onOpenExecution}
         />
       </Box>
+
+      <ReuseRequirementsDialog
+        open={generation.reuseOffer !== null}
+        offer={generation.reuseOffer}
+        onAccept={generation.acceptReuse}
+        onReject={generation.rejectReuse}
+        onCancel={generation.cancelReuse}
+      />
     </Container>
   );
 }

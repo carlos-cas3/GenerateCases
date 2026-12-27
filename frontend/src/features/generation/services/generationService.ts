@@ -5,6 +5,8 @@
 import { isAbortError, request } from "@/shared/api";
 import { nextAvailableFilename } from "@/shared/utils/nextAvailableFilename";
 import type { Generation, RecentExecution } from "../types";
+import { sha256Hex } from "../utils/fileChecksum";
+import { requirementsCount, selectReuseCandidate, type ReuseOffer } from "../utils/reuseCandidate";
 import type {
     CreateGenerationRequestDto,
     GenerationDto,
@@ -36,7 +38,57 @@ async function existingFilenames(signal?: AbortSignal): Promise<string[]> {
     }
 }
 
+/** Máximo por página que admite el contrato. */
+const PAGE_SIZE = 100;
+
+/** Todas las generaciones de un documento: recorre `GET /generations?document_id=` hasta `total`. */
+async function listAllByDocument(documentId: string, signal?: AbortSignal): Promise<Generation[]> {
+    const generations: Generation[] = [];
+    for (;;) {
+        const params = new URLSearchParams({
+            document_id: documentId,
+            limit: String(PAGE_SIZE),
+            offset: String(generations.length),
+        });
+        const { items, pagination } = await request<GenerationListDto>(`/generations?${params}`, { signal });
+        generations.push(...items.map(mapGeneration));
+        if (items.length === 0 || generations.length >= pagination.total) return generations;
+    }
+}
+
 export const generationService = {
+    /**
+     * ¿Hay una generación del mismo contenido (byte a byte, no por nombre) con la configuración
+     * opuesta y sus RF listos? Devuelve la más reciente, o `null`. Puede haber varios documentos con
+     * ese contenido. Los errores y la cancelación se propagan: decide quien llama.
+     */
+    async findReuseOffer(
+        file: File,
+        semanticGrouping: boolean,
+        signal?: AbortSignal,
+    ): Promise<ReuseOffer | null> {
+        const checksum = await sha256Hex(file);
+        if (!checksum) return null;
+        const documents = (await documentService.listDocumentRefs(signal)).filter(
+            (document) => document.checksum === checksum,
+        );
+        const generations = (
+            await Promise.all(documents.map(({ id }) => listAllByDocument(id, signal)))
+        ).flat();
+        const source = selectReuseCandidate(generations, semanticGrouping);
+        return (
+            source && {
+                sourceGenerationId: source.id,
+                sourceDocumentId: source.documentId,
+                sourceCreatedAt: source.createdAt,
+                sourceSemanticGrouping: source.semanticGrouping,
+                requirementsCount: requirementsCount(source),
+                documentName: source.documentName,
+                knownGenerationIds: generations.map(({ id }) => id),
+            }
+        );
+    },
+
     /**
      * Arranque, paso 1: `POST /documents`. El arranque se parte en dos llamadas para que el hook
      * conozca el `documentId` entre ambas y pueda limpiarlo si el usuario cancela (d-02).
@@ -59,17 +111,21 @@ export const generationService = {
      * Al cancelar el arranque, la limpieza es «consultar y luego borrar»: `listByDocument` y,
      * solo si está vacía, `documentService.deleteDocument` (el 409 `DOCUMENT_IN_USE` cubre la
      * carrera con el insert en vuelo).
+     *
+     * Con `reuseFromGenerationId`, el backend copia las HU y los RF de esa generación (d-21).
      */
     async createGeneration(
         documentId: string,
         configuration: GenerationStartConfig,
         signal?: AbortSignal,
+        reuseFromGenerationId?: string,
     ): Promise<Generation> {
         const body: CreateGenerationRequestDto = {
             document_id: documentId,
             configuration: {
                 semantic_clustering_enabled: configuration.semanticGrouping,
             },
+            ...(reuseFromGenerationId && { reuse_from_generation_id: reuseFromGenerationId }),
         };
         const dto = await request<GenerationDto>("/generations", {
             method: "POST",

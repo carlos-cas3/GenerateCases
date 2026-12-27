@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GenerationDto } from './generationDto'
 
-const { requestMock, listDocumentFilenamesMock, uploadDocumentMock, deleteDocumentMock } = vi.hoisted(() => ({
+const {
+    requestMock,
+    sha256HexMock,
+    listDocumentRefsMock,
+    listDocumentFilenamesMock,
+    uploadDocumentMock,
+    deleteDocumentMock,
+} = vi.hoisted(() => ({
     requestMock: vi.fn(),
+    sha256HexMock: vi.fn(),
+    listDocumentRefsMock: vi.fn(),
     listDocumentFilenamesMock: vi.fn(),
     uploadDocumentMock: vi.fn(),
     deleteDocumentMock: vi.fn(),
@@ -12,14 +21,17 @@ vi.mock('@/shared/api', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/shared/api')>()),
     request: requestMock,
 }))
+vi.mock('../utils/fileChecksum', () => ({ sha256Hex: sha256HexMock }))
 vi.mock('./documentService', () => ({
     documentService: {
+        listDocumentRefs: listDocumentRefsMock,
         listDocumentFilenames: listDocumentFilenamesMock,
         uploadDocument: uploadDocumentMock,
         deleteDocument: deleteDocumentMock,
     },
 }))
 
+import generationCompleted from '../__fixtures__/generation-completed-clustering.json'
 import { generationService } from './generationService'
 
 const dto = (partial: Partial<GenerationDto> = {}): GenerationDto => ({
@@ -46,6 +58,8 @@ const listDto = (...items: GenerationDto[]) => ({
 describe('generationService', () => {
     beforeEach(() => {
         requestMock.mockReset()
+        sha256HexMock.mockReset()
+        listDocumentRefsMock.mockReset()
         listDocumentFilenamesMock.mockReset()
         listDocumentFilenamesMock.mockResolvedValue([])
         uploadDocumentMock.mockReset()
@@ -122,6 +136,108 @@ describe('generationService', () => {
         expect(result.id).toBe('gen-1')
         expect(result.status).toBe('in_progress')
         expect(result.semanticGrouping).toBe(true)
+    })
+
+    it('createGeneration añade reuse_from_generation_id solo si se indica', async () => {
+        requestMock.mockResolvedValue(dto())
+        await generationService.createGeneration('doc-1', { semanticGrouping: true }, undefined, 'g-1')
+        expect(requestMock.mock.calls[0][1].body).toEqual({
+            document_id: 'doc-1',
+            configuration: { semantic_clustering_enabled: true },
+            reuse_from_generation_id: 'g-1',
+        })
+        await generationService.createGeneration('doc-1', { semanticGrouping: true })
+        expect(requestMock.mock.calls[1][1].body).not.toHaveProperty('reuse_from_generation_id')
+    })
+
+    describe('findReuseOffer', () => {
+        const file = new File(['hola'], 'copia.pdf')
+        const ref = (id: string, checksum = 'suma') => ({ id, filename: `${id}.pdf`, checksum })
+        const source = (partial: Partial<GenerationDto> = {}) =>
+            dto({
+                status: 'completed',
+                stages: [
+                    {
+                        ...(generationCompleted.stages.find(({ key }) => key === 'p2') as GenerationDto['stages'][number]),
+                        status: 'completed',
+                        runtime_info: { requirements_count: 4 },
+                    },
+                ],
+                ...partial,
+            })
+
+        it('sin hash o sin contenido coincidente no consulta generaciones', async () => {
+            sha256HexMock.mockResolvedValueOnce(null)
+            await expect(generationService.findReuseOffer(file, false)).resolves.toBeNull()
+            expect(listDocumentRefsMock).not.toHaveBeenCalled()
+
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1', 'otra')])
+            await expect(generationService.findReuseOffer(file, false)).resolves.toBeNull()
+            expect(requestMock).not.toHaveBeenCalled()
+        })
+
+        it('recorre las generaciones del documento y devuelve los datos de la candidata', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1'), ref('doc-2', 'otra')])
+            const same = dto({ configuration: { semantic_clustering_enabled: false, method_type: null } })
+            const first = Array.from({ length: 100 }, (_, i) => ({ ...same, id: `x-${i}` }))
+            requestMock
+                .mockResolvedValueOnce({ items: first, pagination: { limit: 100, offset: 0, total: 101 } })
+                .mockResolvedValueOnce({
+                    items: [source({ id: 'g-1' })],
+                    pagination: { limit: 100, offset: 100, total: 101 },
+                })
+            const signal = new AbortController().signal
+            const offer = await generationService.findReuseOffer(file, false, signal)
+
+            expect(requestMock.mock.calls).toEqual([
+                ['/generations?document_id=doc-1&limit=100&offset=0', { signal }],
+                ['/generations?document_id=doc-1&limit=100&offset=100', { signal }],
+            ])
+            expect(offer).toMatchObject({
+                sourceGenerationId: 'g-1',
+                sourceDocumentId: 'doc-1',
+                sourceCreatedAt: '2026-01-01T10:00:00Z',
+                sourceSemanticGrouping: true,
+                requirementsCount: 4,
+                documentName: 'informe.pdf',
+            })
+            expect(offer?.knownGenerationIds).toHaveLength(101)
+        })
+
+        it('entre varios documentos con el mismo contenido elige la candidata más reciente', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1'), ref('doc-2')])
+            requestMock
+                .mockResolvedValueOnce(listDto(source({ id: 'g-1' })))
+                .mockResolvedValueOnce(
+                    listDto(source({ id: 'g-2', document_id: 'doc-2', created_at: '2026-02-01T10:00:00Z' })),
+                )
+            await expect(generationService.findReuseOffer(file, false)).resolves.toMatchObject({
+                sourceGenerationId: 'g-2',
+                sourceDocumentId: 'doc-2',
+                knownGenerationIds: ['g-1', 'g-2'],
+            })
+        })
+
+        it('sin candidata elegible devuelve null', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1')])
+            requestMock.mockResolvedValue(listDto(source()))
+            await expect(generationService.findReuseOffer(file, true)).resolves.toBeNull()
+        })
+
+        it('propaga los errores y la cancelación', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            const failure = new Error('sin red')
+            listDocumentRefsMock.mockRejectedValueOnce(failure)
+            await expect(generationService.findReuseOffer(file, true)).rejects.toBe(failure)
+            const abort = new DOMException('cancelada', 'AbortError')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1')])
+            requestMock.mockRejectedValue(abort)
+            await expect(generationService.findReuseOffer(file, true)).rejects.toBe(abort)
+        })
     })
 
     it('listByDocument consulta con document_id, limit 1 y offset 0', async () => {

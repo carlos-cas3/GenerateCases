@@ -2,12 +2,16 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecentExecution } from '../types'
+import type { ReuseOffer } from '../utils/reuseCandidate'
 
 const mocks = vi.hoisted(() => ({
     reloadRecent: vi.fn(),
     start: vi.fn(),
     cancel: vi.fn(),
     dismissNotice: vi.fn(),
+    acceptReuse: vi.fn(),
+    rejectReuse: vi.fn(),
+    cancelReuse: vi.fn(),
     recent: {
         executions: [] as RecentExecution[],
         isLoading: false,
@@ -17,6 +21,7 @@ const mocks = vi.hoisted(() => ({
         phase: 'idle' as 'idle' | 'uploading' | 'creating' | 'cancelling',
         error: undefined as string | undefined,
         notice: undefined as { severity: 'info' | 'warning'; message: string } | undefined,
+        reuseOffer: null as ReuseOffer | null,
     },
     handlers: {
         onStarted: undefined as (() => void) | undefined,
@@ -48,6 +53,10 @@ vi.mock('../hooks/useStartGeneration', () => ({
             error: mocks.startState.error,
             notice: mocks.startState.notice,
             dismissNotice: mocks.dismissNotice,
+            reuseOffer: mocks.startState.reuseOffer,
+            acceptReuse: mocks.acceptReuse,
+            rejectReuse: mocks.rejectReuse,
+            cancelReuse: mocks.cancelReuse,
         }
     },
 }))
@@ -77,6 +86,8 @@ describe('GenerationPage', () => {
         mocks.startState.phase = 'idle'
         mocks.startState.error = undefined
         mocks.startState.notice = undefined
+        mocks.startState.reuseOffer = null
+        for (const action of [mocks.acceptReuse, mocks.rejectReuse, mocks.cancelReuse]) action.mockReset()
         mocks.handlers.onStarted = undefined
         mocks.handlers.onRegistered = undefined
     })
@@ -200,5 +211,29 @@ describe('GenerationPage', () => {
         await waitFor(() =>
             expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled(),
         )
+    })
+
+    it('con RF reutilizables muestra el modal y delega la decisión en el arranque', async () => {
+        const user = userEvent.setup()
+        const { rerender } = render(<GenerationPage onOpenExecution={vi.fn()} />)
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+        mocks.startState.reuseOffer = {
+            sourceGenerationId: 'g-1',
+            sourceDocumentId: 'doc-1',
+            sourceCreatedAt: '2026-01-15T10:30:00Z',
+            sourceSemanticGrouping: false,
+            requirementsCount: 4,
+            documentName: 'historia.pdf',
+            knownGenerationIds: ['g-1'],
+        }
+        rerender(<GenerationPage onOpenExecution={vi.fn()} />)
+        const dialog = screen.getByRole('dialog', { name: 'Reutilizar los RF de una generación anterior' })
+        await user.click(within(dialog).getByRole('button', { name: 'Reutilizar RF' }))
+        await user.click(within(dialog).getByRole('button', { name: 'Generar todo de nuevo' }))
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+        for (const action of [mocks.acceptReuse, mocks.rejectReuse, mocks.cancelReuse]) {
+            expect(action).toHaveBeenCalledTimes(1)
+        }
     })
 })

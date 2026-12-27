@@ -36,6 +36,33 @@ describe('documentService (generation)', () => {
         pagination: { limit: 100, offset: from, total },
     })
 
+    it('listDocumentRefs recorre las páginas y devuelve id, nombre y checksum', async () => {
+        const refs = (from: number, count: number, total: number) => ({
+            items: Array.from({ length: count }, (_, i) => ({
+                id: `d-${from + i}`,
+                filename: `doc-${from + i}.pdf`,
+                checksum: `sum-${from + i}`,
+                size_bytes: 10,
+            })),
+            pagination: { limit: 100, offset: from, total },
+        })
+        requestMock.mockResolvedValueOnce(refs(0, 100, 150)).mockResolvedValueOnce(refs(100, 50, 150))
+        const signal = new AbortController().signal
+        const result = await documentService.listDocumentRefs(signal)
+        expect(result).toHaveLength(150)
+        expect(result[149]).toEqual({ id: 'd-149', filename: 'doc-149.pdf', checksum: 'sum-149' })
+        expect(requestMock.mock.calls).toEqual([
+            ['/documents?limit=100&offset=0', { signal }],
+            ['/documents?limit=100&offset=100', { signal }],
+        ])
+    })
+
+    it('listDocumentRefs corta con una página vacía', async () => {
+        requestMock.mockResolvedValue({ items: [], pagination: { limit: 100, offset: 0, total: 5 } })
+        await expect(documentService.listDocumentRefs()).resolves.toEqual([])
+        expect(requestMock).toHaveBeenCalledTimes(1)
+    })
+
     it('listDocumentFilenames devuelve los nombres con una sola petición si caben en una página', async () => {
         requestMock.mockResolvedValue(page(0, 2, 2))
         const signal = new AbortController().signal
