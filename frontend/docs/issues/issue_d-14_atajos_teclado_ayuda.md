@@ -1,7 +1,6 @@
 # Issue d-14 — Atajos de teclado nativos de la SPA, panel de ayuda (`?`) y vista «Ajustes»
 
-> **Estado:** 🔲 redactado (2026-12-22; actualizado el 2026-12-24 con las decisiones del
-> responsable; pendiente de implementar)
+> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26; evidencia en §13)
 > **Rama:** este `.md` vive en la rama `issue_d-14` (base `origin/main` `4da4e09`,
 > 2026-12-24), empujada a `origin/issue_d-14` con la PR #170 (solo de documentación) → `main`,
 > y se mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
@@ -813,45 +812,45 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 
 ## 10. Criterios de cierre
 
-- [ ] Módulo de atajos en `frontend/src/app/shortcuts/` (o ubicación acordada) con
+- [x] Módulo de atajos en `frontend/src/app/shortcuts/` (o ubicación acordada) con
       catálogo único; listener global con filtros (editable, modal, `defaultPrevented`,
       modificadores extra, `repeat`); `?`, `Ctrl/Cmd+/`, `Alt+1..5` y `Alt+/` funcionan
       según §5.3, §5.5 y D-7.
-- [ ] Panel «Atajos de teclado» con secciones, `<kbd>`, nota «Con Vimium», `aria-labelledby`
+- [x] Panel «Atajos de teclado» con secciones, `<kbd>`, nota «Con Vimium», `aria-labelledby`
       y foco; abre con `?`, `Ctrl/Cmd+/` y el botón del topbar; cierra con `?`, Escape,
       botón Cerrar y clic fuera; `?` no se dispara en campos de escritura ni con otro modal
       abierto.
-- [ ] Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults y
+- [x] Almacén de preferencias del navegador (O-9): tipo `AppPreferences` + defaults y
       lectura/escritura tolerante (clave ausente, JSON corrupto o valor inválido → default
       del campo sin perder los demás; `localStorage` que falla no lanza); añadir una
       preferencia nueva no obliga a tocar el almacén; la clave de acceso no entra en él
       (D-6: clave separada `testgen.access_token`).
-- [ ] Vista «Ajustes» (D-5): H1, Tooltip/`aria-label` del botón del topbar y ayuda dicen
+- [x] Vista «Ajustes» (D-5): H1, Tooltip/`aria-label` del botón del topbar y ayuda dicen
       «Ajustes»; URL `/settings` sin cambios ni redirecciones; sin «Configuración» visible
       en la SPA; dos columnas «Acceso» (avisos, formulario, «Salir» y «Guardar y probar»
       con su comportamiento actual) y «Preferencias», lado a lado en escritorio y apiladas
       en móvil; «Preferencias» visible en los tres modos de acceso.
-- [ ] Interruptor «Atajos de la página» (D-4) en el panel y en Ajustes → Preferencias:
+- [x] Interruptor «Atajos de la página» (D-4) en el panel y en Ajustes → Preferencias:
       activado por defecto, persiste como preferencia, ambos controles muestran el mismo
       estado y cambiarlo en uno se ve en el otro sin recargar; apagado, ningún atajo del
       sitio se ejecuta (incluido el `/` de Trazabilidad) y el botón del topbar permite
       reactivarlos; probado apagar → recargar → reactivar; tolerante a preferencia ausente
       o corrupta.
-- [ ] Navegación con `Alt+1..5` usando `ROUTES`/`NAV_ITEMS` (Alt+5 → Ajustes); respeta
+- [x] Navegación con `Alt+1..5` usando `ROUTES`/`NAV_ITEMS` (Alt+5 → Ajustes); respeta
       `checking` y `needs_token` (guard existente).
-- [ ] `Alt+/` enfoca la búsqueda en las cuatro vistas; `/` de Trazabilidad sigue igual
+- [x] `Alt+/` enfoca la búsqueda en las cuatro vistas; `/` de Trazabilidad sigue igual
       (test existente en verde).
-- [ ] Tests nuevos (matcher/exclusión, panel, preferencias/interruptor, navegación,
+- [x] Tests nuevos (matcher/exclusión, panel, preferencias/interruptor, navegación,
       búsqueda, Ajustes con sus dos columnas e interruptor) y tests actualizados
       (`SettingsPage.test.tsx`, `AppShell.test.tsx`, `routes.test.tsx`); `npm run lint`,
       `npm run build`, `npm run test`, `npm run test:coverage` y `npm run perf:check`
       verdes, con output real en §13.
-- [ ] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend
+- [x] Sin cambios fuera de §6 (`git show --stat` acotado); sin dependencias nuevas; backend
       intacto; Trazabilidad intacta salvo `SearchBar` (D-8); sin errores de consola.
-- [ ] Checklist manual §7.2 corrido (teclado español/latinoamericano; con y sin Vimium si
+- [x] Checklist manual §7.2 corrido (teclado español/latinoamericano; con y sin Vimium si
       está disponible; vista Ajustes en escritorio y móvil) y anotado en §13, incluido el
       tamaño de la carga inicial.
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado, §13
       con evidencia real, rama/commit empujados; el responsable revisa y cierra ✅ (nadie
       cierra su propio issue).
 
@@ -898,21 +897,53 @@ Casos que deben cubrir los tests nuevos (los nombres son orientativos):
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa. Cabecera a 🟡, checklist marcado, evidencia real de lint/build/
-test/test:coverage/perf:check y rama/commit. Sin implementar: 🔲 redactado el 2026-12-22;
-actualizado con D-5 a D-8 el 2026-12-24. -->
-
-**Estado:** 🔲 pendiente de implementar.
+**Estado:** 🟡 implementado, pendiente de revisión visual del responsable (2026-12-26). Rama `issue_d-14`
+desde `origin/main` `84650ef`.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
-<!-- Anotar aquí cualquier diferencia encontrada antes de tocar código. -->
+El árbol coincide con §2. Diferencias respecto a §5 y §6:
+
+- **Dos archivos fuera de la tabla §6.** `app/shortcuts/shortcutsContext.ts`, porque ESLint
+  (`react-refresh`) no admite el contexto en el mismo archivo que el provider; y
+  `shared/preferences/PreferenceSwitch.tsx`, el interruptor común del panel y de Ajustes.
+- **`Ctrl/Cmd+/` se detecta por carácter (`event.key`) y no por posición (O-7).** En los teclados en
+  español la posición `Slash` lleva `-`, y `Ctrl+-` es el zoom del navegador. `Alt+/` acepta ambos.
+- `/` de Trazabilidad ya no actúa con un modal abierto, como el resto de atajos.
 
 ### 13.2 Evidencia de pruebas
 
-<!-- Pegar output real de npm run lint, npm run build, npm run test, npm run test:coverage y
-npm run perf:check, y el tamaño de la carga inicial. -->
+Con Node 24.24.0: la versión instalada en el equipo (22.12) es anterior a la que exige `jsdom` y con ella
+la suite no arranca, tampoco en `main`.
 
-### 13.3 Prueba manual (con y sin Vimium)
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 82 passed (82) · Tests 788 passed (788)
+npm run test:coverage   Test Files 82 passed (82) · Tests 788 passed (788)
+                        All files: Statements 98.81 % · Branches 96.77 % · Functions 98.89 % · Lines 99.31 %
+npm run perf:check      inicial 224.6 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
 
-<!-- Resultado del checklist §7.2 y observaciones. -->
+### 13.3 Prueba manual
+
+Build de producción en Chrome contra un backend local, con teclas simuladas de un teclado inglés.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Panel con sus grupos, teclas y nota de Vimium; se cierra con Escape, `?`, `Ctrl+/`, Cerrar y clic fuera |
+| 2 | ✔ En un campo, `?` se escribe y no abre el panel |
+| 3 | ✔ `Alt+1`…`Alt+5` navegan y marcan el menú; con Shift o AltGr no |
+| 4 | ✔ `Alt+/` en las cuatro búsquedas, sin efecto en Ajustes; `/` en Trazabilidad |
+| 5 | ✔ Con otro modal abierto no navega ni abre la ayuda; Escape lo cierra |
+| 6 | ✔ Con clave pendiente, `Alt+3` no sale de Ajustes (respuesta 401 simulada) |
+| 7 | ✔ Botón con Tooltip y teclado; a 390 px visible y sin solapes |
+| 8 | **Sin probar:** no había Vimium en el navegador de prueba |
+| 9 | ✔ Consola limpia; al cerrar, el foco vuelve al botón |
+| 10 | ✔ Interruptor: apaga todo, persiste al recargar y coincide en el panel y en Ajustes |
+| 11 | ✔ «Ajustes» en `/settings`, dos columnas a 1280 px y apiladas a 390 px |
+| 12 | ✔ Comandos en verde; carga inicial 224.6 kB gzip |
+
+**Falta comprobar a mano:** Vimium y un teclado físico en español o latinoamericano. Sus combinaciones
+están cubiertas en `shortcuts.test.ts`.
