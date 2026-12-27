@@ -1,6 +1,6 @@
 # Issue F12-02 — Reutilizar P1 y P2 de una generación anterior para comparar configuraciones
 
-> **Estado:** 🔲 redactado (2026-12-24; pendiente de implementación).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-26, rama `issue_f12-02`; evidencia en §11).
 > **Prioridad:** alta — desbloquea la comparación con y sin agrupación semántica usando
 > exactamente los mismos RF (issue GitHub #46). Sin este mecanismo, P2 vuelve a llamar al LLM
 > en cada generación y produce otro conjunto de RF; la comparación no es una ablación.
@@ -540,18 +540,18 @@ evidencia y deja la rama `issue_f12-02` para revisión. No esperes el merge: con
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] `CreateGenerationRequest.reuse_from_generation_id` aceptado y validado; `openapi.yaml`
+- [x] `CreateGenerationRequest.reuse_from_generation_id` aceptado y validado; `openapi.yaml`
       actualizado; `test_contract.py` verde.
-- [ ] Errores `REUSE_SOURCE_NOT_FOUND` (404) y `REUSE_SOURCE_INVALID` (409) con los `reason`
+- [x] Errores `REUSE_SOURCE_NOT_FOUND` (404) y `REUSE_SOURCE_INVALID` (409) con los `reason`
       de §4.5 y sin crear generación.
-- [ ] P1 y P2 en modo reutilización copian HU/clasificaciones/RF/vínculos con UUID nuevos,
+- [x] P1 y P2 en modo reutilización copian HU/clasificaciones/RF/vínculos con UUID nuevos,
       sin LLM ni Storage, y dejan `runtime_info` con procedencia y conteos.
-- [ ] Con agrupación: P3/P4/P5/P6/P7 según §2.4; sin agrupación: P3/P4 `skipped`, P5
+- [x] Con agrupación: P3/P4/P5/P6/P7 según §2.4; sin agrupación: P3/P4 `skipped`, P5
       `by_user_story`, P6/P7 completos.
-- [ ] `test_reuse_requirements.py` y la suite completa verdes; output real pegado en §11.
-- [ ] `git diff --stat` acotado a §5: sin cambios en `schema.sql`, `config_snapshot`, prompts,
+- [x] `test_reuse_requirements.py` y la suite completa verdes; output real pegado en §11.
+- [x] `git diff --stat` acotado a §5: sin cambios en `schema.sql`, `config_snapshot`, prompts,
       P3–P7 ni frontend.
-- [ ] Este `.md` actualizado en sitio a 🟡 con §11 y la fila F12-02 de `fase12.md` a 🟡
+- [x] Este `.md` actualizado en sitio a 🟡 con §11 y la fila F12-02 de `fase12.md` a 🟡
       implementado-pendiente-de-revisión; rama `issue_f12-02` empujada y dejada para revisión.
 - [ ] Continuación encadenada: `issue_d-21` creada desde `issue_f12-02`, implementada contra
       el backend de esa rama y dejada también para revisión sin esperar el merge de F12-02.
@@ -582,5 +582,72 @@ evidencia y deja la rama `issue_f12-02` para revisión. No esperes el merge: con
 
 ## 11. Estado de implementación
 
-<!-- Lo llena quien implementa: cabecera a 🟡, checklist marcado y evidencia real (pytest).
-Sin implementar: 🔲 redactado el 2026-12-24. -->
+**🟡 implementado, pendiente de revisión** (2026-12-26). Rama `issue_f12-02` desde `origin/main`
+`84650ef`. El ✅ lo pone el responsable.
+
+### 11.1 Qué se hizo
+
+- Contrato: `reuse_from_generation_id` opcional en `POST /generations`; 404
+  `REUSE_SOURCE_NOT_FOUND` y 409 `REUSE_SOURCE_INVALID` con `details.reason`.
+- Servicio: valida contenido (`checksum`), P1 y P2 `completed` y al menos un RF antes de crear.
+- Puerto `load_reusable_artifacts` en los adaptadores de Supabase y en memoria.
+- P1 y P2 copian HU, clasificaciones, RF y vínculos con UUID nuevos y dejan `reused` y
+  `reused_from_generation_id` en `runtime_info`.
+
+### 11.2 Pruebas automáticas (output real)
+
+Suite completa, lanzada en 6 grupos paralelos que cubren los 34 archivos de `tests/`:
+
+```text
+158 + 176 + 292 + 128 + 155 + 80 = 989 passed, 0 failed (15 deselected: integration)
+cobertura total 94 % · p1_normalize 97 · p2_requirements 99 · pipeline_results 100
+supabase_pipeline_results 95 · services/generations 99
+```
+
+Integración (`-m integration tests/integration`), contra Postgres 17 y PostgREST 14.18 locales con
+`supabase/schema.sql`: `15 passed`.
+
+Entorno: el `venv` local tenía `anthropic` 0.125 y `requirements.txt` pide 2.23 o superior; con esa
+versión fallan 8 `test_anthropic_*` también en `main`. Las cifras son con la versión exigida.
+
+### 11.3 Prueba real
+
+Backend de esta rama, base local, modelo `qwen3.5` en Ollama y embeddings locales. Los archivos se
+guardaron en disco en lugar de Supabase Storage. Documento de 1 HU:
+
+| Generación | Origen | P1/P2 | P3/P4 | P5 | Llamadas LLM en P2 | RF |
+|---|---|---|---|---|---|---|
+| `60de48b6`, sin agrupación | — | ejecutadas | `skipped` | `by_user_story` | 1 | 4 |
+| `2eaa1964`, con agrupación | `60de48b6` | reutilizadas | `completed` | `by_cluster` | 0 | los mismos 4 |
+| `2d67c260`, sin agrupación, sobre una copia con otro nombre | `2eaa1964` | reutilizadas | `skipped` | `by_user_story` | 0 | los mismos 4 |
+
+En las dos reutilizaciones coinciden código, descripción y `source_text` de los RF, coinciden las HU
+y ningún id se repite. El log no registra descargas del documento para ellas. Además:
+
+```text
+409 REUSE_SOURCE_INVALID  details.reason = document_mismatch   (mismo nombre base, otros bytes)
+404 REUSE_SOURCE_NOT_FOUND
+```
+
+Límite de la prueba: con 4 RF, HDBSCAN no formó ningún clúster en `2eaa1964`, así que P6 no generó
+casos en ella (es el comportamiento actual con documentos pequeños). La combinación con clústeres y
+casos está cubierta en `test_reuse_requirements.py`. Un intento anterior con otro documento falló en
+P2 con `LLM_INVALID_OUTPUT` por una respuesta inválida del modelo local, sin relación con la
+reutilización.
+
+### 11.4 Desviaciones respecto al diseño
+
+1. Si al ejecutar P2 el origen ya no tiene RF, la etapa falla con `REUSE_SOURCE_UNAVAILABLE` en lugar
+   de completar con `skip_remaining`: el servicio ya exigió al menos uno, y así el cambio es visible.
+2. El 404 del contrato usa un solo componente, `ReuseSourceNotFound`, con dos ejemplos (documento
+   inexistente y origen inexistente).
+3. Los helpers de lectura y error viven en `p1_normalize.py` y P2 los importa, para no añadir
+   archivos fuera de §5.
+4. La lectura de Supabase se pagina, así que no la recorta el máximo de filas de PostgREST.
+5. En los RF copiados, `user_story_codes` va ordenado por código: el orden original del LLM no se
+   persiste.
+
+### 11.5 Para probarlo en local
+
+Con `PIPELINE_STOP_AFTER_STAGE=p1` en `backend/.env` ninguna generación llega a completar P2 y la API
+responde 409 `p2_not_completed`. Hay que ponerlo en `p7`.
