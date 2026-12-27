@@ -111,6 +111,8 @@ vi.mock('@/features/settings', () => ({
         onSubmit,
         onSignOut,
         onSignedIn,
+        shortcutsEnabled,
+        onShortcutsChange,
     }: {
         mode: string
         notice: string | null
@@ -118,6 +120,8 @@ vi.mock('@/features/settings', () => ({
         onSubmit: (candidate: string) => Promise<string | null>
         onSignOut: () => void
         onSignedIn: () => void
+        shortcutsEnabled: boolean
+        onShortcutsChange: (enabled: boolean) => void
     }) => (
         <div>
             <span>Stub SettingsPage</span>
@@ -138,11 +142,16 @@ vi.mock('@/features/settings', () => ({
             <button type="button" onClick={onSignedIn}>
                 entrar
             </button>
+            <span>atajos {shortcutsEnabled ? 'sí' : 'no'}</span>
+            <button type="button" onClick={() => onShortcutsChange(!shortcutsEnabled)}>
+                cambiar atajos
+            </button>
         </div>
     ),
 }))
 
 import { routes } from './routes'
+import { ShortcutsProvider } from './shortcuts/ShortcutsProvider'
 import {
     executionDetailPath,
     LEGACY_ROUTES,
@@ -333,7 +342,7 @@ describe('Route components', () => {
         render(
             <MemoryRouter initialEntries={['/settings']}>
                 <Routes>
-                    <Route path="/settings" element={<SettingsRoute />} />
+                    <Route path="/settings" element={<ShortcutsProvider><SettingsRoute /></ShortcutsProvider>} />
                 </Routes>
             </MemoryRouter>,
         )
@@ -352,7 +361,7 @@ describe('Route components', () => {
         render(
             <MemoryRouter initialEntries={['/settings']}>
                 <Routes>
-                    <Route path="/settings" element={<SettingsRoute />} />
+                    <Route path="/settings" element={<ShortcutsProvider><SettingsRoute /></ShortcutsProvider>} />
                     <Route path="/" element={<LocationProbe />} />
                 </Routes>
             </MemoryRouter>,
@@ -361,6 +370,10 @@ describe('Route components', () => {
         expect(screen.getByText('modo ready')).toBeInTheDocument()
         expect(screen.getByText('aviso expired')).toBeInTheDocument()
         expect(screen.getByText('token sí')).toBeInTheDocument()
+        expect(screen.getByText('atajos sí')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'cambiar atajos' }))
+        expect(screen.getByText('atajos no')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'cambiar atajos' }))
 
         await user.click(screen.getByRole('button', { name: 'probar clave' }))
         expect(authState.current.signIn).toHaveBeenCalledWith('clave')

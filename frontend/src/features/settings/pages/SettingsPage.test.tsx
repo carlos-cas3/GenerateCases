@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from './SettingsPage'
@@ -11,6 +11,8 @@ const deferred = <T,>() => {
     return { promise, resolve }
 }
 
+const shortcuts = { shortcutsEnabled: true, onShortcutsChange: vi.fn() }
+
 describe('SettingsPage', () => {
     it('en modo disabled informa que el acceso con clave está desactivado', () => {
         render(
@@ -21,11 +23,12 @@ describe('SettingsPage', () => {
                 onSubmit={vi.fn()}
                 onSignOut={vi.fn()}
                 onSignedIn={vi.fn()}
+                {...shortcuts}
             />,
         )
 
-        expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-        expect(screen.getByText('Acceso a la API de esta instancia.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
+        expect(screen.getByText('Acceso a la API y preferencias de este navegador.')).toBeInTheDocument()
         expect(
             screen.getByText('El acceso con clave está desactivado en este entorno.'),
         ).toBeInTheDocument()
@@ -50,6 +53,7 @@ describe('SettingsPage', () => {
                 onSubmit={onSubmit}
                 onSignOut={vi.fn()}
                 onSignedIn={onSignedIn}
+                {...shortcuts}
             />,
         )
 
@@ -99,6 +103,7 @@ describe('SettingsPage', () => {
                 onSubmit={onSubmit}
                 onSignOut={onSignOut}
                 onSignedIn={onSignedIn}
+                {...shortcuts}
             />,
         )
 
@@ -134,6 +139,7 @@ describe('SettingsPage', () => {
                 onSubmit={onSubmit}
                 onSignOut={vi.fn()}
                 onSignedIn={onSignedIn}
+                {...shortcuts}
             />,
         )
 
@@ -158,4 +164,44 @@ describe('SettingsPage', () => {
         expect(onSignedIn).not.toHaveBeenCalled()
         expect(screen.getByRole('button', { name: 'Salir' })).toBeEnabled()
     })
+
+    it.each(['disabled', 'needs_token', 'ready'] as const)(
+        'en modo %s muestra «Acceso» y «Preferencias» con el interruptor de atajos',
+        async (mode) => {
+            const user = userEvent.setup()
+            const onSubmit = vi.fn()
+            const onShortcutsChange = vi.fn()
+            const view = (shortcutsEnabled: boolean) => (
+                <SettingsPage
+                    mode={mode}
+                    notice={null}
+                    hasToken={false}
+                    onSubmit={onSubmit}
+                    onSignOut={vi.fn()}
+                    onSignedIn={vi.fn()}
+                    shortcutsEnabled={shortcutsEnabled}
+                    onShortcutsChange={onShortcutsChange}
+                />
+            )
+            const { rerender } = render(view(true))
+
+            expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
+            expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+                'Acceso',
+                'Preferencias',
+            ])
+            const preferences = screen.getByRole('region', { name: 'Preferencias' })
+            const toggle = within(preferences).getByRole('switch', { name: 'Atajos de la página' })
+            expect(toggle).toBeChecked()
+            expect(within(preferences).getByText('Activados')).toBeInTheDocument()
+
+            await user.click(toggle)
+            expect(onShortcutsChange).toHaveBeenLastCalledWith(false)
+            rerender(view(false))
+            expect(within(preferences).getByText('Desactivados')).toBeInTheDocument()
+            await user.click(toggle)
+            expect(onShortcutsChange).toHaveBeenLastCalledWith(true)
+            expect(onSubmit).not.toHaveBeenCalled()
+        },
+    )
 })
