@@ -404,7 +404,7 @@ Añade las variables necesarias para el proveedor LLM y el modelo de embeddings 
 
 - `ACCESS_TOKEN`: token Bearer compartido. Con valor, el cliente debe enviar `Authorization: Bearer <token>` en todas las rutas de documentos, generaciones y resultados (17 operaciones); Health sigue público. Ausente o vacío = autenticación desactivada (desarrollo local y tests).
 - Generación: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
-- Vive solo en el servidor (dashboard de Render). **Nunca** en una variable `VITE_*` ni en el repositorio: el usuario la escribe en la vista Configuración del SPA, que la guarda en `localStorage` del navegador.
+- Vive solo en el servidor (dashboard de Render). **Nunca** en una variable `VITE_*` ni en el repositorio: el usuario la escribe en la vista Ajustes del SPA, que la guarda en `localStorage` del navegador.
 - Rotación: cambiar el valor en Render (el servicio se reinicia) y compartir la clave nueva; los navegadores con la anterior reciben `401`, el SPA la borra y vuelve a pedirla. No requiere redeploy del SPA.
 - Orden de despliegue al activarla por primera vez: publicar antes el backend y el SPA con soporte de token y **después** definir la variable; si no, el SPA viejo recibe `401` en todo.
 - El token no se reenvía al proveedor LLM: `LLM_API_KEY`, `LLM_EXTRA_HEADERS`, `EMBEDDINGS_API_KEY` y `EMBEDDINGS_EXTRA_HEADERS` siguen siendo tráfico backend → proveedor. Sus valores (y el del token) se tachan en el pre-flight, los logs y `/health/components`.
