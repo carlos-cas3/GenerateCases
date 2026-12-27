@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Generation, GenerationSummary, StageStatus } from '../types'
-import { isReuseCandidate, requirementsCount, selectReuseCandidate } from './reuseCandidate'
+import {
+    isDuplicateCandidate,
+    isReuseCandidate,
+    requirementsCount,
+    selectDuplicateCandidate,
+    selectReuseCandidate,
+} from './reuseCandidate'
 
 const summary = (count: number): GenerationSummary => ({
     userStoriesCount: 1,
@@ -76,5 +82,37 @@ describe('selección de la candidata', () => {
         expect(selectReuseCandidate(list, false)).toBe(recent)
         expect(list).toEqual([old, recent, tie])
         expect(selectReuseCandidate([], false)).toBeNull()
+    })
+})
+
+describe('selección de la candidata con la misma configuración', () => {
+    it('acepta la misma configuración con P2 completada y RF', () => {
+        const same = make('a', { semanticGrouping: true })
+        expect(isDuplicateCandidate(same, true)).toBe(true)
+        expect(selectDuplicateCandidate([same], true)).toBe(same)
+        expect(isReuseCandidate(same, true)).toBe(false)
+        expect(selectReuseCandidate([same], true)).toBeNull()
+    })
+
+    it.each<[string, Generation]>([
+        ['configuración opuesta', make('a', { semanticGrouping: false })],
+        ['P2 pendiente', make('a', { p2: 'pending' })],
+        ['P2 fallida', make('a', { p2: 'failed' })],
+        ['sin P2', make('a', { stages: [] })],
+        ['0 RF', make('a', { summary: summary(0) })],
+    ])('descarta: %s', (_name, generation) => {
+        expect(isDuplicateCandidate(generation, true)).toBe(false)
+        expect(selectDuplicateCandidate([generation], true)).toBeNull()
+    })
+
+    it('elige la más reciente, respeta los empates y no muta la lista', () => {
+        const old = make('viejo', { semanticGrouping: true })
+        const recent = make('nuevo', { semanticGrouping: true, createdAt: '2026-02-01T00:00:00Z' })
+        const tie = make('empate', { semanticGrouping: true, createdAt: new Date('2026-02-01T00:00:00Z') })
+        const other = make('opuesta', { semanticGrouping: false, createdAt: '2026-03-01T00:00:00Z' })
+        const list = [old, other, recent, tie]
+        expect(selectDuplicateCandidate(list, true)).toBe(recent)
+        expect(list).toEqual([old, other, recent, tie])
+        expect(selectDuplicateCandidate([], true)).toBeNull()
     })
 })

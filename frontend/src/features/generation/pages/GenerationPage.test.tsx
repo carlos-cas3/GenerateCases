@@ -219,6 +219,7 @@ describe('GenerationPage', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
         mocks.startState.reuseOffer = {
+            kind: 'reuse',
             sourceGenerationId: 'g-1',
             sourceDocumentId: 'doc-1',
             sourceCreatedAt: '2026-01-15T10:30:00Z',

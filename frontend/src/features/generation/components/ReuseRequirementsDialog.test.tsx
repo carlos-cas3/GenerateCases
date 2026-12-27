@@ -6,6 +6,7 @@ import type { ReuseOffer } from '../utils/reuseCandidate'
 import { ReuseRequirementsDialog } from './ReuseRequirementsDialog'
 
 const offer: ReuseOffer = {
+    kind: 'reuse',
     sourceGenerationId: 'g-1',
     sourceDocumentId: 'doc-1',
     sourceCreatedAt: '2026-01-15T10:30:00Z',
@@ -69,5 +70,34 @@ describe('ReuseRequirementsDialog', () => {
     it.each([{ open: false }, { offer: null }])('no se muestra con %o', (props) => {
         setup(props)
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+})
+
+describe('ReuseRequirementsDialog con oferta de la misma configuración', () => {
+    const duplicate: ReuseOffer = { ...offer, kind: 'duplicate', sourceSemanticGrouping: false }
+
+    it('avisa de que ya existe la generación y ofrece «Generar de nuevo»', () => {
+        setup({ offer: duplicate })
+        const dialog = screen.getByRole('dialog', { name: 'Ya existe una generación con esta configuración' })
+        expect(dialog).toHaveTextContent('«informe.pdf» sin agrupación semántica')
+        expect(dialog).toHaveTextContent(formatDateTime(offer.sourceCreatedAt))
+        expect(dialog).toHaveTextContent('con 12 RF')
+        expect(dialog).toHaveTextContent('los RF pueden ser distintos')
+        expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+            'Cancelar',
+            'Generar de nuevo',
+        ])
+        expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    })
+
+    it('cada botón llama solo a su acción y Escape cancela', async () => {
+        const user = userEvent.setup()
+        const { onAccept, onReject, onCancel } = setup({ offer: duplicate })
+        await user.click(screen.getByRole('button', { name: 'Generar de nuevo' }))
+        expect(onReject).toHaveBeenCalledTimes(1)
+        expect(onAccept).not.toHaveBeenCalled()
+        expect(onCancel).not.toHaveBeenCalled()
+        await user.keyboard('{Escape}')
+        expect(onCancel).toHaveBeenCalledTimes(1)
     })
 })

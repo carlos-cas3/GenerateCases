@@ -374,6 +374,7 @@ describe('useStartGeneration: cancelación y limpieza', () => {
 
 describe('useStartGeneration: reutilizar los RF de otra generación', () => {
     const offer: ReuseOffer = {
+        kind: 'reuse',
         sourceGenerationId: 'g-origen',
         sourceDocumentId: 'doc-origen',
         sourceCreatedAt: '2026-01-01T00:00:00Z',
@@ -548,5 +549,37 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
         expect(result.current.error).toMatch(/No se pudo reutilizar los RF/)
         expect(result.current.phase).toBe('idle')
         expect(mocks.deleteDoc).not.toHaveBeenCalled()
+    })
+
+    it.each(['rejectReuse', 'acceptReuse'] as const)(
+        'oferta de misma configuración (%s): crea sobre el documento existente sin reuse_from_generation_id',
+        async (action) => {
+            mocks.findOffer.mockResolvedValue({ ...offer, kind: 'duplicate', sourceSemanticGrouping: true })
+            const onStarted = vi.fn()
+            const { result, promise } = await startWithOffer(onStarted)
+            expect(result.current.reuseOffer?.kind).toBe('duplicate')
+            await act(async () => {
+                result.current[action]()
+                await promise
+            })
+            expect(mocks.create.mock.calls).toEqual([
+                ['doc-origen', { semanticGrouping: true }, expect.any(AbortSignal), undefined],
+            ])
+            expect(mocks.upload).not.toHaveBeenCalled()
+            expect(onStarted).toHaveBeenCalledWith(generation)
+        },
+    )
+
+    it('cancelar el aviso de misma configuración no guarda nada', async () => {
+        mocks.findOffer.mockResolvedValue({ ...offer, kind: 'duplicate' })
+        const { result, promise } = await startWithOffer()
+        await act(async () => {
+            result.current.cancelReuse()
+            await promise
+        })
+        expect(result.current).toMatchObject({ phase: 'idle', notice: nothingSaved, reuseOffer: null })
+        for (const mock of [mocks.upload, mocks.create, mocks.deleteDoc, mocks.listByDoc]) {
+            expect(mock).not.toHaveBeenCalled()
+        }
     })
 })

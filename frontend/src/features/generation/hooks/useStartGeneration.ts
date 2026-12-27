@@ -112,9 +112,10 @@ async function findReuseOffer(input: StartGenerationInput, signal: AbortSignal):
  * arranque con `cancel()`: aborta la petición en vuelo y, si el documento ya se había subido y no
  * existe generación para él, lo borra. La limpieza no bloquea el formulario (D-4).
  *
- * Antes de subir nada busca una generación del mismo contenido con la configuración opuesta (d-21).
- * Si la hay, expone `reuseOffer` y espera a `acceptReuse`, `rejectReuse` o `cancelReuse`; en los dos
- * primeros casos se crea sobre el documento ya registrado, que nunca se borra al cancelar.
+ * Antes de subir nada busca una generación del mismo contenido con los RF listos (d-21): si es de la
+ * configuración opuesta expone `reuseOffer` para reutilizarlos; si es de la misma, para confirmar
+ * que se genere de nuevo. En ambos casos espera a `acceptReuse`, `rejectReuse` o `cancelReuse` y, si
+ * se confirma, crea sobre el documento ya registrado, que nunca se borra al cancelar.
  *
  * @param onStarted se invoca con la generación creada (202).
  * @param onRegisteredAfterCancel se invoca si, tras cancelar, la generación ya existía en el
@@ -216,7 +217,11 @@ export function useStartGeneration(
                         offer.sourceDocumentId,
                         { semanticGrouping: input.semanticGrouping },
                         controller.signal,
-                        decision === "reuse" ? offer.sourceGenerationId : undefined,
+                        // Solo la oferta de reutilización envía la generación origen; la de misma
+                        // configuración solo confirma que se genere otra vez.
+                        decision === "reuse" && offer.kind === "reuse"
+                            ? offer.sourceGenerationId
+                            : undefined,
                     );
                     controller.signal.throwIfAborted();
                     onStarted?.(generation);

@@ -196,6 +196,7 @@ describe('generationService', () => {
                 ['/generations?document_id=doc-1&limit=100&offset=100', { signal }],
             ])
             expect(offer).toMatchObject({
+                kind: 'reuse',
                 sourceGenerationId: 'g-1',
                 sourceDocumentId: 'doc-1',
                 sourceCreatedAt: '2026-01-01T10:00:00Z',
@@ -224,8 +225,45 @@ describe('generationService', () => {
         it('sin candidata elegible devuelve null', async () => {
             sha256HexMock.mockResolvedValue('suma')
             listDocumentRefsMock.mockResolvedValue([ref('doc-1')])
-            requestMock.mockResolvedValue(listDto(source()))
+            requestMock.mockResolvedValue(listDto(dto()))
             await expect(generationService.findReuseOffer(file, true)).resolves.toBeNull()
+        })
+
+        it('sin candidata opuesta devuelve la de la misma configuración como duplicate', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1')])
+            requestMock.mockResolvedValue(
+                listDto(source({ configuration: { semantic_clustering_enabled: false, method_type: null } })),
+            )
+            await expect(generationService.findReuseOffer(file, false)).resolves.toMatchObject({
+                kind: 'duplicate',
+                sourceGenerationId: 'gen-1',
+                sourceDocumentId: 'doc-1',
+                sourceSemanticGrouping: false,
+                requirementsCount: 4,
+            })
+        })
+
+        it('con ambas candidatas prioriza la configuración opuesta (reuse)', async () => {
+            sha256HexMock.mockResolvedValue('suma')
+            listDocumentRefsMock.mockResolvedValue([ref('doc-1'), ref('doc-2')])
+            requestMock
+                .mockResolvedValueOnce(
+                    listDto(
+                        source({
+                            id: 'g-igual',
+                            configuration: { semantic_clustering_enabled: false, method_type: null },
+                        }),
+                    ),
+                )
+                .mockResolvedValueOnce(
+                    listDto(source({ id: 'g-opuesta', document_id: 'doc-2', created_at: '2025-12-01T10:00:00Z' })),
+                )
+            await expect(generationService.findReuseOffer(file, false)).resolves.toMatchObject({
+                kind: 'reuse',
+                sourceGenerationId: 'g-opuesta',
+                sourceDocumentId: 'doc-2',
+            })
         })
 
         it('propaga los errores y la cancelación', async () => {

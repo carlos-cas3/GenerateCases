@@ -6,7 +6,12 @@ import { isAbortError, request } from "@/shared/api";
 import { nextAvailableFilename } from "@/shared/utils/nextAvailableFilename";
 import type { Generation, RecentExecution } from "../types";
 import { sha256Hex } from "../utils/fileChecksum";
-import { requirementsCount, selectReuseCandidate, type ReuseOffer } from "../utils/reuseCandidate";
+import {
+    requirementsCount,
+    selectDuplicateCandidate,
+    selectReuseCandidate,
+    type ReuseOffer,
+} from "../utils/reuseCandidate";
 import type {
     CreateGenerationRequestDto,
     GenerationDto,
@@ -58,9 +63,10 @@ async function listAllByDocument(documentId: string, signal?: AbortSignal): Prom
 
 export const generationService = {
     /**
-     * ¿Hay una generación del mismo contenido (byte a byte, no por nombre) con la configuración
-     * opuesta y sus RF listos? Devuelve la más reciente, o `null`. Puede haber varios documentos con
-     * ese contenido. Los errores y la cancelación se propagan: decide quien llama.
+     * Busca una generación previa del mismo contenido (byte a byte, no por nombre) con sus RF listos:
+     * primero la de configuración opuesta (oferta para reutilizarlos) y, si no hay, la de la misma
+     * configuración (aviso de que ya existe). Devuelve la oferta o `null`. Puede haber varios
+     * documentos con ese contenido. Los errores y la cancelación se propagan: decide quien llama.
      */
     async findReuseOffer(
         file: File,
@@ -75,18 +81,19 @@ export const generationService = {
         const generations = (
             await Promise.all(documents.map(({ id }) => listAllByDocument(id, signal)))
         ).flat();
-        const source = selectReuseCandidate(generations, semanticGrouping);
-        return (
-            source && {
-                sourceGenerationId: source.id,
-                sourceDocumentId: source.documentId,
-                sourceCreatedAt: source.createdAt,
-                sourceSemanticGrouping: source.semanticGrouping,
-                requirementsCount: requirementsCount(source),
-                documentName: source.documentName,
-                knownGenerationIds: generations.map(({ id }) => id),
-            }
-        );
+        const reusable = selectReuseCandidate(generations, semanticGrouping);
+        const source = reusable ?? selectDuplicateCandidate(generations, semanticGrouping);
+        if (!source) return null;
+        return {
+            kind: reusable ? "reuse" : "duplicate",
+            sourceGenerationId: source.id,
+            sourceDocumentId: source.documentId,
+            sourceCreatedAt: source.createdAt,
+            sourceSemanticGrouping: source.semanticGrouping,
+            requirementsCount: requirementsCount(source),
+            documentName: source.documentName,
+            knownGenerationIds: generations.map(({ id }) => id),
+        };
     },
 
     /**
