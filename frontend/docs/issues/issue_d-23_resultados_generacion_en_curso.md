@@ -27,7 +27,8 @@
 > consulta, no lo corrige en silencio. Sin sistema de fases (convención del frontend,
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
 > **Decisiones (2026-12-27):** D-1..D-3 fijadas por #97; D-4 (quitar «En espera» del filtro
-> «Estado») confirmada en chat; O-1..O-3 abiertas con recomendación en §8.
+> «Estado»), D-5 (omitir activas en «Eliminar todo») y D-6 (sondeo de la fila activa) confirmadas
+> en chat; O-1 (acciones por fila activa) abierta con recomendación en §8.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -53,11 +54,11 @@ En «Resultados» (`/results`, `HistoryPage`), sobre la tabla «Generaciones»:
    (§5.6) y se retira «En espera» de las opciones de filtro de las dos listas de generaciones
    (confirmado por el responsable el 2026-12-27: en las etapas «En espera» sí ocurre; en los
    filtros de las listas de generaciones no).
-5. **Acciones coherentes con filas activas a la vista (O-1, O-2).** En Resultados, «Ver
-   resultados» y «Eliminar» sobre una activa (hoy abren la ficha con «Aún no hay resultados…»
-   y un 409 al borrar) y «Eliminar todo», que intenta borrar activas; se recomienda deshabilitar
-   las dos acciones con motivo y omitir las activas en el lote, como ya hace el Historial de
-   generaciones.
+5. **Acciones coherentes con filas activas a la vista (O-1; D-5).** En Resultados, «Ver
+   resultados» y «Eliminar» sobre una fila activa hoy abren la ficha con «Aún no hay
+   resultados…» y devuelven un 409 al borrar; se recomienda deshabilitar las dos acciones con
+   motivo (O-1), como ya hace el Historial de generaciones. «Eliminar todo» omite las activas
+   e informa cuántas omitió (D-5, confirmado).
 
 No cambia el resto de las vistas (Generación, Historial de generaciones, Documentos, Ajustes)
 ni la ficha de Trazabilidad (`/results/:id` sigue sin abrir generaciones activas).
@@ -171,7 +172,7 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
 5. El filtro «Estado» ya no ofrece «En espera» en Resultados ni en Historial de generaciones
    (D-4); el resto de opciones no cambia.
 6. Las filas activas muestran «Ver resultados» y «Eliminar» deshabilitados con su motivo (si se
-   confirma O-1); «Eliminar todo» omite las activas e informa cuántas omitió (O-2).
+   confirma O-1); «Eliminar todo» omite las activas e informa cuántas omitió (D-5).
 7. La verificación de estados de §5.6 queda anotada en §13.1 con la corrida que la respalda.
 8. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
    `npm run perf:check` en verde; cobertura de los umbrales de `vitest.config.ts`; presupuesto
@@ -182,13 +183,13 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
 **Dentro**
 
 - `frontend/src/features/history/hooks/useExecutions.ts`: sondeo de las filas activas (D-2;
-  mecanismo O-3).
+  mecanismo D-6).
 - `frontend/src/features/history/utils/historyQuery.ts`: partición estable de filas activas
   primero en `sortRecords` (D-1).
 - `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx`: acciones por fila
-  deshabilitadas para activas (O-1) y `BulkActions` con el motivo/hint de lote (O-2).
+  deshabilitadas para activas (O-1) y `BulkActions` con el motivo/hint de lote (D-5).
 - `frontend/src/features/history/pages/HistoryPage.tsx`: «Eliminar todo» omite activas y lo
-  informa (O-2).
+  informa (D-5).
 - `frontend/src/shared/components/statusConfig.ts`: `STATUS_FILTER_OPTIONS` sin `pending`
   (D-4).
 - `frontend/src/features/generation/index.ts`: exportar `isActiveStatus` y `POLL_INTERVAL_MS`
@@ -229,21 +230,21 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
 - La fecha de término y la duración de una fila activa siguen en «—» (`:90-110`); el chip de
   estado lo pinta `StatusChip` con el mapeo actual.
 
-### 5.2 Sondeo solo de las filas activas (D-2; mecanismo O-3)
+### 5.2 Sondeo solo de las filas activas (D-2; mecanismo D-6)
 
 - **Comportamiento:** con ≥ 1 fila activa en la lista, cada `POLL_INTERVAL_MS` (2000 ms) se
   refresca solo el estado de la(s) activa(s). Al recibir una fila en estado final se sustituye
   el registro, se reposiciona (ya no es activa) y se hace **una** recarga completa
   (`reload()` de `useAsyncData`) para traer fecha de término, error y `summary` finales; si ya
   no queda ninguna activa, el sondeo se detiene. Sin activas: 0 peticiones.
-- **Mecanismo recomendado (O-3):** pedir cada fila activa con `generationService.getGeneration(id)`
+- **Mecanismo (D-6, confirmado por el responsable el 2026-12-27: «haz lo recomendado»):** pedir cada fila activa con `generationService.getGeneration(id)`
   (`generationService.ts:160-166`; es el GET de `useExecutionProgress`) y sustituir el registro
   con `toExecutionRecord` (`executionDetail.ts:5-18`) sobre la lista en memoria con `mutate`
   (`useAsyncData.ts:171-181`); un fallo transitorio no cambia el estado mostrado y se reintenta
   en el ciclo siguiente (el estado mostrado es siempre el del backend,
   `useExecutionProgress.ts:14-17`). El temporizador se cancela al desmontar y no debe haber dos
   peticiones en vuelo.
-- Alternativas a O-3 (si el responsable prefiere): (a) `GET /generations?status=running&limit=100`
+- Alternativas descartadas al elegir D-6: (a) `GET /generations?status=running&limit=100`
   (1 petición por ciclo, solo activas; ojo: no devuelve `queued`, así que una fila `pending`
   no aparece hasta pasar a `running`) y recarga completa cuando devuelve vacío; (b) sondeo de
   la lista completa usando `refreshInterval` de `useAsyncData`
@@ -272,24 +273,30 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
   espera» sigue existiendo para etapas y para `queued`.
 - Sin migración de estado: los filtros arrancan en `DEFAULT_FILTERS` (`status: 'all'`).
 
-### 5.5 Acciones con filas activas (O-1, O-2)
+### 5.5 Acciones con filas activas (O-1; D-5)
 
-- Recomendado replicar el criterio del Historial de generaciones:
-  - **Por fila:** «Ver resultados» y «Eliminar» deshabilitados si la fila está activa, con
-    motivo visible en el tooltip (p. ej. «Disponible cuando la generación termine» y «Solo
-    disponible cuando la generación ha terminado»), conservando el bloqueo por selección
-    múltiple (`ExecutionHistoryTableCard.tsx:204-212,226-236`; `RowActionButton` acepta
-    `disabledReason`, `RowActionButton.tsx:7-19,22-38`).
-  - **Lote:** «Eliminar todo» (`ExecutionHistoryTableCard.tsx:272-279`; `HistoryPage.tsx:107-111`)
-    calcula las seleccionadas terminadas,
-    omite las activas y lo informa (aviso y hint), con el patrón de
-    `GenerationsPage.tsx:155-158` y `GenerationListCard.tsx:130-134,244-245`
-    (`BulkActions`: `deleteBlockedReason`, `deleteHint`, `BulkActions.tsx:20-22,76-77`); si
-    todas las seleccionadas están activas, el botón queda deshabilitado con motivo. La
-    selección y el checkbox de cabecera siguen abarcando las activas.
-  - «Descargar» no cambia (sigue simulada, #27).
-- Alternativa: no tocar acciones y dejar el 409 actual (tiene mensaje legible). No recomendada:
-  ahora la fila activa está a la vista y es la primera.
+- **Lote (D-5, confirmado por el responsable el 2026-12-27):** «Eliminar todo»
+  (`ExecutionHistoryTableCard.tsx:272-279`; `HistoryPage.tsx:107-111`) calcula las
+  seleccionadas terminadas, omite las activas y lo informa (aviso y hint), con el patrón de
+  `GenerationsPage.tsx:155-158` y `GenerationListCard.tsx:130-134,244-245`
+  (`BulkActions`: `deleteBlockedReason`, `deleteHint`, `BulkActions.tsx:20-22,76-77`); si
+  todas las seleccionadas están activas, el botón queda deshabilitado con motivo. La
+  selección y el checkbox de cabecera siguen abarcando las activas.
+- **Por fila (O-1, recomendado):** «Ver resultados» y «Eliminar» deshabilitados si la fila
+  está activa, con motivo visible en el tooltip («Disponible cuando la generación termine» y
+  «Solo disponible cuando la generación ha terminado»), conservando el bloqueo por selección
+  múltiple (`ExecutionHistoryTableCard.tsx:204-212,226-236`; `RowActionButton` acepta
+  `disabledReason`, `RowActionButton.tsx:7-19,22-38`).
+  - Comportamiento actual (probado por el responsable el 2026-12-27 con una generación
+    grande): «Ver resultados» abre la ficha con «Aún no hay resultados. El seguimiento en
+    vivo está en la vista de Generación.» (`TraceabilityPage.tsx:102-106`) y «Eliminar»
+    llama al `DELETE` y recibe 409 «La generación sigue en curso y no se puede eliminar»
+    (`HistoryPage.tsx:20-26`). Ese 409 es la regla del backend (`DELETE /generations/{id}`
+    solo en estados finales, `repositories/generations.py:103-105`) y no se cambia.
+  - Alternativa si el responsable prefiere dejar las acciones como hoy: no deshabilitarlas;
+    el 409 y el aviso de la ficha son el único aviso (queda incoherente con los conteos que
+    la tabla ya mostrará).
+- «Descargar» no cambia (sigue simulada, #27; su comportamiento es de otro issue).
 
 ### 5.6 Verificación de estados (obligatoria antes de tocar código)
 
@@ -323,15 +330,17 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
 | D-2 | La lista de Resultados se actualiza sola (sondeo) mientras haya alguna fila activa; sin activas, cero sondeo. | Fijada (issue #97) |
 | D-3 | Los conteos de la fila activa son los del `summary` que publica F12-03 por etapa; el frontend no calcula conteos desde las etapas. | Fijada (issue #97; reafirma d-03 §5.2) |
 | D-4 | Se retira la opción «En espera» del filtro «Estado» de las dos listas de generaciones (`STATUS_FILTER_OPTIONS`); el chip «En espera» de las etapas y del instante `queued` se conserva. | Confirmada por el responsable (2026-12-27, chat) |
+| D-5 | En Resultados, «Eliminar todo» omite las generaciones activas y lo informa (como en el Historial de generaciones); la selección y el checkbox siguen abarcando las activas. | Confirmada por el responsable (2026-12-27, chat) |
+| D-6 | Sondeo ligero en Resultados: cada 2 s se pide solo la generación activa (`GET /generations/{id}`) y se actualiza su fila; al terminar se recarga la lista completa una vez; sin activas, cero peticiones. | Confirmada por el responsable (2026-12-27, chat) |
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
-| 1 | `frontend/src/features/history/hooks/useExecutions.ts` | Sondeo de filas activas (D-2; mecanismo O-3) con `getGeneration` + `mutate`, recarga completa al cerrar; sin activas, sin sondeo; `remove` igual |
+| 1 | `frontend/src/features/history/hooks/useExecutions.ts` | Sondeo de filas activas (D-2; mecanismo D-6) con `getGeneration` + `mutate`, recarga completa al cerrar; sin activas, sin sondeo; `remove` igual |
 | 2 | `frontend/src/features/history/utils/historyQuery.ts` | `sortRecords`: partición estable activas primero (D-1) al final de `:51-121` |
-| 3 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Acciones por fila deshabilitadas para activas con motivo (O-1); props de lote con motivo/hint (O-2) |
-| 4 | `frontend/src/features/history/pages/HistoryPage.tsx` | «Eliminar todo» omite activas e informa (O-2); `deleteTargets` solo con terminadas |
+| 3 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Acciones por fila deshabilitadas para activas con motivo (O-1); props de lote con motivo/hint (D-5) |
+| 4 | `frontend/src/features/history/pages/HistoryPage.tsx` | «Eliminar todo» omite activas e informa (D-5); `deleteTargets` solo con terminadas |
 | 5 | `frontend/src/shared/components/statusConfig.ts` | `STATUS_FILTER_OPTIONS` sin `pending` (D-4); `STATUS_CONFIG`/`STATUS_LABEL` intactos |
 | 6 | `frontend/src/features/generation/index.ts` | Exportar `isActiveStatus` y `POLL_INTERVAL_MS` si resultan necesarios (precedente `stageDetail`) |
 | 7 | `frontend/src/features/history/utils/historyQuery.test.ts` | Casos nuevos de partición (activas arriba, orden interno, con búsqueda); actualizar expectativas de `:103-110` si aplica |
@@ -353,8 +362,8 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
 - `frontend/src/shared/components/{DataTable,BulkActions,RowActionButton,StatusChip}.tsx` y
   `shared/hooks/useAsyncData.ts` (se consumen; si algo exigiera cambiarlos, anotarlo en §13 y
   consultar).
-- `frontend/src/features/history/services/historyService.ts` salvo si O-3 elige
-  `?status=running` (entonces añade un listado por estado reutilizando `request`).
+- `frontend/src/features/history/services/historyService.ts`: no cambia (D-6 usa
+  `generationService.getGeneration`, que ya existe).
 - `package.json`/`package-lock.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`.
 - Documentos de otros issues (`frontend/docs/issues/*.md`).
 
@@ -439,27 +448,20 @@ Backend local de la rama `issue_f12-03` (stub o real) y SPA (`npm run dev`):
 
 Línea de handoff: «Revisa
 `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` e impleméntalo según su
-tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-4 (y las O-1..O-3
-que el responsable confirme). Parte de `issue_f12-03` (ya implementada, sin esperar su merge),
+tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-6 (y la O-1 si la
+confirma). Parte de `issue_f12-03` (ya implementada, sin esperar su merge),
 haz primero la verificación de estados de §5.6 y anótala en §13.1; al terminar actualiza el
 issue en sitio (cabecera a 🟡, checklist §10, §13 con el output real de los comandos y del
 checklist manual) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-El responsable dejó abiertas tres decisiones de diseño (la cuarta, «En espera» en el filtro,
-quedó confirmada como D-4); las recomendaciones son implementables tal cual si no dice lo
-contrario (se anotan en §13.1 al implementar):
+Queda una sola decisión abierta (O-1); su recomendación es implementable tal cual si el
+responsable no dice lo contrario (se anota en §13.1 al implementar):
 
 | O | Decisión | Recomendación | Alternativa |
 |---|---|---|---|
-| O-1 | Acciones «Ver resultados» y «Eliminar» sobre una fila activa de Resultados. En el Historial de generaciones ya está resuelto («Eliminar» bloqueado con motivo); en Resultados hoy no se mira el estado: las tres acciones están siempre habilitadas | deshabilitarlas con motivo («Disponible cuando la generación termine») | dejarlas como hoy (la ficha avisa; el borrado da 409) |
-| O-2 | «Eliminar todo» con activas seleccionadas en Resultados. En el Historial de generaciones ya se omiten; en Resultados hoy se mandan todas y cada activa responde 409 | omitir las activas e informarlo, como el Historial de generaciones | intentar borrar todas (las activas fallan con 409) |
-| O-3 | Mecanismo de sondeo | `GET /generations/{id}` por cada fila activa + recarga completa al cerrar (1 petición ligera cada 2 s) | `?status=running&limit=100` (no ve `queued`) o lista completa cada 2 s (~0,7–1 MB) |
-
-Nota sobre O-3: las tres opciones refrescan la tabla igual para el usuario; cambian solo cuántas
-peticiones se hacen y cuánto pesa cada una (§5.2). La recomendada pregunta cada 2 s por la
-generación activa (unos KB) y una sola vez por la lista completa al terminar.
+| O-1 | Acciones «Ver resultados» y «Eliminar» sobre una fila activa de Resultados. Hoy no miran el estado: «Ver resultados» abre la ficha con «Aún no hay resultados. El seguimiento en vivo está en la vista de Generación.» y «Eliminar» llama al `DELETE` y recibe 409 «La generación sigue en curso y no se puede eliminar» (regla del backend; no se cambia). En el Historial de generaciones «Eliminar» ya está bloqueado con motivo | deshabilitarlas con motivo («Disponible cuando la generación termine» / «Solo disponible cuando la generación ha terminado») | dejarlas como hoy (la ficha avisa; el borrado da 409) |
 
 ## 9. Riesgos
 
@@ -467,8 +469,8 @@ generación activa (unos KB) y una sola vez por la lista completa al terminar.
   final), `ExecutionHistoryTableCard.test.tsx:131-190,249-300` (`getAllByText('—')` cuenta 6
   celdas; bloqueos solo por selección múltiple), `useExecutions.test.ts:32-90`. Fallan por
   diseño; se actualizan en el mismo commit.
-- **Sondeo pesado:** si O-3 cae en la alternativa (b), cada ciclo baja 100 generaciones con
-  `llm_runs`; medir en la pestaña Red y no dejar pasar una petición de ~1 MB cada 2 s.
+- **Sondeo pesado:** D-6 pide solo la fila activa; si alguien lo cambiara por la lista
+  completa cada 2 s, cada ciclo baja 100 generaciones con `llm_runs` (~0,7–1 MB): no hacerlo.
 - **Fugas de temporizador:** cancelar el temporizador al desmontar y no programar dos ciclos
   solapados; reutilizar la pausa en pestaña oculta de `useAsyncData` o replicarla.
 - **Carrera con eliminar:** el sondeo puede traer una fila que el usuario acaba de borrar; al
@@ -496,8 +498,8 @@ generación activa (unos KB) y una sola vez por la lista completa al terminar.
 - [ ] Los conteos HU/RF/CP de la fila activa suben con el `summary` de F12-03; nada se calcula
       desde las etapas en el frontend (D-3).
 - [ ] Verificación de estados §5.6 corrida y anotada en §13.1.
-- [ ] O-1..O-3 aplicadas según lo confirmado por el responsable (por defecto, la recomendación
-      de §8), con sus tests.
+- [ ] O-1 aplicada según lo confirmado por el responsable (por defecto, la recomendación de
+      §8), con sus tests; D-5 y D-6 cubiertas por los tests de tabla y de hook.
 - [ ] Tests de §7.1 actualizados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
 - [ ] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas.
