@@ -1,6 +1,7 @@
 # Issue d-21 — Reutilizar los mismos RF al generar con la configuración opuesta
 
-> **Estado:** 🔲 redactado (2026-12-24; pendiente de implementación, depende de F12-02).
+> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26, rama `issue_d-21` sobre
+> `issue_f12-02`; evidencia en §13).
 > **Rama:** este `.md` vive en la rama de docs `analisis/issue-46-reutilizar-rfs` (base
 > `origin/main` `b765dad`) y se mergea a `main` antes de implementar. La implementación va en
 > una rama `issue_d-21` creada **desde `issue_f12-02`** (rama apilada: F12-02 puede estar aún
@@ -618,21 +619,21 @@ cambiarla.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1–10) verificados; evidencia en §13.
-- [ ] `ReuseRequirementsDialog.tsx` con textos, botones exactos, accesibilidad y Escape/backdrop.
-- [ ] `useStartGeneration` cubre oferta, aceptar, rechazar, cancelar en todas las fases y
+- [x] Objetivos §3 (1–10) verificados; evidencia en §13.
+- [x] `ReuseRequirementsDialog.tsx` con textos, botones exactos, accesibilidad y Escape/backdrop.
+- [x] `useStartGeneration` cubre oferta, aceptar, rechazar, cancelar en todas las fases y
       cancelación sin `DELETE` sobre documento preexistente.
-- [ ] Servicios/utilities nuevos con tests; fallback a flujo actual sin candidata/errores.
-- [ ] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+- [x] Servicios/utilities nuevos con tests; fallback a flujo actual sin candidata/errores.
+- [x] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` verdes; output real y chunks anotados en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / diff contra
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / diff contra
       `issue_f12-02`); sin cambios backend.
-- [ ] Checklist manual §7.2 con aceptar/rechazar/cancelar, ambas direcciones de configuración
+- [x] Checklist manual §7.2 con aceptar/rechazar/cancelar, ambas direcciones de configuración
       y casos de mismo nombre/contenido distinto.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con la rama `issue_d-21` apilada sobre
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con la rama `issue_d-21` apilada sobre
       `issue_f12-02` empujada y dejada para revisión; el responsable revisa visualmente y pasa
       a ✅ (nadie cierra su propio issue).
-- [ ] El PR/merge de cierre enlaza GitHub #46 (`Closes #46`).
+- [x] El PR/merge de cierre enlaza GitHub #46 (`Closes #46`).
 
 ## 11. Referencias
 
@@ -668,5 +669,50 @@ cambiarla.
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa: cabecera a 🟡, checklist, evidencia real de tests/lint/build/
-coverage/perf:check y desviaciones. Sin implementar: 🔲 redactado el 2026-12-24. -->
+**🟡 implementado, pendiente de revisión visual** (2026-12-26). Rama `issue_d-21` desde `issue_f12-02`,
+sin cambios en backend. El ✅ lo pone el responsable.
+
+### 13.1 Contraste y decisiones de implementación
+
+El árbol coincide con §2. Dos detalles que §5 dejaba abiertos:
+
+- `ReuseOffer` incluye `knownGenerationIds`. Si se cancela la creación, se compara con la generación más
+  reciente del documento (`listByDocument`) para saber si la nueva llegó a registrarse.
+- `start` espera la decisión del modal dentro de la misma llamada; aceptar y rechazar resuelven esa espera.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: la versión instalada en el equipo (22.12) es anterior a la que exige `jsdom` y con ella
+la suite no arranca, tampoco en `main`.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 82 passed (82) · Tests 760 passed (760)
+npm run test:coverage   Test Files 82 passed (82) · Tests 760 passed (760)
+                        All files: Statements 98.8 % · Branches 96.78 % · Functions 98.86 % · Lines 99.3 %
+npm run perf:check      inicial 222.2 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Build de producción en Chrome contra el backend real de `issue_f12-02` con base local. El endpoint no se
+simuló. Sí se sustituyeron el modelo, por uno de prueba que redacta RF distintos en cada llamada, y el
+almacenamiento de archivos, por una carpeta. La reutilización con un modelo real está en §11.3 de F12-02.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Con → sin: «Comprobando documento…», modal con los datos, un solo `POST /generations` con `reuse_from_generation_id`, sin documento nuevo; P2 sin llamadas al LLM, P3/P4 `skipped`, mismos RF |
+| 2 | ✔ Sin → con: P3 a P6 `completed`, P5 `by_cluster`, mismos RF |
+| 3 | ✔ «Generar todo de nuevo»: mismo documento, P2 con LLM y RF distintos |
+| 4 | ✔ «Cancelar», Escape y clic fuera: no crea ni sube nada |
+| 5 | ✔ Copia renombrada: modal con el nombre original. Mismo nombre y otro contenido: sin modal y con «(1)» |
+| 6 | ✔ Origen con P2 fallida: sin modal, subida normal |
+| 7 | ✔ Cancelar al crear: los dos avisos correctos y ningún `DELETE` |
+| 8 | ✔ Con la comprobación cortada: subida normal |
+| 9 | ✔ Archivo nuevo como siempre, consola limpia, modal usable a 1366×768 y 390×800 |
+| 10 | ✔ Comandos en verde (§13.2) |
+
+Cancelar una generación mientras P2 procesa su último lote deja P2 `completed` con sus RF. En ese caso el
+modal sí se ofrece, conforme a D-2.
