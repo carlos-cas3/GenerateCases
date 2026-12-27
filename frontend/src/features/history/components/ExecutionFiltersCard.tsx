@@ -43,6 +43,7 @@ export function ExecutionFiltersCard({
           onChange={(e) => onFiltersChange({ ...filters, query: e.target.value })}
           sx={{ flex: '2 1 260px', minWidth: 0 }}
           slotProps={{
+            htmlInput: { 'data-shortcut-search': '' },
             input: {
               startAdornment: (
                 <InputAdornment position="start">

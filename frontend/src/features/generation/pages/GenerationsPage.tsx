@@ -216,6 +216,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                             onChange={(e) => changeFilters({ ...filters, query: e.target.value })}
                             sx={{ flex: "2 1 260px", minWidth: 0 }}
                             slotProps={{
+                                htmlInput: { "data-shortcut-search": "" },
                                 input: {
                                     startAdornment: (
                                         <InputAdornment position="start">

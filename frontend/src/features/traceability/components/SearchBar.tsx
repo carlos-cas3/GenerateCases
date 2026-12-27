@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import { TRACEABILITY_SEARCH_SHORTCUT } from "@/app/shortcuts/shortcuts";
+import { usePageShortcut } from "@/app/shortcuts/usePageShortcut";
 import { ARTIFACT_META, type SearchHit } from "../types";
 import type { TraceabilityGraph } from "../services/traceabilityGraph";
 
@@ -7,10 +9,6 @@ interface SearchBarProps {
     graph: TraceabilityGraph;
     onSelect: (hit: SearchHit) => void;
 }
-
-const isTypingTarget = (element: Element | null) =>
-    element instanceof HTMLElement &&
-    (element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.isContentEditable);
 
 /** Búsqueda global por código, nombre o descripción; `/` enfoca el campo. */
 export function SearchBar({ graph, onSelect }: SearchBarProps) {
@@ -26,20 +24,14 @@ export function SearchBar({ graph, onSelect }: SearchBarProps) {
         const handleMouseDown = (event: MouseEvent) => {
             if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
         };
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-            if (isTypingTarget(document.activeElement)) return;
-            event.preventDefault();
-            inputRef.current?.focus();
-            setOpen(true);
-        };
         document.addEventListener("mousedown", handleMouseDown);
-        window.addEventListener("keydown", handleKeyDown);
-        return () => {
-            document.removeEventListener("mousedown", handleMouseDown);
-            window.removeEventListener("keydown", handleKeyDown);
-        };
+        return () => document.removeEventListener("mousedown", handleMouseDown);
     }, []);
+
+    usePageShortcut(TRACEABILITY_SEARCH_SHORTCUT, () => {
+        inputRef.current?.focus();
+        setOpen(true);
+    });
 
     const choose = (hit: SearchHit) => {
         onSelect(hit);
@@ -96,6 +88,7 @@ export function SearchBar({ graph, onSelect }: SearchBarProps) {
                 role="combobox"
                 aria-autocomplete="list"
                 spellCheck={false}
+                data-shortcut-search=""
             />
             {query && (
                 <button
