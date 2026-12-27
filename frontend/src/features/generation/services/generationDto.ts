@@ -90,4 +90,6 @@ export interface CreateGenerationRequestDto {
   configuration?: {
     semantic_clustering_enabled?: boolean;
   };
+  /** Generación anterior del mismo contenido cuyos P1 y P2 se copian (F12-02). */
+  reuse_from_generation_id?: string;
 }

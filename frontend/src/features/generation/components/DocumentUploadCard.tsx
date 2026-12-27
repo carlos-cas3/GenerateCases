@@ -25,6 +25,8 @@ const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'txt'] as const;
 const DEFAULT_MAX_SIZE_MB = 20;
 
 const PHASE_LABELS: Partial<Record<StartPhase, string>> = {
+  checking: 'Comprobando documento…',
+  awaiting_reuse: 'Esperando decisión…',
   uploading: 'Subiendo documento…',
   creating: 'Creando ejecución…',
 };
@@ -107,7 +109,10 @@ export function DocumentUploadCard({
     : isSubmitting
       ? 'Iniciando generación…'
       : 'Generar casos de prueba';
-  const showSpinner = phase ? phase === 'uploading' || phase === 'creating' : isSubmitting;
+  // Esperando la decisión del modal no hay trabajo en curso: sin spinner.
+  const showSpinner = phase
+    ? phase === 'checking' || phase === 'uploading' || phase === 'creating'
+    : isSubmitting;
 
   // Al desaparecer «Cancelar» el foco no se pierde: va al botón principal o, si está
   // deshabilitado, al contenedor de la tarjeta.

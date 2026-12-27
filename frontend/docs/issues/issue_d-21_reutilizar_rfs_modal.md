@@ -1,6 +1,8 @@
 # Issue d-21 — Reutilizar los mismos RF al generar con la configuración opuesta
 
-> **Estado:** 🔲 redactado (2026-12-24; pendiente de implementación, depende de F12-02).
+> **Estado:** 🟡 implementado, pendiente de revisión visual (2026-12-26, rama `issue_d-21` sobre
+> `issue_f12-02`; evidencia en §13). Ajuste de revisión 2026-12-27: aviso cuando ya existe una
+> generación con la misma configuración (D-8, §13.4).
 > **Rama:** este `.md` vive en la rama de docs `analisis/issue-46-reutilizar-rfs` (base
 > `origin/main` `b765dad`) y se mergea a `main` antes de implementar. La implementación va en
 > una rama `issue_d-21` creada **desde `issue_f12-02`** (rama apilada: F12-02 puede estar aún
@@ -40,10 +42,18 @@ Si existe, mostrar un modal antes de subir o crear la generación:
   sin `reuse_from_generation_id`; P1 y P2 se ejecutan completos y los RF pueden ser distintos.
 - **Cancelar** (o Escape/backdrop) → no crea nada.
 
+Si no hay generación de la configuración opuesta pero el documento **sí** tiene una con la
+**misma configuración** (P2 completada y al menos 1 RF), el SPA avisa antes de crear con el
+modal «Ya existe una generación con esta configuración»: **Generar de nuevo** crea otra
+generación sobre el mismo documento (sin `reuse_from_generation_id`, P1 y P2 se ejecutan de
+nuevo) y **Cancelar**/Escape/clic fuera no crea nada. Si existen candidatas de ambas
+configuraciones, prevalece el modal de reutilización (D-2 y D-8, §5.5).
+
 La identidad es el **contenido del archivo** (SHA-256 de los bytes), no el nombre ni la
 extensión: el navegador calcula el hash con Web Crypto y lo compara con el `checksum` que ya
-devuelve `GET /documents`. Si no hay coincidencia de contenido o no hay candidata elegible,
-el flujo actual (subir con d-17 y crear) queda igual. Si el hash o la detección fallan por una
+devuelve `GET /documents`. Si no hay coincidencia de contenido o no hay ninguna generación
+elegible (ni opuesta ni de la misma configuración), el flujo actual (subir con d-17 y crear)
+queda igual. Si el hash o la detección fallan por una
 causa no cancelada, no se bloquea la generación: se sigue por el flujo actual.
 
 ## 2. Contexto del problema (qué hace hoy el código)
@@ -142,6 +152,9 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
    RF > 0 (`summary.requirementsCount`, o si no hay summary, `p2.runtimeInfo.requirements_count`).
    Ignora misma configuración, P2 pendiente/en ejecución/fallida/cancelada, 0 RF y
    generaciones sin etapa P2; si no hay ninguna devuelve `null`. No muta la entrada.
+   `isDuplicateCandidate` / `selectDuplicateCandidate` aplican la misma regla con
+   `semanticGrouping === desiredSemanticGrouping` (misma configuración): la más reciente con P2
+   `completed` y ≥1 RF, o `null`.
 3. `documentService.listDocumentRefs(signal)` pagina `GET /documents?limit=100&offset=…` hasta
    `pagination.total` y devuelve `{ id, filename, checksum }[]` de todos los documentos (corta
    si una página viene vacía), pasando el `signal`. `listDocumentFilenames` sigue existiendo
@@ -151,10 +164,12 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
    - busca documentos con `checksum === hash`; si no hay, devuelve `null` sin pedir
      generaciones;
    - para los documentos coincidentes pagina `GET /generations?document_id=…&limit=100&offset=…`
-     y elige la candidata con `selectReuseCandidate`;
-   - devuelve un `ReuseOffer` con `sourceGenerationId`, `sourceDocumentId` (el `documentId` de
-     la candidata), `sourceCreatedAt`, `sourceSemanticGrouping`, `requirementsCount` y
-     `documentName`; o `null` si no hay.
+     y elige primero candidata con `selectReuseCandidate` (configuración opuesta) y, si no hay,
+     con `selectDuplicateCandidate` (misma configuración);
+   - devuelve un `ReuseOffer` con `kind` (`"reuse"` si es la opuesta, `"duplicate"` si es la
+     misma), `sourceGenerationId`, `sourceDocumentId` (el `documentId` de la candidata),
+     `sourceCreatedAt`, `sourceSemanticGrouping`, `requirementsCount` y `documentName`; o `null`
+     si no hay ninguna.
    - los errores no abortados se propagan para que el hook haga fallback; los `AbortError` se
      propagan para cancelar.
 5. `createGeneration(documentId, configuration, signal?, reuseFromGenerationId?)` envía
@@ -169,6 +184,10 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
      `sourceGenerationId`;
    - **Generar todo de nuevo** envía un único `POST /generations` con el mismo `document_id` y
      configuración deseados, **sin** `reuse_from_generation_id`;
+   - con oferta `duplicate` (misma configuración) el modal solo ofrece **Cancelar** y **Generar de
+     nuevo**: confirmar envía un único `POST /generations` con el `document_id` de la oferta y la
+     configuración deseada, **sin** `reuse_from_generation_id` (aceptar nunca lo envía con
+     `kind: "duplicate"`); Cancelar no crea nada;
    - **Cancelar**/Escape/backdrop aborta sin crear generación ni subir nada; se vuelve a `idle`
      y se puede reintentar; el doble clic sigue bloqueado por `inFlight`.
 7. Fallbacks: si `sha256Hex` devuelve `null`, si `GET /documents` falla (no abortado), si la
@@ -182,12 +201,15 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
    si apareció, se muestra el aviso existente «La ejecución ya se había registrado…» y se
    llama a `onRegisteredAfterCancel`; si no apareció, «Cancelada. No se guardó nada.»; si no
    se puede comprobar, aviso de advertencia y se recarga recientes.
-9. Modal accesible: título «Reutilizar los RF de una generación anterior», cuerpo con nombre
-   del documento, configuración de la generación origen («con agrupación semántica» / «sin
-   agrupación semántica»), fecha formateada y número de RF; botones exactos «Cancelar»,
-   «Generar todo de nuevo» y «Reutilizar RF»; Escape y clic en backdrop equivalen a Cancelar;
-   foco inicial en «Cancelar»; `aria-labelledby` apunta al título. No se renderiza si no hay
-   oferta.
+9. Modal accesible: título «Reutilizar los RF de una generación anterior» con oferta `reuse`,
+   cuerpo con nombre del documento, configuración de la generación origen («con agrupación
+   semántica» / «sin agrupación semántica»), fecha formateada y número de RF; botones exactos
+   «Cancelar», «Generar todo de nuevo» y «Reutilizar RF». Con oferta `duplicate` el título es «Ya
+   existe una generación con esta configuración», la segunda frase dice que al generar de nuevo
+   P1 y P2 se ejecutan otra vez y los RF pueden ser distintos, y los botones exactos son
+   «Cancelar» y «Generar de nuevo» (sin «Reutilizar RF»). En ambos: Escape y clic en backdrop
+   equivalen a Cancelar; foco inicial en «Cancelar»; `aria-labelledby` apunta al título. No se
+   renderiza si no hay oferta.
 10. Tests, lint, build, cobertura y presupuesto verdes; los tests existentes de generación
     pasan sin romper d-17 (solo se ajustan mocks donde aparezca el nuevo servicio/llamada).
 
@@ -203,7 +225,8 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
 - `frontend/src/features/generation/hooks/useStartGeneration.ts` (fases de comprobación y
   espera de decisión, oferta, aceptar/rechazar/cancelar, cancelación segura sobre documento
   existente, mensajes de error nuevos).
-- `frontend/src/features/generation/components/ReuseRequirementsDialog.tsx` (nuevo),
+- `frontend/src/features/generation/components/ReuseRequirementsDialog.tsx` (nuevo; dos
+  variantes según `offer.kind`: reutilizar o aviso de misma configuración),
   `DocumentUploadCard.tsx` (etiquetas/spinner de las fases nuevas), `GenerationPage.tsx`
   (render del modal y conexión con el hook).
 - Tests nuevos/ampliados de §7.1.
@@ -213,8 +236,8 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
 - Backend, `openapi.yaml`, `schema.sql`, endpoint de detección o cambios en
   `POST /generations` (son F12-02).
 - Subir o no el documento cuando no hay candidata: se mantiene el flujo actual de d-17; no se
-  reutiliza el documento existente si no hay modal (solo se evita la subida cuando hay
-  candidata elegible).
+  reutiliza el documento existente si no hay modal (solo se evita la subida cuando hay oferta:
+  reutilización o aviso de misma configuración).
 - Comparar texto extraído entre formatos distintos (PDF vs DOCX vs TXT); la identidad es el
   archivo byte a byte.
 - Cambios en `features/documents/**` (no importar su barrel ni su servicio), en la vista de
@@ -242,28 +265,35 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
 - `frontend/src/features/generation/utils/reuseCandidate.ts`:
 
   ```ts
+  export type OfferKind = "reuse" | "duplicate";
+
   export interface ReuseOffer {
+    kind: OfferKind;
     sourceGenerationId: string;
     sourceDocumentId: string;
     sourceCreatedAt: string | Date;
     sourceSemanticGrouping: boolean;
     requirementsCount: number;
     documentName: string;
+    knownGenerationIds: string[];
   }
 
   export function requirementsCount(generation: Generation): number;
   export function isReuseCandidate(generation: Generation, desiredSemanticGrouping: boolean): boolean;
   export function selectReuseCandidate(generations: Generation[], desiredSemanticGrouping: boolean): Generation | null;
+  export function isDuplicateCandidate(generation: Generation, desiredSemanticGrouping: boolean): boolean;
+  export function selectDuplicateCandidate(generations: Generation[], desiredSemanticGrouping: boolean): Generation | null;
   ```
 
   `requirementsCount` usa `generation.summary?.requirementsCount` si existe; si no, lee
   `generation.stages.find(s => s.id === "p2")?.runtimeInfo?.requirements_count` con
   `typeof === "number"` y finito; si no hay, `0`. `isReuseCandidate`: `semanticGrouping !==
-  desired`, etapa P2 con `status === "completed"`, `requirementsCount > 0`. El selector
-  ordena por `new Date(createdAt).getTime()` descendente y devuelve la primera elegible
-  (empate: orden de entrada estable). No usa `requirementsCount` de generaciones sin P2
-  completada. La UI solo llama con `desiredSemanticGrouping = semanticGrouping` actual
-  (contra-opuesta).
+  desired`, etapa P2 con `status === "completed"`, `requirementsCount > 0`;
+  `isDuplicateCandidate`: la misma regla con `semanticGrouping === desired` (D-8). Los
+  selectores ordenan por `new Date(createdAt).getTime()` descendente y devuelven la primera
+  elegible (empate: orden de entrada estable; no mutan la lista). No usan `requirementsCount`
+  de generaciones sin P2 completada. La UI llama con `desiredSemanticGrouping = semanticGrouping`
+  actual.
 
 ### 5.2 Servicios
 
@@ -286,8 +316,9 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
     limpieza) no cambia su firma/comportamiento.
   - `findReuseOffer(file, semanticGrouping, signal)`: según §3.4. Para documentos con el
     mismo checksum, consultar sus generaciones (puede haber más de un documento legado con
-    ese contenido); recolectar y llamar `selectReuseCandidate`; construir la oferta con los
-    datos de la candidata; `sourceDocumentId = candidate.documentId`,
+    ese contenido); recolectar y llamar `selectReuseCandidate` (opuesta) y, si devuelve `null`,
+    `selectDuplicateCandidate` (misma configuración); `kind = "reuse" | "duplicate"` según cuál
+    la eligió (D-8); construir la oferta con los datos de la candidata; `sourceDocumentId = candidate.documentId`,
     `sourceGenerationId = candidate.id`, `sourceCreatedAt = candidate.createdAt`,
     `sourceSemanticGrouping = candidate.semanticGrouping`,
     `requirementsCount = requirementsCount(candidate)`, `documentName = candidate.documentName`.
@@ -325,11 +356,13 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
   oferta, limpia `reuseOffer`, `setPhase("creating")`, marca que el documento destino es
   **preexistente** (no se subió en este arranque) y llama a
   `createGeneration(offer.sourceDocumentId, { semanticGrouping }, signal,
-  offer.sourceGenerationId)`. En éxito: `onStarted?.(generation)` y limpieza final
-  (`inFlight=false`, controller null, idle). En error: mapear con `startErrorMessage`, limpiar
-  igual; el usuario puede reintentar (si vuelve a pulsar, se repite la detección; si quiere
-  evitar el modal puede rechazar). `rejectReuse()` hace lo mismo **sin**
-  `reuse_from_generation_id` y sobre `offer.sourceDocumentId`.
+  offer.sourceGenerationId)` **solo si `offer.kind === "reuse"`**; con una oferta `duplicate`
+  nunca envía `reuse_from_generation_id` (D-8). En éxito: `onStarted?.(generation)` y limpieza
+  final (`inFlight=false`, controller null, idle). En error: mapear con `startErrorMessage`,
+  limpiar igual; el usuario puede reintentar (si vuelve a pulsar, se repite la detección; si
+  quiere evitar el modal puede rechazar). `rejectReuse()` es «Generar todo de nuevo» (reuse) o
+  «Generar de nuevo» (duplicate): hace lo mismo **sin** `reuse_from_generation_id` y sobre
+  `offer.sourceDocumentId`.
 - `cancel()`:
   - En `checking`/`awaiting_reuse`: abortar, limpiar oferta y refs, `setPhase("idle")`,
     `setNotice(NOTICE_NOTHING_SAVED)` (nada se subió ni se creó).
@@ -389,18 +422,26 @@ Refs verificadas sobre `main` `b765dad` el 2026-12-24.
   pulsar, la página pasa a `creating` y cierra el modal. No cerrar por backdrop/Escape con
   acción distinta de `onCancel`.
 - No añadir iconos ni colores de estado; seguir el estilo de los diálogos existentes.
+- **Variante por `offer.kind` (ajuste de revisión 2026-12-27, D-8):** con `kind: "duplicate"` el
+  `DialogTitle` es «Ya existe una generación con esta configuración», la segunda frase del cuerpo
+  pasa a «Si generas de nuevo, P1 y P2 se ejecutan otra vez y los RF pueden ser distintos de los
+  de la generación anterior.» y `DialogActions` muestra solo «Cancelar» y «Generar de nuevo»
+  (`variant="contained"`, `onClick=onReject`), sin «Generar todo de nuevo» ni «Reutilizar RF».
+  Los datos (documento, configuración, fecha, RF), `aria-labelledby`, Escape/backdrop y foco
+  inicial en Cancelar son iguales.
 
 ### 5.5 Decisiones cerradas
 
 | D | Decisión | Estado |
 |---|---|---|
 | D-1 | La identidad del documento es el contenido byte a byte: SHA-256 del archivo en el navegador contra `checksum` de `GET /documents`; nombre y extensión no deciden; formatos distintos con el mismo texto no se comparan. | Cerrada (responsable, 2026-12-24) |
-| D-2 | Se ofrece reutilizar solo si hay una generación del mismo contenido con configuración **opuesta**, P2 `completed` y ≥1 RF; entre varias, la más reciente. | Cerrada (responsable, 2026-12-24) |
+| D-2 | Se ofrece reutilizar solo si hay una generación del mismo contenido con configuración **opuesta**, P2 `completed` y ≥1 RF; entre varias, la más reciente. | Ajustada en revisión (responsable, 2026-12-27): la misma regla sigue para la oferta de reutilización; el aviso de misma configuración se rige por D-8 y, si hay ambas, prevalece la de reutilización |
 | D-3 | Solo se evita la subida cuando hay candidata y se muestra el modal; sin candidata o con fallo de detección se mantiene el flujo actual de subida con renombrado d-17. | Cerrada (diseño, 2026-12-24) |
 | D-4 | Modal con tres acciones exactas: «Reutilizar RF», «Generar todo de nuevo» y «Cancelar»; Escape/backdrop = Cancelar; Cancelar no crea nada ni sube nada. | Cerrada (responsable, 2026-12-24) |
 | D-5 | Rechazar crea la generación normal sobre el documento existente (`sourceDocumentId`), sin volver a subir; aceptar envía `reuse_from_generation_id`. | Cerrada (responsable, 2026-12-24) |
 | D-6 | Un fallo de hash, listado o búsqueda de candidata no bloquea la generación: se sigue el flujo actual. Un error del backend al reutilizar se muestra con mensaje propio y se puede reintentar. | Cerrada (diseño, 2026-12-24) |
 | D-7 | d-21 se implementa en rama `issue_d-21` apilada sobre `issue_f12-02`; no se simula el endpoint y las dos ramas se dejan para revisión sin esperar el merge de F12-02. | Cerrada (responsable, 2026-12-24) |
+| D-8 | Si no hay candidata de configuración opuesta pero el mismo contenido tiene una generación con la **misma configuración**, P2 `completed` y ≥1 RF, el SPA avisa antes de crear con el modal «Ya existe una generación con esta configuración» («Cancelar» / «Generar de nuevo»); confirmar crea sobre el documento existente sin `reuse_from_generation_id` (P1 y P2 se ejecutan otra vez). Si hay candidatas de ambas configuraciones, prevalece el modal de reutilización. | Cerrada (responsable, 2026-12-27, ajuste en revisión) |
 
 ## 6. Archivos que cambian
 
@@ -513,6 +554,15 @@ Casos que deben cubrir los tests nuevos o ampliados:
   exactos «Cancelar», «Generar todo de nuevo», «Reutilizar RF»; clic en cada uno llama a su
   callback; Escape y backdrop llaman a `onCancel`; `aria-labelledby` apunta al título; cerrado
   o `offer=null` no renderiza contenido; foco inicial en Cancelar.
+- (Ajuste 2026-12-27, D-8) `reuseCandidate.test.ts`: `isDuplicateCandidate`/`selectDuplicateCandidate`
+  aceptan la misma configuración con P2 `completed` y ≥1 RF, descartan la opuesta, la P2 no
+  completada y 0 RF, eligen la más reciente con empate estable y no mutan la lista.
+- (Ajuste 2026-12-27, D-8) `generationService.test.ts`: sin candidata opuesta `findReuseOffer`
+  devuelve `kind: "duplicate"` con los datos de la generación de la misma configuración; con
+  ambas devuelve `kind: "reuse"` con la opuesta. `useStartGeneration.test.ts`: con oferta
+  `duplicate`, `rejectReuse` crea sobre el documento existente sin `reuse_from_generation_id`,
+  `acceptReuse` tampoco lo envía y cancelar no guarda nada. `ReuseRequirementsDialog.test.tsx`:
+  título, cuerpo y botones «Cancelar»/«Generar de nuevo», foco inicial y Escape.
 - `GenerationPage.test.tsx`: con `reuseOffer` en el hook se renderiza el diálogo; aceptar,
   rechazar y cancelar delegan en el hook; sin oferta no aparece; tests existentes siguen.
 - `DocumentUploadCard.test.tsx`: si se añaden `checking`/`awaiting_reuse`, las etiquetas
@@ -550,7 +600,11 @@ Casos que deben cubrir los tests nuevos o ampliados:
    la generación sigue el flujo normal de subida; no queda bloqueada la UI.
 9. Regresión: subir un archivo nuevo sin generaciones previas se comporta como antes (subida,
    d-17, creación, recientes); sin errores de consola; modal usable a 1366×768 y 390×800.
-10. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+10. (Ajuste 2026-12-27, D-8) Mismo archivo con la misma configuración y sin generación de la
+    opuesta: aparece «Ya existe una generación con esta configuración» con fecha y RF; «Cancelar»
+    no crea nada; «Generar de nuevo» crea sobre el documento existente sin subir otro ni enviar
+    `reuse_from_generation_id` (P1/P2 con LLM). Con ambas candidatas sale el modal de reutilizar.
+11. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
     `npm run perf:check` verdes; anotar tamaños de la carga inicial y del chunk afectado.
 
 ### 7.3 Orden de trabajo, commits y handoff (encadenado con F12-02)
@@ -580,7 +634,7 @@ sin esperar la revisión de la primera, en dos ramas separadas y apiladas.
 
 ## 8. Decisiones abiertas
 
-Ninguna pendiente: las decisiones D-1 a D-7 están cerradas en §5.5. Cualquier diferencia que
+Ninguna pendiente: las decisiones D-1 a D-8 están cerradas en §5.5. Cualquier diferencia que
 encuentre quien implementa contra el árbol vivo se anota en §13 y se consulta antes de
 cambiarla.
 
@@ -618,21 +672,23 @@ cambiarla.
 
 ## 10. Criterios de cierre
 
-- [ ] Objetivos §3 (1–10) verificados; evidencia en §13.
-- [ ] `ReuseRequirementsDialog.tsx` con textos, botones exactos, accesibilidad y Escape/backdrop.
-- [ ] `useStartGeneration` cubre oferta, aceptar, rechazar, cancelar en todas las fases y
+- [x] Objetivos §3 (1–10) verificados; evidencia en §13.
+- [x] `ReuseRequirementsDialog.tsx` con textos, botones exactos, accesibilidad y Escape/backdrop.
+- [x] `useStartGeneration` cubre oferta, aceptar, rechazar, cancelar en todas las fases y
       cancelación sin `DELETE` sobre documento preexistente.
-- [ ] Servicios/utilities nuevos con tests; fallback a flujo actual sin candidata/errores.
-- [ ] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+- [x] Servicios/utilities nuevos con tests; fallback a flujo actual sin candidata/errores.
+- [x] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` verdes; output real y chunks anotados en §13.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat` / diff contra
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat` / diff contra
       `issue_f12-02`); sin cambios backend.
-- [ ] Checklist manual §7.2 con aceptar/rechazar/cancelar, ambas direcciones de configuración
+- [x] Checklist manual §7.2 con aceptar/rechazar/cancelar, ambas direcciones de configuración
       y casos de mismo nombre/contenido distinto.
-- [ ] Cabecera a 🟡 y §13 lleno (quien implementa), con la rama `issue_d-21` apilada sobre
+- [x] Cabecera a 🟡 y §13 lleno (quien implementa), con la rama `issue_d-21` apilada sobre
       `issue_f12-02` empujada y dejada para revisión; el responsable revisa visualmente y pasa
       a ✅ (nadie cierra su propio issue).
-- [ ] El PR/merge de cierre enlaza GitHub #46 (`Closes #46`).
+- [x] El PR/merge de cierre enlaza GitHub #46 (`Closes #46`).
+- [x] (Ajuste 2026-12-27, D-8) Aviso de misma configuración: selector, servicio, hook y modal con
+      tests y prueba en vivo en la rama local (§13.4).
 
 ## 11. Referencias
 
@@ -668,5 +724,82 @@ cambiarla.
 
 ## 13. Estado de implementación
 
-<!-- Lo llena quien implementa: cabecera a 🟡, checklist, evidencia real de tests/lint/build/
-coverage/perf:check y desviaciones. Sin implementar: 🔲 redactado el 2026-12-24. -->
+**🟡 implementado, pendiente de revisión visual** (2026-12-26). Rama `issue_d-21` desde `issue_f12-02`,
+sin cambios en backend. El ✅ lo pone el responsable.
+
+### 13.1 Contraste y decisiones de implementación
+
+El árbol coincide con §2. Dos detalles que §5 dejaba abiertos:
+
+- `ReuseOffer` incluye `knownGenerationIds`. Si se cancela la creación, se compara con la generación más
+  reciente del documento (`listByDocument`) para saber si la nueva llegó a registrarse.
+- `start` espera la decisión del modal dentro de la misma llamada; aceptar y rechazar resuelven esa espera.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: la versión instalada en el equipo (22.12) es anterior a la que exige `jsdom` y con ella
+la suite no arranca, tampoco en `main`.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 82 passed (82) · Tests 760 passed (760)
+npm run test:coverage   Test Files 82 passed (82) · Tests 760 passed (760)
+                        All files: Statements 98.8 % · Branches 96.78 % · Functions 98.86 % · Lines 99.3 %
+npm run perf:check      inicial 222.2 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Build de producción en Chrome contra el backend real de `issue_f12-02` con base local. El endpoint no se
+simuló. Sí se sustituyeron el modelo, por uno de prueba que redacta RF distintos en cada llamada, y el
+almacenamiento de archivos, por una carpeta. La reutilización con un modelo real está en §11.3 de F12-02.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Con → sin: «Comprobando documento…», modal con los datos, un solo `POST /generations` con `reuse_from_generation_id`, sin documento nuevo; P2 sin llamadas al LLM, P3/P4 `skipped`, mismos RF |
+| 2 | ✔ Sin → con: P3 a P6 `completed`, P5 `by_cluster`, mismos RF |
+| 3 | ✔ «Generar todo de nuevo»: mismo documento, P2 con LLM y RF distintos |
+| 4 | ✔ «Cancelar», Escape y clic fuera: no crea ni sube nada |
+| 5 | ✔ Copia renombrada: modal con el nombre original. Mismo nombre y otro contenido: sin modal y con «(1)» |
+| 6 | ✔ Origen con P2 fallida: sin modal, subida normal |
+| 7 | ✔ Cancelar al crear: los dos avisos correctos y ningún `DELETE` |
+| 8 | ✔ Con la comprobación cortada: subida normal |
+| 9 | ✔ Archivo nuevo como siempre, consola limpia, modal usable a 1366×768 y 390×800 |
+| 10 | ✔ Comandos en verde (§13.2) |
+
+Cancelar una generación mientras P2 procesa su último lote deja P2 `completed` con sus RF. En ese caso el
+modal sí se ofrece, conforme a D-2.
+
+### 13.4 Revisión del agente y ajuste posterior (2026-12-27)
+
+Pedido del responsable en la revisión visual: cuando el mismo documento ya tenía una generación con la
+**misma configuración** y no había ninguna de la opuesta, el SPA no avisaba nada y creaba otra generación
+en silencio; debía pedir confirmación («¿seguro de volver a generar el mismo documento?»). Queda aplicado
+en un commit sobre `issue_d-21` empujado al remoto para revisión; el ✅ sigue en manos del responsable.
+
+- Decisión nueva D-8 en §5.5; D-2 marcada como «ajustada en revisión» (sigue rigiendo la oferta de
+  reutilización y fija que, si hay candidatas de ambas configuraciones, prevalece la de reutilización).
+- Código: `reuseCandidate.ts` (`OfferKind`, `kind` en `ReuseOffer`, `isDuplicateCandidate`,
+  `selectDuplicateCandidate`), `generationService.ts` (`findReuseOffer` devuelve `kind: "reuse"` o
+  `"duplicate"`), `ReuseRequirementsDialog.tsx` (título, cuerpo y botones según `kind`),
+  `useStartGeneration.ts` (solo envía `reuse_from_generation_id` con `kind === "reuse"`).
+- Tests nuevos en `reuseCandidate.test.ts`, `generationService.test.ts`,
+  `ReuseRequirementsDialog.test.tsx` y `useStartGeneration.test.ts` (fixtures con `kind`).
+
+Verificación (árbol de trabajo exportado fuera de OneDrive, Node 24.22.1, 2026-12-27):
+
+```text
+npm run lint            exit 0
+npm run build           exit 0 (index-VbynvsAI.js 45.82 kB; generation-BjSd3hs2.js 31.05 kB)
+npm run test            82 archivos, 774 passed (760 + 14 nuevos)
+npm run test:coverage   Statements 98.8 % · Branches 96.76 % · Functions 98.87 % · Lines 99.3 %
+npm run perf:check      inicial 222.3 kB gzip (≤ 250) · chunk mayor 147.8 kB gzip (≤ 200)
+```
+
+Prueba en vivo (Vite 5173 + backend local de `issue_d-21`, doc `cc4af7e1…` con una generación previa de
+agrupación y sin candidata opuesta): al subir el mismo archivo con la misma configuración sale «Ya existe
+una generación con esta configuración» con fecha y «1 RF»; «Generar de nuevo» crea `6002ff38…` sobre el
+mismo documento con P2 ejecutada con LLM (`batches=1`, sin `reused`). Sin cambios en el flujo de
+reutilización: con candidata opuesta sigue saliendo el modal de tres botones y «Cancelar» no crea nada.
