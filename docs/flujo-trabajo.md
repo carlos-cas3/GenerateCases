@@ -39,6 +39,29 @@ Las ramas se borran al mergear: activar «Automatically delete head branches» e
 Settings o borrar la rama desde la web del PR. En `origin` quedan decenas de ramas
 viejas ya mergeadas que conviene limpiar.
 
+## Autoría de commits
+
+- Cada commit lo firma quien hace el cambio, con la identidad de su rol y no con la del
+  dueño de la rama: la implementación la firma quien implementa y los ajustes pedidos en
+  revisión los firma quien revisa, aunque se hagan en la misma rama de la PR.
+- Si el trabajo es conjunto, el autor es quien dirigió el cambio y los demás constan en
+  el mensaje con trailers `Co-authored-by: Nombre <email>` (GitHub los reconoce y los
+  conserva en el squash).
+- Las herramientas o asistentes de IA no se firman como autores ni coautores: la autoría
+  corresponde a la persona (su rol) que decide y responde por el cambio.
+- Se usa la identidad configurada en git para el repo (nombre y correo de la cuenta de
+  GitHub de quien firma); no se sobreescribe con `git -c user.name=... -c user.email=...`
+  usando la identidad de otra persona ni el Gmail personal (GitHub lo bloquea por
+  privacidad).
+- En el squash, GitHub firma el commit de `main` con el autor de la PR (quien la abrió) y
+  conserva los `Co-authored-by` del mensaje; los commits de revisión dentro de la rama
+  conservan su autor en la pestaña «Commits» de la PR.
+- Si un commit salió con el autor equivocado:
+  - Antes del merge: reescribir el autor solo en la rama de la PR (no en `main`) con
+    `git rebase` o `git commit --amend --reset-author` y subir con
+    `git push --force-with-lease`, avisando en el PR (los checks se relanzan).
+  - Después del merge: no reescribir `main`; anotar la corrección en el PR.
+
 ## Título del PR
 
 El título del PR es el mensaje del commit que queda en `main` (merge en squash),
