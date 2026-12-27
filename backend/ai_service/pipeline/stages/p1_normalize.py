@@ -9,6 +9,9 @@ Implementa la plantilla `docs/prompts_fases/Fase 4/plantilla_hu.md` (versionada 
    sin ella → `UnresolvedFragment` ("historia no identificada"). El preámbulo previo al
    primer delimitador también es un fragmento no resuelto.
 4. `persist_p1_user_stories` guarda las HU (los fragmentos e incidencias no se persisten, D-22).
+
+Con `context.reuse_from_generation_id` (F12-02) no se lee el documento: se copian las HU que otra
+generación ya persistió, con `id` nuevos.
 """
 
 import logging
@@ -17,7 +20,7 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from typing import ClassVar
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
@@ -38,7 +41,7 @@ from ai_service.pipeline.contracts.p1 import (
 from ai_service.pipeline.stages.base import StageBase, StageError, StageResult, StubStage
 from ai_service.pipeline.stages.p1_statement import SUPPORTED_RULES_VERSIONS, parse_statement
 from ai_service.repositories.documents import DocumentsRepository
-from ai_service.repositories.pipeline_results import PipelineResultsRepository
+from ai_service.repositories.pipeline_results import PipelineResultsRepository, ReusableArtifacts, StoredUserStory
 from ai_service.schemas.generations import StageKey, StageWarning
 
 logger = logging.getLogger(__name__)
@@ -55,6 +58,10 @@ PREAMBLE_REASON = "texto previo a la primera HU"
 # 43 HU revisadas: precisión 1.00, sensibilidad 0.50 con el corte v3. No bloquea; P2 lo lee.
 FIELD_SUSPECT_CODE = "P1_FIELD_SUSPECT"
 FIELD_SUSPECT_MIN_COVERAGE = 0.20
+
+# F12-02: las incidencias de P1 no se persisten (D-22), pero el contrato exige al menos una en las HU
+# `valid_with_warnings`. Al copiarlas se pone esta marca, que tampoco se persiste.
+REUSED_ISSUE_CODE = "REUSED_FROM_GENERATION"
 
 # Palabras vacías que se omiten al normalizar el título de una sección ("Reglas de negocio" →
 # `reglas_negocio`), para coincidir con los `kind` sugeridos en `plantilla_hu.md` §4.
@@ -91,14 +98,12 @@ class NormalizeStage(StageBase):
             raise ValueError(f"P1_RULES_VERSION no soportada: {config.rules_version}")
 
     async def run(self, context: PipelineContext) -> StageResult:
+        if context.reuse_from_generation_id is not None:
+            return await self._reuse(context, context.reuse_from_generation_id)
         document = await self._load_document(context)
         text = await self._extract_text(document)
         output, blocks_found = self.segment(text)
-
-        try:
-            await self._results.persist_p1_user_stories(context.generation_id, output.to_rpc_payload())
-        except PersistenceError as exc:
-            raise StageError(exc.code, exc.message, retryable=True, details=exc.details or None) from exc
+        await self._persist(context, output)
 
         context.p1_output = output
         logger.info(
@@ -119,6 +124,46 @@ class NormalizeStage(StageBase):
                 "invalid_count": output.invalid_count,
                 **_marker_counts(output),
             },
+        )
+
+    async def _persist(self, context: PipelineContext, output: P1Output) -> None:
+        try:
+            await self._results.persist_p1_user_stories(context.generation_id, output.to_rpc_payload())
+        except PersistenceError as exc:
+            raise StageError(exc.code, exc.message, retryable=True, details=exc.details or None) from exc
+
+    # ------------------------------------------------------------ reutilización (F12-02)
+    async def _reuse(self, context: PipelineContext, source_id: UUID) -> StageResult:
+        """Copia las HU de la generación origen. No toca Storage ni el extractor."""
+        artifacts = await load_reuse_source(self._results, source_id)
+        if not artifacts.user_stories:
+            raise reuse_unavailable(source_id)
+        try:
+            stories = tuple(_copy_story(story) for story in artifacts.user_stories)
+            counts = Counter(story.validation_status for story in stories)
+            output = P1Output(
+                user_stories=stories,
+                valid_count=counts[StoryValidationStatus.VALID],
+                warning_count=counts[StoryValidationStatus.VALID_WITH_WARNINGS],
+                invalid_count=counts[StoryValidationStatus.INVALID],
+            )
+        except ValidationError as exc:
+            raise reuse_invalid(source_id, "user_stories") from exc
+        await self._persist(context, output)
+
+        context.p1_output = output
+        logger.info(
+            "P1 reutilizada generation_id=%s reuse_from=%s hu=%s", context.generation_id, source_id, len(stories)
+        )
+        return StageResult(
+            runtime_info={
+                "reused": True,
+                "reused_from_generation_id": str(source_id),
+                "stories_identified": len(stories),
+                "valid_count": output.valid_count,
+                "warning_count": output.warning_count,
+                "invalid_count": output.invalid_count,
+            }
         )
 
     # ------------------------------------------------------------------ lectura
@@ -270,6 +315,60 @@ class NormalizeStage(StageBase):
                 )
             )
         return tuple(warnings)
+
+
+async def load_reuse_source(results: PipelineResultsRepository, source_id: UUID) -> ReusableArtifacts:
+    """Artefactos de la generación origen, o `StageError` si ya no están. La usan P1 y P2."""
+    try:
+        artifacts = await results.load_reusable_artifacts(source_id)
+    except PersistenceError as exc:
+        raise StageError(exc.code, exc.message, retryable=True, details=exc.details or None) from exc
+    if artifacts is None:
+        raise reuse_unavailable(source_id)
+    return artifacts
+
+
+def reuse_unavailable(source_id: UUID) -> StageError:
+    return StageError(
+        "REUSE_SOURCE_UNAVAILABLE",
+        "Los resultados de la generación origen ya no están disponibles.",
+        details={"reuse_from_generation_id": str(source_id)},
+    )
+
+
+def reuse_invalid(source_id: UUID, artifact: str) -> StageError:
+    return StageError(
+        "REUSE_SOURCE_INVALID",
+        "Los resultados de la generación origen son incoherentes y no se pueden reutilizar.",
+        details={"reuse_from_generation_id": str(source_id), "artifact": artifact},
+    )
+
+
+def _copy_story(stored: StoredUserStory) -> UserStory:
+    """`UserStory` nueva a partir de una fila. Las secciones se recalculan del texto con el parser de P1."""
+    issues: tuple[ValidationIssue, ...] = ()
+    if stored.validation_status == StoryValidationStatus.VALID_WITH_WARNINGS:
+        issues = (
+            ValidationIssue(
+                rule_code=REUSED_ISSUE_CODE,
+                severity=IssueSeverity.WARNING,
+                message="HU copiada de otra generación; sus incidencias originales no se conservan.",
+            ),
+        )
+    return UserStory.model_validate(
+        {
+            "id": uuid4(),
+            "code": stored.code,
+            "original_text": stored.original_text,
+            "role": stored.role,
+            "objective": stored.objective,
+            "benefit": stored.benefit,
+            "validation_status": stored.validation_status,
+            "issues": issues,
+            "position": stored.position,
+            "content_sections": _sections(stored.original_text, stored.code),
+        }
+    )
 
 
 def _statement(block_text: str) -> str:

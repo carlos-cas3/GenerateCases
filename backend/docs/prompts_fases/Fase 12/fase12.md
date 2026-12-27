@@ -48,7 +48,7 @@ a mano. La API no cambia el comportamiento de P5/P6: solo lee.
 | ID | Problema | Issue | Prioridad | Estado | Creada | Cerrada |
 |---|---|---|---|---|---|---|
 | F12-01 | API de lectura de resultados: los 6 GET del contrato (`user-stories`, `requirements`, `clusters`, `test-cases`, `test-cases/{id}`, `traceability`) sobre las tablas que ya persisten las RPC de P1–P6; sin cambios de schema ni del pipeline | [issue_f12-01_api_lectura_resultados.md](issue_f12-01_api_lectura_resultados.md) | alta | ✅ revisado y cerrado (2026-12-15; revisión de cierre del agente + confirmación del responsable) | 2026-12-14 | 2026-12-15 |
-| F12-02 | Reutilizar P1 y P2 de una generación anterior del mismo documento (checksum SHA-256) para generar con otra configuración: copiar HU, clasificaciones, RF y vínculos a la generación nueva y ejecutar solo P3–P6 (con agrupación) o P5–P6 (sin agrupación) | [issue_f12-02_reutilizar_rfs_entre_generaciones.md](issue_f12-02_reutilizar_rfs_entre_generaciones.md) | alta | 🔲 redactado (2026-12-24; pendiente de implementar; el frontend d-21 depende de este issue) | 2026-12-24 | — |
+| F12-02 | Reutilizar P1 y P2 de una generación anterior del mismo documento (checksum SHA-256) para generar con otra configuración: copiar HU, clasificaciones, RF y vínculos a la generación nueva y ejecutar solo P3–P6 (con agrupación) o P5–P6 (sin agrupación) | [issue_f12-02_reutilizar_rfs_entre_generaciones.md](issue_f12-02_reutilizar_rfs_entre_generaciones.md) | alta | ✅ revisado y cerrado (2026-12-27; revisión del agente en sesión + confirmación del responsable tras prueba local) | 2026-12-24 | 2026-12-27 |
 
 ## 4. Decisiones de la fase
 
@@ -143,3 +143,5 @@ líneas de `docs/openapi.yaml`, `ai_service/api/routes/generations.py` y
 `supabase/schema.sql` al integrarse — los archivos son los mismos; contrastar por texto.
 
 2026-12-24: F12-02 redactado en la rama `analisis/issue-46-reutilizar-rfs` (base `origin/main` `b765dad`). El frontend dependiente es `frontend/docs/issues/issue_d-21_reutilizar_rfs_modal.md` (misma rama; implementación encadenada en `issue_d-21` desde `issue_f12-02`, sin esperar el merge de F12-02).
+
+2026-12-27: F12-02 revisado y cerrado (✅) tras prueba local en la rama `issue_f12-02` (`pytest` de reutilización y contrato: 52 passed; API local con reutilización real de P1/P2 y errores 404/409) y confirmación del responsable en chat. El frontend d-21 queda en revisión en `issue_d-21`.

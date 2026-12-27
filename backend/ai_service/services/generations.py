@@ -5,7 +5,13 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 from uuid import UUID
 
-from ai_service.core.errors import DocumentNotFound, GenerationNotActive, GenerationNotFound
+from ai_service.core.errors import (
+    DocumentNotFound,
+    GenerationNotActive,
+    GenerationNotFound,
+    ReuseSourceInvalid,
+    ReuseSourceNotFound,
+)
 from ai_service.core.time import utc_now
 from ai_service.pipeline.cancellation import CancellationToken
 from ai_service.pipeline.catalog import get_stage_definition
@@ -22,8 +28,10 @@ from ai_service.schemas.generations import (
     GenerationStatus,
     GenerationSummary,
     Pagination,
+    StageKey,
+    StageStatus,
 )
-from ai_service.schemas.records import GenerationRecord
+from ai_service.schemas.records import DocumentRecord, GenerationRecord
 from ai_service.services.pipeline_runs import PipelineRunService
 
 logger = logging.getLogger(__name__)
@@ -90,9 +98,14 @@ class GenerationsService:
         self._default_method_type = default_method_type
 
     async def create(self, request: CreateGenerationRequest, scheduler: TaskScheduler) -> Generation:
-        """Valida el documento, crea la generación con sus etapas y programa el pipeline."""
-        if await self._documents.get_by_id(request.document_id) is None:
+        """Valida el documento (y la generación origen, si se reutiliza), crea la generación con sus
+        etapas y programa el pipeline."""
+        document = await self._documents.get_by_id(request.document_id)
+        if document is None:
             raise DocumentNotFound()
+        reuse_id = request.reuse_from_generation_id
+        if reuse_id is not None:
+            await self._check_reuse_source(reuse_id, document)
 
         requested = request.configuration
         configuration = PipelineConfiguration(
@@ -114,12 +127,41 @@ class GenerationsService:
             raise RuntimeError(f"La generación {generation_id} no se pudo leer tras crearse")
 
         context = PipelineContext(
-            generation_id=generation_id, document_id=request.document_id, configuration=configuration
+            generation_id=generation_id,
+            document_id=request.document_id,
+            configuration=configuration,
+            reuse_from_generation_id=reuse_id,
         )
         token = CancellationToken(lambda: self._generations.get_cancelled_at(generation_id))
         scheduler.add_task(self._pipeline_runs.run, context, token)
-        logger.info("Generación creada y programada generation_id=%s", generation_id)
+        if reuse_id is None:
+            logger.info("Generación creada y programada generation_id=%s", generation_id)
+        else:
+            logger.info(
+                "Generación creada y programada generation_id=%s reuse_from_generation_id=%s", generation_id, reuse_id
+            )
         return to_generation(record)
+
+    async def _check_reuse_source(self, source_id: UUID, target: DocumentRecord) -> None:
+        """Exige que la generación origen sea del mismo contenido y tenga P1/P2 completas con RF (F12-02).
+
+        La identidad es `documents.checksum`, no el nombre ni la fila. No se exige que la origen haya
+        terminado ni que su configuración sea la opuesta (D-5): con P1 y P2 `completed`, sus filas ya
+        no cambian.
+        """
+        source = await self._generations.get_by_id(source_id)
+        if source is None:
+            raise ReuseSourceNotFound()
+        source_document = await self._documents.get_by_id(source.document_id)
+        if source_document is None or source_document.checksum != target.checksum:
+            raise ReuseSourceInvalid(details={"reason": "document_mismatch"})
+        stages = {stage.stage_key: stage for stage in source.stages}
+        for key in (StageKey.P1, StageKey.P2):
+            if key not in stages or stages[key].status != StageStatus.COMPLETED:
+                raise ReuseSourceInvalid(details={"reason": f"{key.value}_not_completed"})
+        count = (stages[StageKey.P2].runtime_info or {}).get("requirements_count")
+        if type(count) is not int or count <= 0:
+            raise ReuseSourceInvalid(details={"reason": "no_requirements"})
 
     async def get(self, generation_id: UUID) -> Generation:
         """Devuelve el estado persistido de una generación."""
