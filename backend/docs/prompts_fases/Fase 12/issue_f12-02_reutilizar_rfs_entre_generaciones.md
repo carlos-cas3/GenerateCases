@@ -1,6 +1,6 @@
 # Issue F12-02 — Reutilizar P1 y P2 de una generación anterior para comparar configuraciones
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-26, rama `issue_f12-02`; evidencia en §11).
+> **Estado:** ✅ revisado y cerrado (2026-12-27): revisión del agente en sesión + confirmación del responsable tras probar la rama `issue_f12-02` en local — ver §11 y «Revisión y cierre».
 > **Prioridad:** alta — desbloquea la comparación con y sin agrupación semántica usando
 > exactamente los mismos RF (issue GitHub #46). Sin este mecanismo, P2 vuelve a llamar al LLM
 > en cada generación y produce otro conjunto de RF; la comparación no es una ablación.
@@ -553,7 +553,7 @@ evidencia y deja la rama `issue_f12-02` para revisión. No esperes el merge: con
       P3–P7 ni frontend.
 - [x] Este `.md` actualizado en sitio a 🟡 con §11 y la fila F12-02 de `fase12.md` a 🟡
       implementado-pendiente-de-revisión; rama `issue_f12-02` empujada y dejada para revisión.
-- [ ] Continuación encadenada: `issue_d-21` creada desde `issue_f12-02`, implementada contra
+- [x] Continuación encadenada: `issue_d-21` creada desde `issue_f12-02`, implementada contra
       el backend de esa rama y dejada también para revisión sin esperar el merge de F12-02.
 
 ## 10. Referencias
@@ -582,8 +582,9 @@ evidencia y deja la rama `issue_f12-02` para revisión. No esperes el merge: con
 
 ## 11. Estado de implementación
 
-**🟡 implementado, pendiente de revisión** (2026-12-26). Rama `issue_f12-02` desde `origin/main`
-`84650ef`. El ✅ lo pone el responsable.
+**2026-12-26 — implementado; ✅ revisado y cerrado el 2026-12-27** (rama `issue_f12-02` desde
+`origin/main` `84650ef`; revisión del agente en sesión + confirmación del responsable tras prueba
+local).
 
 ### 11.1 Qué se hizo
 
@@ -651,3 +652,26 @@ reutilización.
 
 Con `PIPELINE_STOP_AFTER_STAGE=p1` en `backend/.env` ninguna generación llega a completar P2 y la API
 responde 409 `p2_not_completed`. Hay que ponerlo en `p7`.
+
+### Revisión y cierre (2026-12-27)
+
+Revisión del agente en sesión sobre la rama `issue_f12-02` y confirmación del responsable en chat
+(2026-12-27: revisión aprobada tras probar en local; se continúa con la revisión de d-21). Evidencia:
+
+- Automático, desde `backend/` con el `venv`: `python -m pytest tests/test_reuse_requirements.py
+  tests/test_contract.py -q` → **52 passed in 1.99s**.
+- Backend local de la rama (FastAPI en `127.0.0.1:8000`, `PIPELINE_STOP_AFTER_STAGE=p2` para no
+  llamar al LLM en P3–P7), base Supabase alojada del `.env`:
+  - documento de prueba `f12-02-prueba-reuse.txt` (SHA-256 `000e9165…`, doc `90a645b2…`) y
+    generación origen `d571b33a…` sin agrupación: P1/P2 `completed` (2 HU, 2 RF);
+  - generación nueva con `reuse_from_generation_id=d571b33a…` y agrupación activada `471f05bf…`:
+    P1 y P2 `completed` con `reused=true` y `reused_from_generation_id`, `batches=0`,
+    `requirements_count=2`; mismos códigos `HU-001`/`HU-002` y `RF-001`/`RF-002` con ids nuevos;
+  - errores: 404 `REUSE_SOURCE_NOT_FOUND` (id inexistente) y 409 `REUSE_SOURCE_INVALID` con
+    `reason` `document_mismatch`, `p1_not_completed` y `p2_not_completed`;
+  - desde el SPA de `issue_d-21` contra este mismo backend, «Reutilizar RF» creó `518f5159…` con
+    P1/P2 reutilizadas (integración del campo con el modal).
+- Un primer intento falló en P2 con 401 del gateway por una clave caducada en `backend/.env`
+  (sin relación con el código); corregida la clave, se repitió con los resultados anteriores.
+- Límite de la prueba: al cortar tras P2 no se ejecutaron P3–P7 en la generación reutilizada; esa
+  continuación está cubierta por la suite (§11.2) y por la prueba real de §11.3.
