@@ -4,10 +4,10 @@
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-25` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-26, d-27 y
-> d-28.
-> **Numeración:** d-25. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-26, d-27 ni d-28
-> (redactados en esta misma tanda); el siguiente libre es d-29. Comprobado el 2026-12-28 en
+> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-26, d-27, d-28 y
+> d-29.
+> **Numeración:** d-25. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-26, d-27, d-28 ni d-29
+> (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-25.
 > **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (`StageRail`, el
 > bloque «Resumen» de `StageDetailDialog` y sus tests); sin backend, sin contrato, sin
@@ -376,15 +376,15 @@ paréntesis junto a `PX`, y en el diálogo quitar solo la métrica «Estado».
 | Tests actuales | `StageRail.test.tsx:31-118` · `StageDetailDialog.test.tsx:71-80` · `ExecutionPage.test.tsx:201,279,370,471,527` |
 | Issue de GitHub | #181 (OPEN, «Ver pipeline - Vista de 'Historial de Generaciones'») |
 
-## 12. Pendientes para la serie (d-29+; NO en este issue)
+## 12. Pendientes para la serie (d-30+; NO en este issue)
 
 - Resto de la tanda: d-24 (colores de los iconos del archivo), d-26 (quitar el aviso superior
-  de generación en curso), d-27 (textos de descripción redundantes) y d-28 (atajos de teclado
-  de vista y tablas).
+  de generación en curso), d-27 (textos de descripción redundantes), d-28 (atajos de teclado
+  de vista y tablas) y d-29 (aviso uniforme del tope de 100 en las tablas).
 - Unificar el resto de duplicaciones de estado que puedan quedar en otras vistas (p. ej.
   etiquetas «Estado:» dentro de `TraceabilityExplorer`, que son texto de datos y no se tocan
   aquí) si el responsable lo pide expresamente.
-- El siguiente número libre tras la tanda es d-29.
+- El siguiente número libre tras la tanda es d-30.
 
 ## 13. Estado de implementación
 

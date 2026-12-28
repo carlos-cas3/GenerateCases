@@ -4,10 +4,10 @@
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-28` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-26 y
-> d-27.
-> **Numeración:** d-28. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26 ni d-27
-> (redactados en esta misma tanda); el siguiente libre es d-29. Comprobado el 2026-12-28 en
+> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-26, d-27 y
+> d-29.
+> **Numeración:** d-28. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26, d-27 ni d-29
+> (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-28.
 > **Prioridad:** media · **Depende de:** nada pendiente (se apoya en el catálogo, provider y
 > panel de ayuda de d-14, ya en `main` ✅; no lo reabre) · **Tipo:** frontend (catálogo de
@@ -540,16 +540,16 @@ checklist manual) y devuélveme el resultado.»
 | Tests actuales | `shortcuts/shortcuts.test.ts:17-66` · `ShortcutsProvider.test.tsx:58-66,139-157,158-193` · `DocumentUploadCard.test.tsx:160-173` · `RecentExecutionsCard.test.tsx:80-101` · `DataTable.test.tsx:11-53` |
 | Issue de GitHub | #185 (OPEN, «Mejorar los atajos del teclado») |
 
-## 12. Pendientes para la serie (d-29+; NO en este issue)
+## 12. Pendientes para la serie (d-30+; NO en este issue)
 
 - Resto de la tanda: d-24 (colores de los iconos del archivo), d-25 (estado duplicado en el
-  pipeline), d-26 (quitar el aviso superior de generación en curso) y d-27 (textos de
-  descripción redundantes).
+  pipeline), d-26 (quitar el aviso superior de generación en curso), d-27 (textos de
+  descripción redundantes) y d-29 (aviso uniforme del tope de 100 en las tablas).
 - Atajos para filtros/orden/paginación o botones de lote si, tras probar estos, el
   responsable pide más (hoy se consideran cubiertos por Tab; ver §5.5).
 - Accesibilidad por teclado del grafo de Trazabilidad y de la vista «Ver resultados» (fuera
   por d-14 D-8 y por #185; se decidirá con la presentación de resultados).
-- El siguiente número libre tras la tanda es d-29.
+- El siguiente número libre tras la tanda es d-30.
 
 ## 13. Estado de implementación
 

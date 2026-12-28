@@ -5,9 +5,9 @@
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-24` nueva
 > creada desde `main` tras ese merge (el nombre queda libre al borrarse la rama del PR). En la
-> misma rama de docs se redactan d-25, d-26, d-27 y d-28.
-> **Numeración:** d-24. **NO consume** d-23 (🔲 redactado en `main`), d-25, d-26, d-27 ni d-28
-> (redactados en esta misma tanda); el siguiente libre es d-29. Comprobado el 2026-12-28 en
+> misma rama de docs se redactan d-25, d-26, d-27, d-28 y d-29.
+> **Numeración:** d-24. **NO consume** d-23 (🔲 redactado en `main`), d-25, d-26, d-27, d-28 ni d-29
+> (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales (`origin/main` es la única rama y `frontend/docs/issues/`
 > llega hasta d-23) y en GitHub (`gh issue list -R carlos-cas3/GenerateCases --state all`): no
 > existía d-24.
@@ -307,14 +307,15 @@ Sin decisiones abiertas: D-1..D-4 están fijadas en §5.3.
 | Tests actuales de la tarjeta | `DocumentUploadCard.test.tsx:48-63,65-95,176-192,342-400` · `RowActionButton.test.tsx:30-35` |
 | Issue de GitHub | #184 (OPEN, «Vista 'Nueva Generación' en 'Nueva Generación'») |
 
-## 12. Pendientes para la serie (d-29+; NO en este issue)
+## 12. Pendientes para la serie (d-30+; NO en este issue)
 
 - Resto de la tanda de hoy: d-25 (estado duplicado en el pipeline y su detalle), d-26 (aviso
   superior de generación en curso en Nueva generación), d-27 (textos de descripción
-  redundantes) y d-28 (atajos de teclado de vista y tablas); siguen el número tras d-23 🔲.
+  redundantes), d-28 (atajos de teclado de vista y tablas) y d-29 (aviso uniforme del tope
+  de 100 en las tablas); siguen el número tras d-23 🔲.
 - Ampliar colores de acciones en otras tarjetas si aparece alguna con iconos neutros (al
   redactar no se encontró otra fuera de las tablas y esta tarjeta).
-- El siguiente número libre tras la tanda es d-29.
+- El siguiente número libre tras la tanda es d-30.
 
 ## 13. Estado de implementación
 

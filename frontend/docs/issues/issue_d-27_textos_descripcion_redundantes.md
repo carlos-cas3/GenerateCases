@@ -4,10 +4,10 @@
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-27` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-26 y
-> d-28.
-> **Numeración:** d-27. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26 ni d-28
-> (redactados en esta misma tanda); el siguiente libre es d-29. Comprobado el 2026-12-28 en
+> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-26, d-28 y
+> d-29.
+> **Numeración:** d-27. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26, d-28 ni d-29
+> (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-27.
 > **Prioridad:** baja · **Depende de:** nada funcional (independiente de d-26, aunque ambas
 > tocan `GenerationPage.tsx` y `GenerationPage.test.tsx`: ramas separadas) · **Tipo:** frontend
@@ -400,16 +400,19 @@ los `h1` de las 5 vistas (D-5).
 | Tests a ajustar | `GenerationPage.test.tsx:100` · `GenerationsPage.test.tsx:92` · `HistoryPage.test.tsx:120` · `DocumentsPage.test.tsx:87` · `DocumentsTableCard.test.tsx:54` · `GenerationListCard.test.tsx:72` · `SettingsPage.test.tsx:31` (el `h1` de `:30` y `:188` se mantiene) |
 | Issue de GitHub | #183 (OPEN, «Revisar texto que parece innecesario») |
 
-## 12. Pendientes para la serie (d-29+; NO en este issue)
+## 12. Pendientes para la serie (d-30+; NO en este issue)
 
 - Resto de la tanda: d-24 (colores de los iconos del archivo), d-25 (estado duplicado en el
-  pipeline), d-26 (quitar el aviso superior de generación en curso) y d-28 (atajos de teclado
-  de vista y tablas).
+  pipeline), d-26 (quitar el aviso superior de generación en curso), d-28 (atajos de teclado
+  de vista y tablas) y d-29 (aviso uniforme del tope de 100 en las tablas).
+- d-29 (🔲, misma rama de docs): su aviso dinámico en el Historial sustituye al texto fijo
+  que aquí se retira (n.º 10); solo aparece cuando el backend informa de más de 100
+  generaciones.
 - Revisar en una pasada posterior textos de ayuda o tooltips que resulten innecesarios (no se
   tocan aquí: este issue solo quita descripciones, subtítulos y el límite del Historial).
 - Si alguna captura del README muestra los textos retirados, actualizarla en su rama de docs
   cuando se pida (hoy README no lista esos literales).
-- El siguiente número libre tras la tanda es d-29.
+- El siguiente número libre tras la tanda es d-30.
 
 ## 13. Estado de implementación
 
