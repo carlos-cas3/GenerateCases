@@ -1,9 +1,10 @@
 """Adaptador Supabase del puerto de lectura `ResultsRepository` (F12-01).
 
-Solo lectura por PostgREST (sin RPC ni cambios de esquema). Número fijo de consultas por
-petición: listas paginadas = 1 página con conteo exacto + consultas de vínculos filtradas por
-los ids de la página. `traceability` lee los RF y vínculos de la generación y filtra/ordena/
-pagina en memoria (D-4); PostgREST corta en ~1000 filas por consulta (riesgo §8 del issue).
+Solo lectura por PostgREST; la exportación completa (d-13) usa una única RPC de lectura,
+`export_generation_results`. En el resto, número fijo de consultas por petición: listas
+paginadas = 1 página con conteo exacto + consultas de vínculos filtradas por los ids de la
+página. `traceability` lee los RF y vínculos de la generación y filtra/ordena/pagina en
+memoria (D-4); PostgREST corta en ~1000 filas por consulta (riesgo §8 del issue).
 """
 
 import asyncio
@@ -339,3 +340,9 @@ class SupabaseResultsRepository:
         return select_traceability_page(
             rows, limit=limit, offset=offset, covered=covered, relation_status=relation_status
         )
+
+    # ---------- Exportación (d-13) ----------
+    async def export_generation_results(self, generation_id: UUID) -> dict[str, Any] | None:
+        params = {"p_generation_id": str(generation_id)}
+        response = await self._run(lambda: self._client.rpc("export_generation_results", params).execute())
+        return response.data

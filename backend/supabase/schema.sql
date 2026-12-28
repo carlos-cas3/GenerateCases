@@ -637,18 +637,177 @@ begin
 end;
 $$;
 
+-- -----------------------------------------------------------------------------
+-- RPC de lectura (d-13): paquete completo de resultados de una generación.
+-- Solo SELECT, en una única llamada (evita el N+1 de leer los casos uno a uno).
+-- Devuelve null si la generación no existe; si existe sin artefactos, las cuatro
+-- claves con listas vacías:
+--   { "user_stories": [], "requirements": [], "test_cases": [],
+--     "clusters": { "items": [], "unassigned_requirement_ids": [] } }
+-- Campos y orden de los GET de resultados (F12-01). Las listas que esos GET ordenan
+-- en Python por código usan aquí collate "C" (mismo orden, por punto de código); las
+-- que devuelven sin orden definido salen también por código, para ser deterministas.
+-- -----------------------------------------------------------------------------
+create or replace function public.export_generation_results(p_generation_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+    select jsonb_build_object(
+        'user_stories', (
+            select coalesce(jsonb_agg(
+                jsonb_build_object(
+                    'id',                       us.id,
+                    'code',                     us.code,
+                    'original_text',            us.original_text,
+                    'role',                     us.role,
+                    'action',                   us.action,
+                    'goal',                     us.goal,
+                    'validation_status',        us.validation_status,
+                    'classification',           us.classification,
+                    'classification_rationale', us.classification_rationale,
+                    'clarification_items',      us.clarification_items,
+                    'position',                 us.position,
+                    'requirement_ids', (
+                        select coalesce(jsonb_agg(fr.id order by fr.code collate "C"), '[]'::jsonb)
+                        from public.user_story_requirements usr
+                             join public.functional_requirements fr
+                                 on fr.generation_id = usr.generation_id and fr.id = usr.requirement_id
+                        where usr.generation_id = us.generation_id
+                          and usr.user_story_id = us.id
+                    )
+                ) order by us.position nulls last, us.code, us.id
+            ), '[]'::jsonb)
+            from public.user_stories us
+            where us.generation_id = g.id
+        ),
+        'requirements', (
+            select coalesce(jsonb_agg(
+                jsonb_build_object(
+                    'id',          fr.id,
+                    'code',        fr.code,
+                    'description', fr.description,
+                    'source_text', fr.source_text,
+                    'user_story_ids', (
+                        select coalesce(jsonb_agg(us.id order by us.code collate "C", us.id), '[]'::jsonb)
+                        from public.user_story_requirements usr
+                             join public.user_stories us
+                                 on us.generation_id = usr.generation_id and us.id = usr.user_story_id
+                        where usr.generation_id = fr.generation_id
+                          and usr.requirement_id = fr.id
+                    )
+                ) order by fr.code, fr.id
+            ), '[]'::jsonb)
+            from public.functional_requirements fr
+            where fr.generation_id = g.id
+        ),
+        'test_cases', (
+            select coalesce(jsonb_agg(
+                jsonb_build_object(
+                    'id',              tc.id,
+                    'code',            tc.code,
+                    'title',           tc.title,
+                    'objective',       tc.objective,
+                    'expected_result', tc.expected_result,
+                    'steps_count',     steps.total,
+                    'requirement_ids', links.requirement_ids,
+                    'created_at',      tc.created_at,
+                    'preconditions',   tc.preconditions,
+                    'test_data',       tc.test_data,
+                    'steps',           steps.items,
+                    'requirements',    links.items
+                ) order by tc.code, tc.id
+            ), '[]'::jsonb)
+            from public.test_cases tc
+                 cross join lateral (
+                     select count(*) as total,
+                            coalesce(jsonb_agg(
+                                jsonb_build_object(
+                                    'id',              ts.id,
+                                    'step_number',     ts.step_number,
+                                    'action',          ts.action,
+                                    'expected_result', ts.expected_result
+                                ) order by ts.step_number
+                            ), '[]'::jsonb) as items
+                     from public.test_steps ts
+                     where ts.generation_id = tc.generation_id
+                       and ts.test_case_id = tc.id
+                 ) as steps
+                 cross join lateral (
+                     select coalesce(jsonb_agg(fr.id order by fr.code collate "C"), '[]'::jsonb) as requirement_ids,
+                            coalesce(jsonb_agg(
+                                jsonb_build_object(
+                                    'requirement_id',    fr.id,
+                                    'requirement_code',  fr.code,
+                                    'relation_status',   rtc.relation_status,
+                                    'validation_method', rtc.validation_method,
+                                    'validation_notes',  rtc.validation_notes
+                                ) order by fr.code collate "C"
+                            ), '[]'::jsonb) as items
+                     from public.requirement_test_cases rtc
+                          join public.functional_requirements fr
+                              on fr.generation_id = rtc.generation_id and fr.id = rtc.requirement_id
+                     where rtc.generation_id = tc.generation_id
+                       and rtc.test_case_id = tc.id
+                 ) as links
+            where tc.generation_id = g.id
+        ),
+        'clusters', jsonb_build_object(
+            'items', (
+                select coalesce(jsonb_agg(
+                    jsonb_build_object(
+                        'id',            c.id,
+                        'name',          c.name,
+                        'description',   c.description,
+                        'cluster_label', c.cluster_label,
+                        'requirements', (
+                            select coalesce(jsonb_agg(
+                                jsonb_build_object(
+                                    'requirement_id',         fr.id,
+                                    'code',                   fr.code,
+                                    'description',            fr.description,
+                                    'similarity_to_centroid', cr.similarity_to_centroid
+                                ) order by fr.code collate "C"
+                            ), '[]'::jsonb)
+                            from public.cluster_requirements cr
+                                 join public.functional_requirements fr
+                                     on fr.generation_id = cr.generation_id and fr.id = cr.requirement_id
+                            where cr.generation_id = c.generation_id
+                              and cr.cluster_id = c.id
+                        )
+                    ) order by c.cluster_label nulls last, c.name, c.id
+                ), '[]'::jsonb)
+                from public.clusters c
+                where c.generation_id = g.id
+            ),
+            'unassigned_requirement_ids', (
+                select coalesce(jsonb_agg(fr.id order by fr.code collate "C"), '[]'::jsonb)
+                from public.unassigned_requirements ur
+                     join public.functional_requirements fr
+                         on fr.generation_id = ur.generation_id and fr.id = ur.requirement_id
+                where ur.generation_id = g.id
+            )
+        )
+    )
+    from public.generations g
+    where g.id = p_generation_id;
+$$;
+
 revoke execute on function public.create_generation(uuid, boolean, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.delete_generation_if_final(uuid) from public, anon, authenticated;
 revoke execute on function public.persist_p1_user_stories(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.persist_p2_requirements(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.persist_p4_clusters(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.persist_p6_unit(uuid, jsonb) from public, anon, authenticated;
+revoke execute on function public.export_generation_results(uuid) from public, anon, authenticated;
 grant execute on function public.create_generation(uuid, boolean, text, jsonb) to service_role;
 grant execute on function public.delete_generation_if_final(uuid) to service_role;
 grant execute on function public.persist_p1_user_stories(uuid, jsonb) to service_role;
 grant execute on function public.persist_p2_requirements(uuid, jsonb) to service_role;
 grant execute on function public.persist_p4_clusters(uuid, jsonb) to service_role;
 grant execute on function public.persist_p6_unit(uuid, jsonb) to service_role;
+grant execute on function public.export_generation_results(uuid) to service_role;
 
 -- -----------------------------------------------------------------------------
 -- Storage: bucket privado para POST /api/v1/documents (DOCUMENTS_BUCKET).
