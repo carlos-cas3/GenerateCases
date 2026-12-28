@@ -191,10 +191,11 @@ por petición), no una medición ejecutada; el PASO 1 las convierte en tabla rea
   integración tienen helpers de siembra: `_complete` y `_persist_all`
   (`tests/integration/test_generation_lifecycle.py:32-44`). El banco reutiliza el mismo
   patrón.
-- El `.env` local del backend ya tiene `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (solo
-  nombres; nunca se imprimen ni se commitean). Render free tiene 512 MB
-  (`backend/README.md:456`), CPU limitada (0.1) y se duerme por inactividad: el banco se
-  corre en local contra Supabase, no en Render.
+- El `.env` local del backend (en la máquina del responsable) ya tiene `SUPABASE_URL` y
+  `SUPABASE_SERVICE_ROLE_KEY` (solo nombres; nunca se imprimen ni se commitean); el
+  implementador solo lo tiene si comparte ese entorno (ver §5.3, «Quién aplica la función»).
+  Render free tiene 512 MB (`backend/README.md:456`), CPU limitada (0.1) y se duerme por
+  inactividad: el banco se corre en local contra Supabase, no en Render.
 
 ## 3. Objetivos medibles
 
@@ -367,6 +368,15 @@ El banco corre contra la **Supabase actual** (D-2). Para que sea seguro:
   Supabase del proyecto (idempotente, `create or replace function`); no hay otras DDL,
   temporales ni permanentes. El script del banco no ejecuta DDL. Si hace falta retirarla:
   `drop function public.export_generation_results(uuid)`.
+- **Quién aplica la función:** el DDL lo escribe el implementador en `schema.sql`, pero lo
+  ejecuta el responsable en el SQL Editor de la Supabase del proyecto (el implementador no
+  tiene acceso al dashboard). Secuencia: commit/PR con el bloque de `schema.sql` → el
+  responsable ejecuta `create or replace function …` + `revoke`/`grant` (y
+  `notify pgrst, 'reload schema';` si la RPC no aparece aún) → confirma al implementador → el
+  implementador corre el PASO 1. Si el implementador tampoco tiene en su entorno
+  `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` para el script del banco, el responsable ejecuta
+  `bench_results_export.py` en su copia del repo con `backend/.env` y pega la tabla en §13;
+  el resto del PASO 1 (script, comando, salida) sigue igual.
 - **Siembra efímera:** crear una fila en `documents` con prefijo `bench-export-<uuid>` (sin
   objeto en Storage, igual que `conftest_integration.py:83-101`), crear las generaciones con
   `SupabaseGenerationsRepository.create`, llevarlas a `completed` con las transiciones
@@ -509,7 +519,7 @@ hace pull y recién implementa.
 
 | # | Archivo | Paso | Cambio |
 |---|---|---|---|
-| 1 | `backend/supabase/schema.sql` | PASO 1 | **NUEVA** función `public.export_generation_results(uuid) returns jsonb` de solo lectura + revoke/grant a `service_role` (patrón `:400-425`,`:640-651`); sin tablas, índices ni RLS. Aplicar en la Supabase del proyecto al correr el PASO 1 |
+| 1 | `backend/supabase/schema.sql` | PASO 1 | **NUEVA** función `public.export_generation_results(uuid) returns jsonb` de solo lectura + revoke/grant a `service_role` (patrón `:400-425`,`:640-651`); sin tablas, índices ni RLS. La aplica el responsable en la Supabase del proyecto antes de correr el PASO 1 (§5.3) |
 | 2 | `backend/ai_service/repositories/supabase_results.py` | PASO 1 / 2 | Método `export_generation_results(generation_id)` vía `client.rpc(...)` con `_run` (1 llamada PostgREST) |
 | 3 | `backend/ai_service/repositories/results.py` | PASO 1 / 2 | Puerto del método de lectura V3 |
 | 4 | `backend/ai_service/services/results.py` | PASO 2 | Método de servicio, mapeo al esquema y 404 si no existe |
@@ -635,10 +645,12 @@ Render):
 1. **Rama:** implementar en rama nueva `issue_d-13` desde `main` (el .md ya está en `main`
    tras mergear la PR de docs). Sin .md pendiente de commitear: el primer commit es de
    implementación.
-2. **PASO 1 en commit propio:** `schema.sql` con la función y grants (aplicada en Supabase),
-   método RPC en `supabase_results.py`/`repositories/results.py`, script de banco y §13 con
-   la tabla de resultados de la parada 1. Push para que el responsable haga pull. Prohibido
-   avanzar al endpoint, Pydantic u frontend antes de la decisión.
+2. **PASO 1 en commit propio:** `schema.sql` con la función y grants, método RPC en
+   `supabase_results.py`/`repositories/results.py`, script de banco y §13 con la tabla de
+   resultados de la parada 1. Push para que el responsable aplique el bloque SQL en la
+   Supabase del proyecto (§5.3) y haga pull; si el implementador no tiene credenciales de
+   Supabase, el responsable corre el script del banco. Prohibido avanzar al endpoint,
+   Pydantic u frontend antes de la decisión.
 3. **Decisión D-5 (responsable, en sesión aparte con la tabla en mano):** se registra en
    §5.6 y, si aplica, se ajusta §5.5/O-2 con el contrato final; el agente/responsable hace el
    commit de documentación y push. El implementador hace pull.
