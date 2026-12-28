@@ -1,0 +1,341 @@
+# Issue d-26 — Nueva generación: quitar el aviso superior de «generación en curso»
+
+> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
+> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación →
+> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-26` nueva
+> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-27 y
+> d-28.
+> **Numeración:** d-26. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-27 ni d-28
+> (redactados en esta misma tanda); el siguiente libre es d-29. Comprobado el 2026-12-28 en
+> todas las ramas remotas y locales y en GitHub: no existía d-26.
+> **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (`GenerationPage`
+> sin el `Alert`; prop opcional `submitDisabledReason` en `DocumentUploadCard`; tests); sin
+> backend, sin contrato, sin dependencias nuevas
+> **Relacionado en GitHub:** **#182** (OPEN, «Vista Nueva generación aviso parte superior»):
+> al entrar a una nueva generación sale un aviso «Hay una generación en curso («…»). Podrás
+> iniciar otra cuando termine.» que se considera redundante porque la tarjeta «Generaciones
+> recientes» ya permite ir a ver el detalle.
+> **Interpretación de #182 (2026-12-28):** se elimina el `Alert` superior de `GenerationPage`
+> con su botón «Ver generación»; la información de la generación activa y el acceso a su
+> detalle quedan en la tarjeta «Generaciones recientes» (fila activa con `StatusChip` y «Ver
+> detalles»). Como el botón «Generar casos de prueba» sigue deshabilitado mientras hay una
+> activa, el motivo pasa a un tooltip sobre el botón deshabilitado (sin texto visible nuevo).
+> Si el responsable prefiere no añadir ni el tooltip, se quita también y se implementa solo la
+> eliminación del aviso.
+> **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `58ab92d` el
+> 2026-12-28. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
+> coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
+> (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
+> **Decisiones:** D-1 fijada por #182 (quitar el aviso superior); D-2 propuesta de redacción
+> (2026-12-28; confirmar al revisar el `.md`: motivo en tooltip del botón deshabilitado);
+> D-3 el bloqueo del envío y la tarjeta de recientes no cambian.
+
+## 1. Qué hay que hacer (resumen ejecutivo)
+
+En «Nueva generación» (`GenerationPage`), cuando hay una generación activa, la página pinta
+arriba del contenido un `Alert` informativo:
+
+> Hay una generación en curso («documento»). Podrás iniciar otra cuando termine.
+> [Ver generación]
+
+Esa misma información ya está en la tarjeta «Generaciones recientes» (`RecentExecutionsCard`),
+que lista la generación activa con su `StatusChip` y un botón «Ver detalles» que abre su
+seguimiento; además, la lista se refresca sola mientras hay una activa. El `Alert` es
+redundante y se quita (junto con su botón).
+
+Para no dejar sin explicación al botón «Generar casos de prueba» deshabilitado, se añade un
+tooltip con el motivo sobre el botón (patrón ya usado en el botón «Cancelar» deshabilitado de
+`ExecutionPage`): no añade texto visible a la página. Todo lo demás —bloqueo del envío,
+tarjeta de recientes, avisos de error/arranque— sigue igual.
+
+## 2. Contexto del problema (qué hace hoy el código)
+
+Refs verificadas sobre `origin/main` `58ab92d` el 2026-12-28.
+
+### 2.1 El aviso superior y de dónde sale
+
+- `GenerationPage` deduce si hay una generación activa de la lista de recientes:
+  `runningExecution = recentExecutions.find(isActiveStatus)` (`GenerationPage.tsx:48-50`).
+- Si existe, pinta el `Alert` `severity="info"` `variant="outlined"` con el texto «Hay una
+  generación en curso («{runningExecution.documentName}»). Podrás iniciar otra cuando
+  termine.» y la acción «Ver generación» que llama a `onOpenExecution(runningExecution.id)`
+  (`GenerationPage.tsx:69-83`). Es el único uso de `Button` en la página (`:4`, `:75-77`).
+- El mismo `runningExecution` se pasa como `submitDisabled={!!runningExecution || ...}` a
+  `DocumentUploadCard` (`:112`), que deshabilita el envío (`DocumentUploadCard.tsx:52-54`,
+  `:131-133`, `:334-345`).
+- `Alert` también se usa para `generation.notice` (`GenerationPage.tsx:85-94`), que no se
+  toca.
+
+### 2.2 La tarjeta de recientes ya muestra la activa y su detalle
+
+- `useRecentExecutions(3)` pide las últimas generaciones y **sondea mientras alguna siga
+  activa** (`useRecentExecutions.ts:11-16`, `:17-29`); `GenerationPage` la monta con
+  `RECENT_EXECUTIONS_LIMIT = 3` y `onViewDetails={onOpenExecution}` (`:14`, `:115-122`).
+- `RecentExecutionsCard` pinta la lista (`RecentExecutionsCard.tsx:27-38`, `:84-123`): cada
+  fila lleva el `StatusChip` del estado (`:111`) y el botón «Ver detalles»
+  (`:112-119`, nombre accesible `Ver detalles de ${documentName}`) que llama a
+  `onViewDetails(execution.id)`. La generación activa es siempre la más reciente mientras no
+  se pueda iniciar otra.
+- La tarjeta vacía/error/cargando tiene sus propios estados (`:45-83`).
+
+### 2.3 Patrón de tooltip en botón deshabilitado (precedente en el repo)
+
+- `ExecutionPage.tsx:159-177`: para explicar por qué «Cancelar» está deshabilitado usa
+  `Tooltip` con `describeChild` + `span` que envuelve al `Button` deshabilitado (el comentario
+  `:163` recuerda que un botón deshabilitado no emite eventos y el `span` sostiene el
+  tooltip). Es exactamente el caso del envío bloqueado por generación en curso.
+
+### 2.4 Tests que miran esto hoy
+
+- `GenerationPage.test.tsx:116-134` («avisa de una generación en curso, bloquea el envío y
+  permite abrirla»): con una reciente `in_progress`, espera el texto del aviso
+  (`:124-126`), pulsa «Ver generación» (`:128-129`) y comprueba que el envío queda
+  deshabilitado tras subir un archivo (`:131-133`). Este test se reescribe en §7.
+- `GenerationPage.test.tsx:100` afirma el subtítulo de la página
+  (`/La nueva generación aparecerá en/`); ese texto pertenece a d-27 y no se toca aquí.
+- `DocumentUploadCard.test.tsx` no tiene hoy ningún caso de `submitDisabled` con motivo.
+- `GenerationPage.tsx` importa `Button` solo para el aviso (`:4`, `:75-77`).
+
+### 2.5 Restricciones del repo que la implementación debe respetar
+
+- No dejar `Button` importado sin uso en `GenerationPage.tsx` (lint).
+- No quitar el bloqueo del envío ni el `runningExecution`: sigue haciendo falta para
+  `submitDisabled` (y para el motivo de D-2).
+- `Alert` sigue importado en `GenerationPage.tsx` por `generation.notice`.
+- Sin dependencias nuevas; `lint`, `build`, `test`, `test:coverage` y `perf:check` en verde.
+
+## 3. Objetivos medibles
+
+1. En «Nueva generación» con una generación activa ya no se renderiza el `Alert` «Hay una
+   generación en curso…» ni el botón «Ver generación»: el texto y el botón no están en el DOM.
+2. La tarjeta «Generaciones recientes» sigue listando la activa con su `StatusChip` y el botón
+   «Ver detalles» abre su seguimiento (`onOpenExecution(id)`).
+3. Tras elegir un archivo con una generación activa, «Generar casos de prueba» sigue
+   deshabilitado; el botón deshabilitado explica el motivo mediante tooltip accesible (D-2).
+4. Sin generación activa, o cuando la lista se está refrescando, nada cambia respecto a hoy
+   (salvo que no existe el aviso).
+5. Tests actualizados: `GenerationPage.test.tsx` reescrito (sin aviso, bloqueo, detalle desde
+   la tarjeta) y `DocumentUploadCard.test.tsx` con el tooltip del motivo; comandos de §7.1 en
+   verde.
+
+## 4. Alcance
+
+**Dentro**
+
+- `frontend/src/features/generation/pages/GenerationPage.tsx`: eliminar el `Alert` y su
+  `Button` (`:69-83`); retirar el import `Button` (`:4`); calcular el motivo del bloqueo a
+  partir de `runningExecution` y pasarlo como `submitDisabledReason` a `DocumentUploadCard`.
+- `frontend/src/features/generation/components/DocumentUploadCard.tsx`: nueva prop opcional
+  `submitDisabledReason?: string`; con envío bloqueado por fuera (`submitDisabled && !locked`)
+  y motivo presente, envolver el `Button` con `Tooltip title={…} describeChild` + `span`
+  (patrón `ExecutionPage.tsx:159-177`).
+- `frontend/src/features/generation/pages/GenerationPage.test.tsx` y
+  `DocumentUploadCard.test.tsx`: tests de §7.1.
+- Este `.md` (cabecera a 🟡 y §13 al implementar).
+
+**Fuera**
+
+- `RecentExecutionsCard.tsx`, `useRecentExecutions.ts`, `useStartGeneration.ts` y la lógica de
+  subida/cancelación.
+- `generation.notice` (`GenerationPage.tsx:85-94`), los avisos de error/validación y la vista
+  previa local.
+- Resultados y el trabajo de d-23 (que no toca esta vista).
+- El subtítulo de la página (`GenerationPage.tsx:63-66`): lo trata d-27.
+- Backend, contrato, dependencias.
+
+## 5. Diseño
+
+### 5.1 Quitar el aviso superior (D-1, D-3)
+
+- Borrar el bloque `{runningExecution && (<Alert …>…</Alert>)}` de `GenerationPage.tsx:69-83`.
+- Retirar el import `Button` de `GenerationPage.tsx:4` si queda sin uso (hoy solo lo usa esa
+  acción). `Alert` se conserva por `generation.notice`.
+- `runningExecution` (`:50`) se mantiene; se sigue usando para `submitDisabled` (`:112`) y
+  para el motivo de D-2.
+
+### 5.2 Motivo en el botón deshabilitado (D-2, propuesta)
+
+- `GenerationPage` calcula:
+
+```tsx
+const submitDisabledReason = runningExecution
+  ? `Hay una generación en curso («${runningExecution.documentName}»). Podrás iniciar otra cuando termine.`
+  : undefined;
+```
+
+  y lo pasa junto a `submitDisabled` (`GenerationPage.tsx:104-114`).
+- En `DocumentUploadCard`:
+  - Prop nueva opcional `submitDisabledReason?: string` (junto a `submitDisabled` en la
+    interfaz `:52-54`).
+  - `const blockedReason = submitDisabled && !locked ? submitDisabledReason : undefined;`
+    (cuando `locked` hay fase de envío y el propio botón ya muestra «Subiendo documento…» /
+    spinner; el motivo externo no aplica).
+  - Si `blockedReason` existe, envolver el `Button` de envío con
+    `<Tooltip title={blockedReason} describeChild><span>…</span></Tooltip>` como en
+    `ExecutionPage.tsx:159-177`; el `span` debe conservar el `flex: 1` del botón dentro del
+    `Box` flex de `:333` (p. ej. `Box component="span" sx={{ flex: 1, display: "flex" }}` y el
+    `Button` con `sx={{ flex: 1 }}`). Sin `blockedReason`, el `Button` se renderiza igual que
+    hoy (mismo DOM).
+  - Sin cambios en `submitLabel`, `showSpinner`, `disabled={!canSubmit}` ni en «Cancelar».
+- Accesibilidad: el tooltip es la explicación del botón deshabilitado; con ENTER/Espacio no
+  se dispara nada porque sigue `disabled`. No se añade texto visible ni `Alert`.
+- Nota: `isRefreshingRecent` (`GenerationPage.tsx:45`, `:112`) también bloquea el envío
+  brevemente; sin `runningExecution` no hay motivo que mostrar (el bloqueo es transitorio).
+
+### 5.3 Qué no cambia (D-3)
+
+- El bloqueo del envío con una activa (`submitDisabled`), la tarjeta «Generaciones
+  recientes» con su fila activa y «Ver detalles», el refresco en 0/2 s del hook, los avisos
+  `generation.notice` y de error, y el resto de la página.
+
+### 5.4 Decisiones
+
+| D | Decisión | Estado |
+|---|---|---|
+| D-1 | Se elimina el `Alert` «Hay una generación en curso…» y su botón «Ver generación» de `GenerationPage`; la información y el acceso quedan en «Generaciones recientes». | Fijada (issue #182) |
+| D-2 | El botón «Generar casos de prueba» deshabilitado por generación en curso muestra el motivo en un `Tooltip` (mismo texto que el aviso, sin texto visible en la página), con `span` + `describeChild` como en `ExecutionPage.tsx:159-177`. | Propuesta de redacción (2026-12-28; confirmar) |
+| D-3 | Se conservan el bloqueo del envío, la tarjeta de recientes y todos los demás avisos de la vista. | Fijada (redacción, 2026-12-28) |
+| D-4 | Se retira el import de `Button` de `GenerationPage` y se conserva `Alert` (lo usa `generation.notice`). | Fijada (redacción, 2026-12-28) |
+
+## 6. Archivos que cambian
+
+| # | Archivo | Cambio |
+|---|---|---|
+| 1 | `frontend/src/features/generation/pages/GenerationPage.tsx` | Quita el `Alert` con «Ver generación» (`:69-83`) y el import `Button` (`:4`); conserva `runningExecution` y calcula `submitDisabledReason` para `DocumentUploadCard` |
+| 2 | `frontend/src/features/generation/components/DocumentUploadCard.tsx` | Prop opcional `submitDisabledReason`; `Tooltip` + `span` sobre el botón de envío cuando `submitDisabled && !locked` y hay motivo (`:52-54`, `:131-133`, `:333-345`) |
+| 3 | `frontend/src/features/generation/pages/GenerationPage.test.tsx` | Reescribe el test del aviso (`:116-134`): sin aviso, bloqueo del envío, «Ver detalles» abre la activa; conserva las expectativas ajenas (p. ej. `:100`, que toca d-27) |
+| 4 | `frontend/src/features/generation/components/DocumentUploadCard.test.tsx` | Caso nuevo: `submitDisabled` + `submitDisabledReason` muestra el motivo en tooltip y no cambia el resto; sin motivo, nada cambia |
+| 5 | `frontend/docs/issues/issue_d-26_nueva_generacion_aviso_en_curso.md` | Este issue (cabecera 🟡, §10, §13 al implementar) |
+
+**No se toca**
+
+- `frontend/src/features/generation/components/RecentExecutionsCard.tsx`, `hooks/` y
+  `services/` de generación.
+- El subtítulo de la página (`GenerationPage.tsx:63-66`), que pertenece a d-27.
+- `frontend/src/features/generation/pages/ExecutionPage.tsx` (se toma como patrón de tooltip,
+  pero no se edita).
+- Backend, `package.json`/`package-lock.json`, configuración de Vite/Vitest/ESLint.
+- Documentos de otros issues (`frontend/docs/issues/*.md`).
+
+## 7. Pruebas
+
+### 7.1 Automáticas (vitest + CI)
+
+Comandos (desde `frontend/`):
+
+```bash
+cd C:/Users/ca/OneDrive/Desktop/GenerateCases/frontend
+npm run lint
+npm run build
+npm run test
+npm run test:coverage
+npm run perf:check        # sobre el dist/ recién construido
+```
+
+Casos a cubrir:
+
+- `GenerationPage.test.tsx` (reescritura del caso de `:116-134`):
+  - Con una reciente `in_progress`, **no** existe el texto `/Hay una generación en curso/` ni
+    el botón `Ver generación`.
+  - La tarjeta muestra la fila activa y `Ver detalles de en-curso.pdf` sigue llamando a
+    `onOpenExecution('r1')`.
+  - Tras subir un archivo, `Generar casos de prueba` está deshabilitado (mismo bloqueo que
+    hoy).
+  - No cambian los tests ajenos al aviso (subtítulo `:100`, envío con archivo, etc.).
+- `DocumentUploadCard.test.tsx`:
+  - `submitDisabled` con `submitDisabledReason="Hay una generación en curso…"`: el botón
+    «Generar casos de prueba» está deshabilitado y al pasar el puntero por su contenedor
+    aparece un `role="tooltip"` con el motivo (si el hover de MUI resulta frágil en jsdom,
+    comprobar `aria-describedby` del `span`/botón tras el hover y el texto del tooltip).
+  - `submitDisabled` sin motivo o sin `submitDisabled`: sin tooltip; el DOM es el de hoy.
+  - `phase="uploading"` (locked) con `submitDisabledReason`: no muestra el tooltip del
+    motivo; sigue mostrando «Subiendo documento…» y «Cancelar».
+- Cobertura: no bajar los umbrales globales de `frontend/vitest.config.ts`.
+
+### 7.2 Checklist manual (navegador)
+
+1. Lanzar una generación (con backend local o mock) y volver a «Nueva generación»: **no** hay
+   aviso superior ni botón «Ver generación»; la tarjeta «Generaciones recientes» muestra la
+   generación activa con su chip y «Ver detalles» abre su seguimiento.
+2. Elegir un archivo: «Generar casos de prueba» sigue deshabilitado; al pasar el ratón o
+   enfocar con teclado se lee el motivo (tooltip) sin añadir texto visible a la página.
+3. Pasado el bloqueo (la generación termina o se cancela), el envío se habilita solo sin
+   recargar y el tooltip desaparece.
+4. Durante el arranque de una generación (fases `checking`/`uploading`/`creating`) se ven las
+   etiquetas y «Cancelar» como hoy; el motivo externo no aparece.
+5. Errores de arranque y aviso `notice` siguen saliendo en su `Alert`; consola sin errores.
+6. Comandos de §7.1 en verde; `perf:check` sin cambios.
+
+### 7.3 Orden de trabajo, commits y handoff
+
+1. Mergear en `main` la PR de docs de la rama `docs/issues-d-24-a-d-28` (este `.md`).
+2. Crear la rama `issue_d-26` desde `main` y aplicar solo §6.
+3. Actualizar este `.md` en sitio (cabecera a 🟡, checklist §10 y §13 con el output real) y
+   devolver el resultado; el responsable revisa y cierra.
+
+Línea de handoff: «Revisa
+`frontend/docs/issues/issue_d-26_nueva_generacion_aviso_en_curso.md` e impleméntalo según su
+tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-4. Al terminar
+actualiza el issue en sitio (cabecera a 🟡, checklist §10, §13 con el output real de los
+comandos y del checklist manual) y devuélveme el resultado.»
+
+## 8. Decisiones abiertas
+
+Sin decisiones bloqueantes: D-1, D-3 y D-4 están fijadas en §5.4; D-2 (tooltip del motivo)
+es una propuesta de redacción y se confirma al revisar este `.md` (alternativa: quitar el
+aviso sin añadir tooltip; entonces se omite la prop y su caso de test).
+
+## 9. Riesgos
+
+- **Botón deshabilitado sin explicación:** si no se acepta D-2 y se quita el aviso a secas,
+  el usuario no ve por qué no puede generar; por eso se propone el tooltip (no añade texto
+  visible).
+- **Tooltip con botón deshabilitado:** MUI no dispara eventos en un `Button` `disabled`; hace
+  falta el `span` contenedor (`ExecutionPage.tsx:159-177`). Si se envuelve siempre, cuidar el
+  `flex: 1` para no mover el botón ni «Cancelar».
+- **Imports:** quitar `Button` de `GenerationPage` (lint) y no tocar `Alert` (lo usa
+  `generation.notice`).
+- **Tests:** el caso actual de `GenerationPage.test.tsx:116-134` falla por diseño al quitar
+  el aviso; se reescribe en el mismo commit. No tocar `:100` aquí (d-27).
+- **Cobertura:** ramas nuevas (con/sin motivo, con/sin `submitDisabled`) cubiertas en §7.1.
+
+## 10. Criterios de cierre
+
+- [ ] Sin `Alert` de generación en curso ni botón «Ver generación» en «Nueva generación»;
+      ausencia confirmada en test.
+- [ ] La activa sigue visible en «Generaciones recientes» con «Ver detalles» funcional.
+- [ ] El envío sigue bloqueado con una activa y el botón deshabilitado muestra el motivo en
+      tooltip (D-2); sin motivo o durante una subida no cambia nada.
+- [ ] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
+      `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
+- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar recientes, hooks ni
+      dependencias.
+- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+      responsable revisa y cierra ✅.
+
+## 11. Referencias
+
+| Tema | Referencias verificadas sobre `origin/main` `58ab92d` (2026-12-28) |
+|---|---|
+| Página y aviso actual | `frontend/src/features/generation/pages/GenerationPage.tsx:4,14,45,48-50,69-94,104-122` |
+| Tarjeta de recientes | `frontend/src/features/generation/components/RecentExecutionsCard.tsx:27-38,84-123` |
+| Hook de recientes (sondeo) | `frontend/src/features/generation/hooks/useRecentExecutions.ts:11-16,17-29` |
+| Tarjeta de subida | `frontend/src/features/generation/components/DocumentUploadCard.tsx:34-61,131-135,333-359,52-54` |
+| Precedente de tooltip en deshabilitado | `frontend/src/features/generation/pages/ExecutionPage.tsx:159-177` |
+| Tests | `GenerationPage.test.tsx:100,116-134` · `DocumentUploadCard.test.tsx:176-227` |
+| Issue de GitHub | #182 (OPEN, «Vista Nueva generación aviso parte superior») |
+
+## 12. Pendientes para la serie (d-29+; NO en este issue)
+
+- Resto de la tanda: d-24 (colores de los iconos del archivo), d-25 (estado duplicado en el
+  pipeline), d-27 (textos de descripción redundantes) y d-28 (atajos de teclado de vista y
+  tablas).
+- Si se confirma D-2, valorar en otra issue el mismo patrón de motivo para otros botones
+  deshabilitados de la SPA que hoy no explican su bloqueo (hoy solo se cubre este envío).
+- El siguiente número libre tras la tanda es d-29.
+
+## 13. Estado de implementación
+
+Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
+con el árbol vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
