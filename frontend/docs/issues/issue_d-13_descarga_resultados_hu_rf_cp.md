@@ -649,8 +649,11 @@ Render):
    `supabase_results.py`/`repositories/results.py`, script de banco y §13 con la tabla de
    resultados de la parada 1. Push para que el responsable aplique el bloque SQL en la
    Supabase del proyecto (§5.3) y haga pull; si el implementador no tiene credenciales de
-   Supabase, el responsable corre el script del banco. Prohibido avanzar al endpoint,
-   Pydantic u frontend antes de la decisión.
+   Supabase, el responsable corre el script del banco. Entrega en dos tramos si se pide:
+   (a) primero `schema.sql` (función + grants) y el método RPC, con el bloque SQL listo para
+   que el responsable lo aplique; (b) tras la confirmación de que la función está aplicada,
+   el script de banco, su ejecución y §13. Prohibido avanzar al endpoint, Pydantic u
+   frontend antes de la decisión.
 3. **Decisión D-5 (responsable, en sesión aparte con la tabla en mano):** se registra en
    §5.6 y, si aplica, se ajusta §5.5/O-2 con el contrato final; el agente/responsable hace el
    commit de documentación y push. El implementador hace pull.
