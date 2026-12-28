@@ -21,18 +21,19 @@
 > (2) en el diálogo de detalle (`StageDetailDialog`): `StatusChip` en la cabecera + métrica
 > «Estado» del bloque «Resumen». Se quita la repetición y se conserva **un** indicador por
 > sitio (el icono en la tarjeta; el chip en la cabecera del diálogo), sin perder el estado
-> para lectores de pantalla. Si el responsable se refería a otra cosa, se corrige antes de
-> implementar.
+> para lectores de pantalla. El responsable confirmó esta lectura en chat el 2026-12-28.
 > **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `58ab92d` el
 > 2026-12-28. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
 > coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
 > (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
-> **Decisiones de redacción (2026-12-28; confirmar al revisar el `.md`):** D-1 en la tarjeta
-> de etapa se quita el `StatusChip` y el texto de estado pasa a un `span` oculto asociado con
-> `aria-describedby` (el icono de la cabecera se queda como única señal visual); D-2 en el
-> diálogo se quita la métrica «Estado» del bloque «Resumen» y el chip de la cabecera queda
-> como única señal; D-3 la duración de la etapa se conserva; D-4 etiquetas de estado sin
-> cambios (`statusConfig`).
+> **Decisiones de redacción (2026-12-28; D-1 y D-3 confirmadas por el responsable en chat el
+> 2026-12-28):** D-1 en la tarjeta de etapa se quita la fila de estado entera (`StatusChip` +
+> duración, `StageRail.tsx:144-151`) y el texto de estado pasa a un `span` oculto asociado
+> con `aria-describedby` (el icono de la cabecera se queda como única señal visual); D-2 en
+> el diálogo se quita solo la métrica «Estado» del bloque «Resumen» (nada más del diálogo) y
+> el chip de la cabecera queda como única señal; D-3 la duración se coloca en la cabecera de
+> la tarjeta, entre paréntesis tras el código `PX` (`P1 (12 s)`); D-4 etiquetas de estado
+> sin cambios (`statusConfig`).
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -47,13 +48,15 @@ veces: el `StatusChip` de la cabecera (arriba a la derecha) y la fila «Estado»
 
 El cambio:
 
-1. **Tarjeta de etapa (`StageRail`)**: se elimina el `StatusChip`; se queda el `StatusIcon`
-   de la cabecera. Para no perder el estado para lectores de pantalla (el icono es
-   `aria-hidden`), se añade un texto solo-para-lectores con la etiqueta del estado y el botón
-   de la tarjeta lo referencia con `aria-describedby`. La duración (`durationLabel`) se
-   mantiene.
-2. **Diálogo de etapa (`StageDetailDialog`)**: se quita la métrica «Estado» del bloque
-   «Resumen» (quedan Duración, Inicio y Fin); el `StatusChip` de la cabecera se mantiene.
+1. **Tarjeta de etapa (`StageRail`)**: se elimina la fila de estado que va bajo el título
+   (`StatusChip` y duración, `StageRail.tsx:144-151`); se queda el `StatusIcon` de la
+   cabecera. La duración (`durationLabel`) sube a la cabecera, entre paréntesis a
+   continuación del código `PX` (`P1 (12 s)`). Para no perder el estado para lectores de
+   pantalla (el icono es `aria-hidden`), se añade un texto solo-para-lectores con la
+   etiqueta del estado y el botón de la tarjeta lo referencia con `aria-describedby`.
+2. **Diálogo de etapa (`StageDetailDialog`)**: se quita solo la métrica «Estado» del bloque
+   «Resumen» (quedan Duración, Inicio y Fin); el `StatusChip` de la cabecera se mantiene y
+   nada más del diálogo cambia.
 
 Sin cambios de comportamiento, de textos visibles de estado ni del contrato de componentes
 compartidos (`StatusChip`, `StatusIcon`, `statusConfig`).
@@ -115,28 +118,32 @@ Refs verificadas sobre `origin/main` `58ab92d` el 2026-12-28.
 ## 3. Objetivos medibles
 
 1. En cada tarjeta de etapa del carril hay **un solo** indicador visual de estado (el
-   `StatusIcon` de la cabecera): no se renderiza ningún `.MuiChip-root` dentro de la tarjeta.
+   `StatusIcon` de la cabecera): no se renderiza ningún `.MuiChip-root` ni la fila de estado
+   bajo el título (`StageRail.tsx:144-151`).
 2. El estado sigue disponible para lectores de pantalla: cada botón de tarjeta tiene una
    descripción accesible con la etiqueta del estado (`STAGE_STATUS_CONFIG`) y su nombre
    accesible actual no cambia.
-3. La duración de la etapa se sigue mostrando igual cuando existe (`durationLabel`).
+3. La duración de la etapa, cuando existe (`durationLabel`), se muestra en la cabecera de la
+   tarjeta entre paréntesis tras el código `PX` (`P1 (12 s)`) y en ningún otro lugar.
 4. En el bloque «Resumen» del diálogo ya no aparece la etiqueta «Estado» ni un segundo chip;
-   el chip de la cabecera del diálogo permanece y el estado se lee una sola vez dentro del
-   diálogo.
-5. Tests actualizados: `StageRail.test.tsx` (sin chip dentro de la tarjeta, descripción
-   accesible y duración presente), `StageDetailDialog.test.tsx` (una sola «Completada»,
-   «Estado» ausente, Duración/Inicio/Fin presentes); comandos de §7.1 en verde.
+   el chip de la cabecera del diálogo permanece, el estado se lee una sola vez dentro del
+   diálogo y nada más del diálogo cambia.
+5. Tests actualizados: `StageRail.test.tsx` (sin chip ni fila de estado dentro de la
+   tarjeta, duración en la cabecera como `P1 (12 s)`, descripción accesible),
+   `StageDetailDialog.test.tsx` (una sola «Completada», «Estado» ausente,
+   Duración/Inicio/Fin presentes); comandos de §7.1 en verde.
 
 ## 4. Alcance
 
 **Dentro**
 
-- `frontend/src/features/generation/components/StageRail.tsx`: quitar `StatusChip` de la
-  tarjeta (`:144-151`), añadir el texto oculto de estado + `aria-describedby` en el
-  `ButtonBase` (`:61-64`), conservar la duración.
-- `frontend/src/features/generation/components/StageDetailDialog.tsx`: quitar la métrica de
-  estado de `SummaryBlock` (`:304`) y el import de `StatusChip` si queda sin uso (ojo: sigue
-  usándose en la cabecera, `:625`).
+- `frontend/src/features/generation/components/StageRail.tsx`: quitar la fila de estado
+  entera (`StatusChip` + duración, `:144-151`), añadir el texto oculto de estado +
+  `aria-describedby` en el `ButtonBase` (`:61-64`) y poner la duración entre paréntesis tras
+  el código `PX` en la cabecera (`:102-107`).
+- `frontend/src/features/generation/components/StageDetailDialog.tsx`: quitar solo la
+  métrica de estado de `SummaryBlock` (`:304`) y el import de `StatusChip` si queda sin uso
+  (ojo: sigue usándose en la cabecera, `:625`).
 - `frontend/src/features/generation/components/StageRail.test.tsx` y
   `StageDetailDialog.test.tsx`: expectativas y casos nuevos.
 - Este `.md` (cabecera a 🟡 y §13 al implementar).
@@ -155,16 +162,25 @@ Refs verificadas sobre `origin/main` `58ab92d` el 2026-12-28.
 
 ### 5.1 Tarjeta de etapa: un solo indicador visual (D-1, D-3)
 
-- En `StageRail.tsx:144-151`, sustituir la fila actual por la duración sola:
+- En `StageRail.tsx:144-151`, eliminar la fila entera (el `Box` con `StatusChip` y
+  `durationLabel`): la tarjeta no pinta nada entre el título y los conteos.
+- En la cabecera (`StageRail.tsx:100-127`), poner la duración entre paréntesis tras el
+  código `PX`, dentro de la misma `Typography` del código:
 
 ```tsx
-{stage.durationLabel && (
-    <Typography variant="caption" color="text.secondary">
-        {stage.durationLabel}
+<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+    <StatusIcon status={stage.status} />
+    <Typography
+        variant="caption"
+        sx={{ fontWeight: 700, color: "text.secondary", letterSpacing: 0.5 }}
+    >
+        {stage.id.toUpperCase()}
+        {stage.durationLabel ? ` (${stage.durationLabel})` : ""}
     </Typography>
-)}
+    ...
 ```
 
+  El texto queda `P1 (12 s)` cuando hay duración y `P2` cuando no la hay.
 - En `StageTile`, añadir un `span` solo para lectores con el texto del estado, generado con
   `STAGE_STATUS_CONFIG[stage.status].label` (`statusConfig.ts:21-24`) —cubre también
   `skipped` = «Omitida»—, y asociarlo al botón con `aria-describedby`:
@@ -181,7 +197,10 @@ const statusLabel = STAGE_STATUS_CONFIG[stage.status].label;
 >
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <StatusIcon status={stage.status} />
-        <Typography ...>{stage.id.toUpperCase()}</Typography>
+        <Typography ...>
+            {stage.id.toUpperCase()}
+            {stage.durationLabel ? ` (${stage.durationLabel})` : ""}
+        </Typography>
         <Box component="span" id={statusHelpId} sx={visuallyHidden}>
             {statusLabel}
         </Box>
@@ -204,22 +223,22 @@ const statusLabel = STAGE_STATUS_CONFIG[stage.status].label;
 - No se toca el comentario de `:300` (sigue siendo cierto: descripción y posición en la
   cabecera) ni los textos de las otras métricas.
 
-### 5.3 Decisiones (confirmar al revisar el `.md`)
+### 5.3 Decisiones fijadas
 
 | D | Decisión | Estado |
 |---|---|---|
-| D-1 | En la tarjeta de etapa se elimina el `StatusChip`; el icono de la cabecera queda como única señal visual y el texto del estado se ofrece como descripción accesible (`span` oculto + `aria-describedby`), conservando el `aria-label` actual. | Propuesta de redacción (2026-12-28; confirmar) |
-| D-2 | En el diálogo de etapa se elimina la métrica «Estado» del bloque «Resumen»; el `StatusChip` de la cabecera se conserva. | Fijada por #181 |
-| D-3 | La duración de la etapa (`durationLabel`) se mantiene en la tarjeta, en el mismo lugar bajo el título. | Fijada (redacción, 2026-12-28) |
+| D-1 | En la tarjeta de etapa se elimina la fila de estado bajo el título (`StatusChip` + duración); el icono de la cabecera queda como única señal visual y el texto del estado se ofrece como descripción accesible (`span` oculto + `aria-describedby`), conservando el `aria-label` actual. | Fijada (responsable, chat 2026-12-28) |
+| D-2 | En el diálogo de etapa se elimina solo la métrica «Estado» del bloque «Resumen»; el `StatusChip` de la cabecera se conserva y nada más del diálogo cambia. | Fijada por #181; confirmada (responsable, chat 2026-12-28) |
+| D-3 | La duración de la etapa (`durationLabel`) se coloca en la cabecera de la tarjeta, entre paréntesis tras el código `PX` (`P1 (12 s)`). | Ajustada (responsable, chat 2026-12-28) |
 | D-4 | Etiquetas, colores y componentes de estado (`statusConfig`, `StatusIcon`, `StatusChip`) no cambian. | Fijada (redacción, 2026-12-28) |
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
-| 1 | `frontend/src/features/generation/components/StageRail.tsx` | Quita `StatusChip` de la tarjeta (`:144-151`); deja solo `durationLabel`; añade `span` oculto con el estado y `aria-describedby` en el `ButtonBase` (`:61-64`); import de `useId`/`STAGE_STATUS_CONFIG`; retira import de `StatusChip` si sobra |
-| 2 | `frontend/src/features/generation/components/StageDetailDialog.tsx` | Quita la fila «Estado» de `SummaryBlock` (`:304`); `StatusChip` sigue usándose en la cabecera (`:625`) |
-| 3 | `frontend/src/features/generation/components/StageRail.test.tsx` | Ajusta/amplía: sin chip dentro de la tarjeta, estado como descripción accesible, duración visible, nombres accesibles intactos |
+| 1 | `frontend/src/features/generation/components/StageRail.tsx` | Quita la fila de estado entera (`StatusChip` + duración, `:144-151`); sube la duración a la cabecera entre paréntesis tras el código `PX` (`:102-107`, texto `P1 (12 s)`); añade `span` oculto con el estado y `aria-describedby` en el `ButtonBase` (`:61-64`); import de `useId`/`STAGE_STATUS_CONFIG`; retira import de `StatusChip` si sobra |
+| 2 | `frontend/src/features/generation/components/StageDetailDialog.tsx` | Quita solo la fila «Estado» de `SummaryBlock` (`:304`); `StatusChip` sigue usándose en la cabecera (`:625`); nada más cambia |
+| 3 | `frontend/src/features/generation/components/StageRail.test.tsx` | Ajusta/amplía: sin chip ni fila de estado dentro de la tarjeta, duración en la cabecera (`P1 (12 s)`), estado como descripción accesible, nombres accesibles intactos |
 | 4 | `frontend/src/features/generation/components/StageDetailDialog.test.tsx` | «Completada» pasa de 2 a 1 ocurrencia (`:73`); «Estado» ausente (`:74`); Duración/Inicio/Fin siguen (`:75-80`) |
 | 5 | `frontend/docs/issues/issue_d-25_pipeline_estado_redundante.md` | Este issue (cabecera 🟡, §10, §13 al implementar) |
 
@@ -254,9 +273,13 @@ npm run perf:check        # sobre el dist/ recién construido
 Casos a cubrir:
 
 - `StageRail.test.tsx`:
-  - En el test existente (`:31-…`), las tarjetas no contienen ningún chip:
-    `expect(p2Tile.querySelector('.MuiChip-root')).toBeNull()` (o `queryByRole` equivalente) y
-    la duración `12 s` sigue visible.
+  - En el test existente (`:31-…`), las tarjetas no contienen ningún chip ni la fila de
+    estado: `expect(p2Tile.querySelector('.MuiChip-root')).toBeNull()` (o `queryByRole`
+    equivalente) y la duración aparece una sola vez, dentro de la cabecera:
+    `within(p1Tile).getByText('P1 (12 s)')`.
+  - Las aserciones del código `P1` (`:122-123`) se ajustan: `P1` pasa a ser `P1 (12 s)`;
+    `P4` (sin duración) sigue siendo `P4`. `screen.getByText('12 s')` (`:100`) ya no es el
+    texto exacto de ningún nodo y se sustituye por la comprobación anterior.
   - Cada tarjeta tiene descripción accesible con su estado:
     `expect(screen.getByRole('button', { name: 'Ver detalle de la etapa 2: Requisitos' })).toHaveAccessibleDescription('En ejecución')`
     (y otro caso con una etapa `skipped` → «Omitida»).
@@ -273,17 +296,18 @@ Casos a cubrir:
 ### 7.2 Checklist manual (navegador)
 
 1. Con backend local o mock, abrir el historial y pulsar «Ver pipeline» de una generación:
-   en el carril, cada etapa muestra icono de estado + `PX` + título + duración/conteos; **no**
-   hay chip de texto debajo del título.
+   en el carril, cada etapa muestra icono de estado + `PX` (+ duración entre paréntesis, si
+   la hay) + título + conteos; **no** hay fila de estado ni chip de texto debajo del título.
 2. Probar con etapas en varios estados (completada, en ejecución, omitida, fallida,
    cancelada): el color/forma del icono se distingue en cada caso; el borde de activa/fallida
    sigue como antes.
 3. Pulsar una tarjeta: el diálogo abre en «Resumen» con Duración, Inicio y Fin; no aparece
-   «Estado» en la rejilla; el chip de la cabecera sigue visible arriba a la derecha.
+   «Estado» en la rejilla; el chip de la cabecera sigue visible arriba a la derecha; nada
+   más del diálogo cambia.
 4. Con lector de pantalla o inspección de accesibilidad: el botón de cada tarjeta anuncia
    nombre (`Ver detalle de la etapa N: …`) y descripción (estado).
-5. Revisar 390 px: la tarjeta no cambia de alto de forma rara sin el chip (la duración queda
-   bajo el título).
+5. Revisar 390 px: `PX (duración)` cabe en la cabecera junto al icono y, si las hay, las
+   advertencias; la tarjeta queda algo más baja al desaparecer la fila de estado.
 6. Comandos de §7.1 en verde; consola sin errores.
 
 ### 7.3 Orden de trabajo, commits y handoff
@@ -301,10 +325,9 @@ checklist manual) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-Sin decisiones bloqueantes: D-2, D-3 y D-4 están fijadas en §5.3; D-1 es una propuesta de
-redacción que se confirma al revisar este `.md` (alternativa: añadir el estado al
-`aria-label` de la tarjeta en vez de usar `aria-describedby`; entonces cambian los nombres
-que buscan `StageRail.test.tsx:111-118` y `ExecutionPage.test.tsx:201,370,527`).
+Sin decisiones abiertas: D-1, D-2, D-3 y D-4 están fijadas en §5.3. El responsable confirmó
+en chat el 2026-12-28 quitar la fila de estado de la tarjeta y poner la duración entre
+paréntesis junto a `PX`, y en el diálogo quitar solo la métrica «Estado».
 
 ## 9. Riesgos
 
@@ -315,7 +338,11 @@ que buscan `StageRail.test.tsx:111-118` y `ExecutionPage.test.tsx:201,370,527`).
 - **Tests existentes:** `StageRail.test.tsx:95-99` sigue encontrando los textos de estado
   aunque estén ocultos (el texto existe en el DOM); no convertirlos en `aria-label` dentro del
   texto del botón sin actualizar los nombres que buscan `:111-118` y
-  `ExecutionPage.test.tsx:201,370,527`.
+  `ExecutionPage.test.tsx:201,370,527`. `:100` (`12 s`) y `:122-123` (`P1`) cambian de texto
+  al pasar a `P1 (12 s)`; ajustar esas aserciones.
+- **Cabecera sin `flexWrap`:** el `Box` de `:100` no envuelve; con duración y advertencias en
+  pantallas estrechas vigilar 390 px y, si hace falta, añadir `flexWrap: "wrap"` solo a ese
+  `Box`.
 - **Import sobrante:** al quitar el `StatusChip` de `StageRail.tsx`, retirar el import (lint).
 - **Grid de métricas:** el `MetricGrid` pasa de 4 a 3 elementos; la rejilla de dos columnas
   (`StageDetailDialog.tsx:258`) no cambia y no requiere ajustes de alto.
@@ -323,12 +350,14 @@ que buscan `StageRail.test.tsx:111-118` y `ExecutionPage.test.tsx:201,370,527`).
 
 ## 10. Criterios de cierre
 
-- [ ] Ninguna tarjeta de etapa renderiza `StatusChip`; cada tarjeta conserva icono, título,
-      duración y conteos.
+- [ ] Ninguna tarjeta de etapa renderiza `StatusChip` ni la fila de estado (`:144-151`);
+      cada tarjeta conserva icono, título, duración y conteos.
+- [ ] La duración se muestra en la cabecera de la tarjeta entre paréntesis tras el código
+      `PX` (`P1 (12 s)`) y en ningún otro sitio de la tarjeta.
 - [ ] Cada tarjeta expone su estado como descripción accesible y conserva su nombre accesible
       actual.
 - [ ] El bloque «Resumen» del diálogo ya no muestra la métrica «Estado»; el chip de la
-      cabecera sigue.
+      cabecera sigue y el resto del diálogo no cambia.
 - [ ] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
 - [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar compartidos ni dependencias.
@@ -339,7 +368,7 @@ que buscan `StageRail.test.tsx:111-118` y `ExecutionPage.test.tsx:201,370,527`).
 
 | Tema | Referencias verificadas sobre `origin/main` `58ab92d` (2026-12-28) |
 |---|---|
-| Tarjetas de etapa | `frontend/src/features/generation/components/StageRail.tsx:56-64,100-127,144-151,202-204` |
+| Tarjetas de etapa | `frontend/src/features/generation/components/StageRail.tsx:56-64,100-107,144-151,202-204` |
 | Icono / chip / etiquetas de estado | `frontend/src/shared/components/StatusIcon.tsx:12-41` · `StatusChip.tsx:16-40` · `statusConfig.ts:21-24` |
 | Diálogo de detalle | `frontend/src/features/generation/components/StageDetailDialog.tsx:251-294,298-311,620-632` |
 | Vista de seguimiento (no se toca) | `frontend/src/features/generation/pages/ExecutionPage.tsx:333,370` |
