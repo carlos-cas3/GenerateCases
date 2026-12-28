@@ -20,16 +20,16 @@
 > con su botón «Ver generación»; la información de la generación activa y el acceso a su
 > detalle quedan en la tarjeta «Generaciones recientes» (fila activa con `StatusChip` y «Ver
 > detalles»). Como el botón «Generar casos de prueba» sigue deshabilitado mientras hay una
-> activa, el motivo pasa a un tooltip sobre el botón deshabilitado (sin texto visible nuevo).
-> Si el responsable prefiere no añadir ni el tooltip, se quita también y se implementa solo la
-> eliminación del aviso.
+> activa, el motivo pasa a un tooltip sobre el botón deshabilitado (sin texto visible nuevo);
+> D-2 confirmada por el responsable en chat el 2026-12-28.
 > **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `58ab92d` el
 > 2026-12-28. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
 > coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
 > (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
-> **Decisiones:** D-1 fijada por #182 (quitar el aviso superior); D-2 propuesta de redacción
-> (2026-12-28; confirmar al revisar el `.md`: motivo en tooltip del botón deshabilitado);
-> D-3 el bloqueo del envío y la tarjeta de recientes no cambian.
+> **Decisiones:** D-1 fijada por #182 (quitar el aviso superior); D-2 confirmada por el
+> responsable en chat el 2026-12-28 (motivo en tooltip del botón deshabilitado); D-3 el
+> bloqueo del envío y la tarjeta de recientes no cambian; D-4 `Button` fuera, `Alert` se
+> queda (lo usa `generation.notice`).
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -154,7 +154,7 @@ Refs verificadas sobre `origin/main` `58ab92d` el 2026-12-28.
 - `runningExecution` (`:50`) se mantiene; se sigue usando para `submitDisabled` (`:112`) y
   para el motivo de D-2.
 
-### 5.2 Motivo en el botón deshabilitado (D-2, propuesta)
+### 5.2 Motivo en el botón deshabilitado (D-2)
 
 - `GenerationPage` calcula:
 
@@ -194,7 +194,7 @@ const submitDisabledReason = runningExecution
 | D | Decisión | Estado |
 |---|---|---|
 | D-1 | Se elimina el `Alert` «Hay una generación en curso…» y su botón «Ver generación» de `GenerationPage`; la información y el acceso quedan en «Generaciones recientes». | Fijada (issue #182) |
-| D-2 | El botón «Generar casos de prueba» deshabilitado por generación en curso muestra el motivo en un `Tooltip` (mismo texto que el aviso, sin texto visible en la página), con `span` + `describeChild` como en `ExecutionPage.tsx:159-177`. | Propuesta de redacción (2026-12-28; confirmar) |
+| D-2 | El botón «Generar casos de prueba» deshabilitado por generación en curso muestra el motivo en un `Tooltip` (mismo texto que el aviso, sin texto visible en la página), con `span` + `describeChild` como en `ExecutionPage.tsx:159-177`. | Fijada (responsable, chat 2026-12-28) |
 | D-3 | Se conservan el bloqueo del envío, la tarjeta de recientes y todos los demás avisos de la vista. | Fijada (redacción, 2026-12-28) |
 | D-4 | Se retira el import de `Button` de `GenerationPage` y se conserva `Alert` (lo usa `generation.notice`). | Fijada (redacción, 2026-12-28) |
 
@@ -282,15 +282,14 @@ comandos y del checklist manual) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-Sin decisiones bloqueantes: D-1, D-3 y D-4 están fijadas en §5.4; D-2 (tooltip del motivo)
-es una propuesta de redacción y se confirma al revisar este `.md` (alternativa: quitar el
-aviso sin añadir tooltip; entonces se omite la prop y su caso de test).
+Sin decisiones abiertas: D-1, D-2, D-3 y D-4 están fijadas en §5.4. El responsable confirmó
+en chat el 2026-12-28 el tooltip con el motivo sobre el botón «Generar casos de prueba»
+deshabilitado (D-2).
 
 ## 9. Riesgos
 
-- **Botón deshabilitado sin explicación:** si no se acepta D-2 y se quita el aviso a secas,
-  el usuario no ve por qué no puede generar; por eso se propone el tooltip (no añade texto
-  visible).
+- **Botón deshabilitado mudo:** con el aviso retirado, el motivo del bloqueo solo se ve en el
+  tooltip (D-2); implementar el `span` + `describeChild` sin omitirlos.
 - **Tooltip con botón deshabilitado:** MUI no dispara eventos en un `Button` `disabled`; hace
   falta el `span` contenedor (`ExecutionPage.tsx:159-177`). Si se envuelve siempre, cuidar el
   `flex: 1` para no mover el botón ni «Cancelar».
@@ -331,7 +330,7 @@ aviso sin añadir tooltip; entonces se omite la prop y su caso de test).
 - Resto de la tanda: d-24 (colores de los iconos del archivo), d-25 (estado duplicado en el
   pipeline), d-27 (textos de descripción redundantes) y d-28 (atajos de teclado de vista y
   tablas).
-- Si se confirma D-2, valorar en otra issue el mismo patrón de motivo para otros botones
+- Con D-2 confirmada, valorar en otra issue el mismo patrón de motivo para otros botones
   deshabilitados de la SPA que hoy no explican su bloqueo (hoy solo se cubre este envío).
 - El siguiente número libre tras la tanda es d-29.
 
