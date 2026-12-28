@@ -26,13 +26,13 @@
 > lote. Lo que de verdad falta es (a) atajos de acción de la vista en **Nueva generación**
 > (selector de archivo, agrupación semántica, generar y abrir las 3 recientes) y (b) un salto
 > rápido **entre filas** de la tabla en Historial, Resultados y Documentos. Este issue añade
-> justo eso y no duplica lo que ya cubren `Alt+/` y Tab (§5.5). Si el responsable esperaba
-> otra tecla u otro alcance, se ajusta antes de implementar.
+> justo eso y no duplica lo que ya cubren `Alt+/` y Tab (§5.5). El responsable confirmó en
+> chat (2026-12-28) este alcance y el mapa de teclas de §5.1 (D-1).
 > **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `58ab92d` el
 > 2026-12-28. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
 > coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
 > (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
-> **Decisiones de redacción (2026-12-28; confirmar al revisar el `.md`):** D-1 mapa de teclas
+> **Decisiones (responsable, chat 2026-12-28):** D-1 mapa de teclas
 > (Alt+U selector de documento, Alt+A agrupación semántica, Alt+G generar, Alt+6/7/8 abrir
 > las recientes 1.ª/2.ª/3.ª); D-2 Alt+↓ / Alt+↑ mueven el foco entre filas en las tres tablas
 > (primer botón de acciones habilitado de la fila; si no hay, su checkbox); D-3 lo que ya
@@ -339,11 +339,11 @@ Grupos nuevos y entradas (nota y descripción son las que verá el panel de ayud
 
 | D | Decisión | Estado |
 |---|---|---|
-| D-1 | Mapa de Nueva generación: `Alt+U` abre el selector de documento (o reemplaza si hay archivo), `Alt+A` alterna agrupación semántica, `Alt+G` pulsa Generar solo si está habilitado, `Alt+6/7/8` abren las recientes 1.ª/2.ª/3.ª si existen. | Propuesta de redacción (2026-12-28; confirmar) |
-| D-2 | En las tres tablas, `Alt+↓`/`Alt+↑` mueven el foco entre filas: entra por la primera/última si el foco está fuera, salta al primer botón habilitado de la fila (o su checkbox si no hay), sin envolver y solo en la página visible. | Propuesta de redacción (2026-12-28; confirmar) |
+| D-1 | Mapa de Nueva generación: `Alt+U` abre el selector de documento (o reemplaza si hay archivo), `Alt+A` alterna agrupación semántica, `Alt+G` pulsa Generar solo si está habilitado, `Alt+6/7/8` abren las recientes 1.ª/2.ª/3.ª si existen. | Fijada (responsable, chat 2026-12-28) |
+| D-2 | En las tres tablas, `Alt+↓`/`Alt+↑` mueven el foco entre filas: entra por la primera/última si el foco está fuera, salta al primer botón habilitado de la fila (o su checkbox si no hay), sin envolver y solo en la página visible. | Fijada (responsable, chat 2026-12-28) |
 | D-3 | No se duplica lo que ya cubren `Alt+/` (búsqueda en las 4 vistas) ni Tab/Enter/Espacio (checkboxes, orden, paginación, filtros, lote). | Fijada (evaluación de #185 + d-14 D-7) |
-| D-4 | El panel de ayuda y el tipo de grupo crecen con dos grupos nuevos: «Vista» (solo Nueva generación) y «Tablas» (Historial, Resultados y Documentos); el resto del panel no cambia. | Propuesta de redacción (2026-12-28; confirmar) |
-- D-5 | Sin cambios en provider, hook de atajo de vista, interrupciones (campos de escritura, modales, `repeat`) ni interruptor de Ajustes. | Fijada (reutiliza d-14) |
+| D-4 | El panel de ayuda y el tipo de grupo crecen con dos grupos nuevos: «Vista» (solo Nueva generación) y «Tablas» (Historial, Resultados y Documentos); el resto del panel no cambia. | Fijada (responsable, chat 2026-12-28) |
+| D-5 | Sin cambios en provider, hook de atajo de vista, interrupciones (campos de escritura, modales, `repeat`) ni interruptor de Ajustes. | Fijada (reutiliza d-14) |
 
 ## 6. Archivos que cambian
 
@@ -471,12 +471,9 @@ checklist manual) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-- **O-1 — ¿Se confirma el mapa de teclas propuesto?** Recomendado: el de §5.1 (`Alt+U`,
-  `Alt+A`, `Alt+G`, `Alt+6/7/8`, `Alt+↓/↑`), mnemotécnico en español y coherente con
-  `Alt+1..5`/`Alt+/` de d-14. Alternativa: otras letras o flechas con `Alt` (p. ej.
-  `Alt+J/Alt+K` al estilo vim); si el responsable prefiere otras, solo cambian `keys` y
-  `matches` de las entradas del catálogo y las pruebas asociadas. No bloquea al implementador
-  si no responde: se implementa el mapa recomendado y se anota en §13.
+Sin decisiones abiertas: D-1 a D-5 están fijadas en §5.6. El responsable confirmó en chat el
+2026-12-28 el mapa de teclas de §5.1 (D-1), la navegación entre filas (D-2) y los dos grupos
+nuevos del panel de ayuda (D-4).
 
 ## 9. Riesgos
 
