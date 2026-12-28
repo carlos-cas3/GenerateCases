@@ -1,6 +1,6 @@
 # Issue d-13 — Descarga de HU, RF, CP y clústeres en Resultados: función SQL de lectura (RPC) y exportación en cliente
 
-> **Estado:** 🔲 redactado (revisado 2026-12-27: D-3 revisada, V3 elegida y lote con concurrencia acotada; pendiente PASO 1 banco V0 vs V3 → parada 1)
+> **Estado:** 🟡 en curso (2026-12-28): PASO 1, tramo (a) de §7.3 hecho en la rama `issue_d-13`, commit `761ae8a` (función SQL + grants en `schema.sql:640-795`, puerto y método RPC; evidencia en §13.2). **A la espera de que el responsable aplique la función en Supabase y lo confirme**; después, tramo (b): banco V0 vs V3 → parada 1
 > **Rama:** este .md vive en `main`; esta revisión entra por la PR #180 (`docs/d-13-funcion-sql`, solo documentación). Implementar en rama nueva `issue_d-13` desde `main` tras mergear esa PR; el implementador contrasta §2 con el árbol vivo antes de tocar y, si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio.
 > **Numeración:** d-13. NO consume d-11 (reservado en d-10 §12 para limpieza de componentes
 > huérfanos) ni d-12/d-12-v2 (vista Documentos, ya implementada en `main`). Comprobado el
@@ -800,7 +800,8 @@ ejecutado, y frenar (no marcar PASO 2). Tras D-5, completar el PASO 2 con eviden
 (pytest, lint/test/build, checklist §7.2). Sin implementar: 🔲 redactado el 2026-12-15;
 revisado el 2026-12-27. -->
 
-**Estado:** 🔲 pendiente PASO 1 (banco V0 vs V3). Sin implementación.
+**Estado:** 🟡 PASO 1, tramo (a) hecho (función SQL y método RPC); función **sin aplicar** en
+Supabase. Pendiente el tramo (b): banco V0 vs V3. PASO 2 sin empezar.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -810,7 +811,40 @@ Contraste 2026-12-27 (esta revisión): el backend de resultados y `schema.sql` n
 desde el 2026-12-15; en frontend, `history/` y `generationExport.ts` sí (d-15, d-16, d-20),
 por lo que las refs de §2.1/§2.2 se recotearon. Sin otras diferencias.
 
-### 13.2 PASO 1 — tabla del banco (pendiente)
+Contraste 2026-12-28 (antes del tramo (a), sobre `58ab92d`): backend de resultados y
+`schema.sql` coinciden con §2. Al insertar la función, los `revoke`/`grant` que §2.5, §5.1, §6
+y §11 citan en `schema.sql:640-651` pasan a `:797-810`.
+
+### 13.2 PASO 1 — tramo (a) hecho; tabla del banco pendiente
+
+**Tramo (a), 2026-12-28, commit `761ae8a`:**
+
+- `backend/supabase/schema.sql:640-795`: `public.export_generation_results(uuid) returns jsonb`
+  (`language sql`, `stable`, `set search_path = public`, solo SELECT); `revoke` en `:803` y
+  `grant` en `:810`. Usa `jsonb_build_object`/`jsonb_agg` porque el retorno es `jsonb`.
+- `repositories/results.py` (puerto) y `repositories/supabase_results.py` (1 llamada
+  `client.rpc`): `export_generation_results(generation_id) -> dict | None`, sin mapear a
+  Pydantic. El fake `InMemoryResultsRepository` aún no lo implementa: hará falta para los tests
+  del endpoint (PASO 2) y `in_memory.py` no figura en §6.
+- **Orden donde V0 no lo define:** `requirement_ids` de HU, `user_story_ids` de RF y
+  `unassigned_requirement_ids` salen de V0 sin `ORDER BY`; la función los ordena por código. El
+  banco debe comparar esas tres listas como conjuntos; el resto, con orden exacto.
+
+**Verificación local** (PGlite, PostgreSQL 19 embebido, con `schema.sql` completo; no se tocó
+Supabase ni se midió V0, así que no sustituye al banco):
+
+- Datos sintéticos sembrados con las RPC `persist_*`, tamaños S, M y L: salida idéntica, en
+  campos, nulos y orden, a un cálculo independiente hecho desde las filas de las tablas.
+- `generation_id` inexistente → `null`; generación sin artefactos → cuatro claves vacías.
+- `anon` y `authenticated` → `permission denied`; `service_role` la ejecuta. Falta repetirlo en
+  la Supabase del proyecto una vez aplicada.
+- Método RPC con el cliente `supabase` real contra un servidor HTTP local: 1 petición por
+  exportación, `null` → `None`, y la salida S valida contra los esquemas de `schemas/results.py`.
+- `pytest` (suite por defecto): 981 pasan y 8 fallan, todos en `tests/test_llm_clients.py`. Los
+  mismos 8 fallan en `main` (`58ab92d`) en ese entorno, que tiene `anthropic` 0.125.0 en vez
+  del `>=2.23.0` de `requirements.txt`.
+
+**Tabla del banco (tramo (b), pendiente):**
 
 <!-- Columnas mínimas: Variante | Tamaño | Peticiones SPA→backend | Llamadas PostgREST |
 Bytes Supabase→backend | Bytes backend→cliente | p50/p95 ms | Correctitud vs V0 | Notas.
