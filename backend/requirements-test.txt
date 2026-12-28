@@ -1,6 +1,6 @@
 # Dependencias solo de test (pytest y utilidades de validación).
 # Las incluyen requirements.txt (local/experimento) y requirements-ci.txt (CI de GitHub Actions).
-pytest>=8.2
+pytest>=9.2.0
 pytest-asyncio>=1.5.0
 pytest-cov>=7.1.0
 pyyaml>=6.0.4
