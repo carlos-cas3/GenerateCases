@@ -26,9 +26,10 @@
 > la verificación de estados de §5.6, obligatoria —; si algo no coincide, lo anota en §13 y lo
 > consulta, no lo corrige en silencio. Sin sistema de fases (convención del frontend,
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
-> **Decisiones (2026-12-27):** D-1..D-3 fijadas por #97; D-4 (quitar «En espera» del filtro
-> «Estado»), D-5 (omitir activas en «Eliminar todo») y D-6 (sondeo de la fila activa) confirmadas
-> en chat; O-1 (acciones por fila activa) abierta con recomendación en §8.
+> **Decisiones (2026-12-27):** D-1..D-3 fijadas por #97; D-4 (quitar «En espera» del filtro),
+> D-5 (omitir activas en «Eliminar todo»), D-6 (sondeo de la fila activa) y D-7 (acciones de
+> fila como en el Historial: cancelar disponible, eliminar bloqueado) confirmadas en chat; sin
+> decisiones abiertas.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -54,11 +55,13 @@ En «Resultados» (`/results`, `HistoryPage`), sobre la tabla «Generaciones»:
    (§5.6) y se retira «En espera» de las opciones de filtro de las dos listas de generaciones
    (confirmado por el responsable el 2026-12-27: en las etapas «En espera» sí ocurre; en los
    filtros de las listas de generaciones no).
-5. **Acciones coherentes con filas activas a la vista (O-1; D-5).** En Resultados, «Ver
-   resultados» y «Eliminar» sobre una fila activa hoy abren la ficha con «Aún no hay
-   resultados…» y devuelven un 409 al borrar; se recomienda deshabilitar las dos acciones con
-   motivo (O-1), como ya hace el Historial de generaciones. «Eliminar todo» omite las activas
-   e informa cuántas omitió (D-5, confirmado).
+5. **Acciones de fila como en el Historial de generaciones (D-5, D-7).** En Resultados se
+   añade «Cancelar generación» para filas activas (mismo diálogo compartido y «Cancelando…»),
+   «Eliminar» queda deshabilitado mientras la fila esté activa (hoy llama al DELETE y devuelve
+   409), «Ver resultados» sigue disponible como «Ver pipeline» en el Historial (abre la ficha,
+   que en una activa avisa que el seguimiento está en Generación) y «Eliminar todo» omite las
+   activas e informa cuántas omitió. «Descargar» no se toca: queda pendiente de evaluar en otra
+   issue (#27).
 
 No cambia el resto de las vistas (Generación, Historial de generaciones, Documentos, Ajustes)
 ni la ficha de Trazabilidad (`/results/:id` sigue sin abrir generaciones activas).
@@ -135,6 +138,10 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
   «Eliminar» deshabilitada con motivo (`GenerationListCard.tsx:121-127,335,379-380`) y
   «Eliminar todo» las omite y lo informa (`GenerationsPage.tsx:155-158`;
   `GenerationListCard.tsx:130-134,244-245`; `BulkActions.tsx:20-22,76-77`).
+- El Historial de generaciones ofrece además «Cancelar» en la fila activa (`CancelAction`,
+  `GenerationListCard.tsx:84-118`), que abre `ConfirmCancelGenerationDialog`
+  (`ConfirmCancelGenerationDialog.tsx:22-30,111-144`), el mismo que usa la vista de ejecución;
+  Resultados no tiene hoy esa acción.
 - Mientras las activas no se veían arriba esto apenas se notaba; con D-1 quedan a la vista y
   seleccionables.
 
@@ -171,8 +178,9 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
 4. Con una activa, cada ciclo de 2 s hace **1** petición de datos (no la lista completa de 100).
 5. El filtro «Estado» ya no ofrece «En espera» en Resultados ni en Historial de generaciones
    (D-4); el resto de opciones no cambia.
-6. Las filas activas muestran «Ver resultados» y «Eliminar» deshabilitados con su motivo (si se
-   confirma O-1); «Eliminar todo» omite las activas e informa cuántas omitió (D-5).
+6. Las filas activas ofrecen «Cancelar generación» (como el Historial de generaciones) y
+   tienen «Eliminar» deshabilitado con su motivo; «Ver resultados» sigue disponible; «Eliminar
+   todo» omite las activas e informa cuántas omitió (D-5, D-7).
 7. La verificación de estados de §5.6 queda anotada en §13.1 con la corrida que la respalda.
 8. `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
    `npm run perf:check` en verde; cobertura de los umbrales de `vitest.config.ts`; presupuesto
@@ -186,14 +194,21 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
   mecanismo D-6).
 - `frontend/src/features/history/utils/historyQuery.ts`: partición estable de filas activas
   primero en `sortRecords` (D-1).
-- `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx`: acciones por fila
-  deshabilitadas para activas (O-1) y `BulkActions` con el motivo/hint de lote (D-5).
+- `frontend/src/features/history/types.ts` y `history/utils/executionDetail.ts`: `cancelledAt`
+  en `ExecutionRecord` y su mapeo en `toExecutionRecord` (D-7).
+- `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx`: acción «Cancelar
+  generación» en filas activas (D-7), «Eliminar» deshabilitado en activas con motivo,
+  subtítulo «Cancelando…» en la celda Estado y `BulkActions` con el motivo/hint de lote (D-5).
 - `frontend/src/features/history/pages/HistoryPage.tsx`: «Eliminar todo» omite activas y lo
-  informa (D-5).
+  informa (D-5); estado de cancelación y `ConfirmCancelGenerationDialog` con aviso y `reload()`
+  (D-7).
 - `frontend/src/shared/components/statusConfig.ts`: `STATUS_FILTER_OPTIONS` sin `pending`
   (D-4).
-- `frontend/src/features/generation/index.ts`: exportar `isActiveStatus` y `POLL_INTERVAL_MS`
-  si se reutilizan desde history.
+- `frontend/src/features/generation/index.ts`: exportar `isActiveStatus`, `POLL_INTERVAL_MS`,
+  `ConfirmCancelGenerationDialog` y `CancelOutcome` (precedente: `stageDetail`).
+- `frontend/src/features/generation/components/ConfirmCancelGenerationDialog.tsx`: ampliar la
+  prop `generation` a `Pick<Generation, "id" | "documentName"> | null` (D-7); sin cambios de
+  comportamiento.
 - Tests de §7.1 y este `.md`.
 
 **Fuera**
@@ -273,30 +288,46 @@ generación: se retira (D-4). El chip «En espera» (etapas y el instante `queue
   espera» sigue existiendo para etapas y para `queued`.
 - Sin migración de estado: los filtros arrancan en `DEFAULT_FILTERS` (`status: 'all'`).
 
-### 5.5 Acciones con filas activas (O-1; D-5)
+### 5.5 Acciones de fila con generaciones activas (D-5, D-7)
 
-- **Lote (D-5, confirmado por el responsable el 2026-12-27):** «Eliminar todo»
-  (`ExecutionHistoryTableCard.tsx:272-279`; `HistoryPage.tsx:107-111`) calcula las
-  seleccionadas terminadas, omite las activas y lo informa (aviso y hint), con el patrón de
-  `GenerationsPage.tsx:155-158` y `GenerationListCard.tsx:130-134,244-245`
-  (`BulkActions`: `deleteBlockedReason`, `deleteHint`, `BulkActions.tsx:20-22,76-77`); si
-  todas las seleccionadas están activas, el botón queda deshabilitado con motivo. La
-  selección y el checkbox de cabecera siguen abarcando las activas.
-- **Por fila (O-1, recomendado):** «Ver resultados» y «Eliminar» deshabilitados si la fila
-  está activa, con motivo visible en el tooltip («Disponible cuando la generación termine» y
-  «Solo disponible cuando la generación ha terminado»), conservando el bloqueo por selección
-  múltiple (`ExecutionHistoryTableCard.tsx:204-212,226-236`; `RowActionButton` acepta
-  `disabledReason`, `RowActionButton.tsx:7-19,22-38`).
-  - Comportamiento actual (probado por el responsable el 2026-12-27 con una generación
-    grande): «Ver resultados» abre la ficha con «Aún no hay resultados. El seguimiento en
-    vivo está en la vista de Generación.» (`TraceabilityPage.tsx:102-106`) y «Eliminar»
-    llama al `DELETE` y recibe 409 «La generación sigue en curso y no se puede eliminar»
-    (`HistoryPage.tsx:20-26`). Ese 409 es la regla del backend (`DELETE /generations/{id}`
-    solo en estados finales, `repositories/generations.py:103-105`) y no se cambia.
-  - Alternativa si el responsable prefiere dejar las acciones como hoy: no deshabilitarlas;
-    el 409 y el aviso de la ficha son el único aviso (queda incoherente con los conteos que
-    la tabla ya mostrará).
-- «Descargar» no cambia (sigue simulada, #27; su comportamiento es de otro issue).
+Criterio: la fila de Resultados se comporta como la del Historial de generaciones
+(`GenerationListCard.tsx:84-118,330-390`). El responsable lo confirmó el 2026-12-27:
+«debería ser como en la tabla de acciones del de generations… que ahí se pueda cancelar y
+aparezca la opción y mientras está ejecutándose la de borrar quede inactiva»; «Descargar» no
+se toca (pendiente, #27).
+
+- **Cancelar (D-7, nuevo en Resultados):** acción por fila «Cancelar generación»
+  (`ExecutionHistoryTableCard.tsx:198-239`), habilitada solo si la fila está activa y sin
+  cancelación pedida; deshabilitada con motivo si no está activa («Solo disponible mientras la
+  generación está en curso»), si ya se pidió («Cancelando…») o con selección múltiple
+  («Disponible solo con una generación a la vez»), como `CancelAction`
+  (`GenerationListCard.tsx:84-118`). Al pulsarla se abre `ConfirmCancelGenerationDialog`
+  (`ConfirmCancelGenerationDialog.tsx:22-30,111-144`) con `onSettled` → aviso (éxito, o «La
+  generación ya no está en curso.» si el backend responde 404/`GENERATION_NOT_ACTIVE`) y
+  `reload()` de la lista (que ya sondea mientras haya activas, D-6); en la celda «Estado»,
+  subtítulo «Cancelando…» si hay `cancelledAt` y sigue activa (`GenerationListCard.tsx:156-169`).
+  Para eso: `ExecutionRecord` gana `cancelledAt: string | null` (mapeado en `toExecutionRecord`,
+  `executionDetail.ts:5-18`) y la prop `generation` del diálogo pasa a
+  `Pick<Generation, "id" | "documentName"> | null` (hoy pide `Generation`; `ExecutionRecord`
+  ya tiene `id` y `documentName`, `history/types.ts:3-19`).
+- **Eliminar (D-7):** deshabilitado en fila activa con motivo «Solo disponible cuando la
+  generación ha terminado» (como `GenerationListCard.tsx:121-127,335,379-380`). Hoy no mira el
+  estado y llama al `DELETE` → 409 «La generación sigue en curso y no se puede eliminar»
+  (`HistoryPage.tsx:20-26`); ese 409 es la regla del backend (`DELETE /generations/{id}` solo
+  en estados finales, `repositories/generations.py:103-105`) y no se cambia.
+- **Ver resultados (D-7):** sigue habilitado, como «Ver pipeline» en el Historial
+  (`GenerationListCard.tsx:338-346`). En una activa abre la ficha con «Aún no hay resultados.
+  El seguimiento en vivo está en la vista de Generación.» (`TraceabilityPage.tsx:102-106`),
+  que no se cambia aquí (parciales en la ficha → §12).
+- **Lote (D-5):** «Eliminar todo» (`ExecutionHistoryTableCard.tsx:272-279`;
+  `HistoryPage.tsx:107-111`) calcula las seleccionadas terminadas, omite las activas y lo
+  informa (aviso y hint), con el patrón de `GenerationsPage.tsx:155-158` y
+  `GenerationListCard.tsx:130-134,244-245` (`BulkActions`: `deleteBlockedReason`,
+  `deleteHint`, `BulkActions.tsx:20-22,76-77`); si todas las seleccionadas están activas, el
+  botón queda deshabilitado con motivo. La selección y el checkbox de cabecera siguen
+  abarcando las activas.
+- **Descargar:** no se toca (hoy simulada); su comportamiento se evaluará en otra issue
+  (#27).
 
 ### 5.6 Verificación de estados (obligatoria antes de tocar código)
 
@@ -318,9 +349,10 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
 7. Una fallida (`PIPELINE_STUB_FAIL_AT_STAGE=p2`) muestra «Fallida»; tras F12-03, sus conteos
    persistidos (HU de P1) en vez de «—».
 8. Anotar cualquier discrepancia (estado que no aparece, etiqueta rara, filtro sin efecto).
-9. Con una activa, anotar qué acciones ofrece hoy cada vista antes del cambio: en Resultados,
-   «Ver resultados» y «Eliminar» habilitados (no miran el estado); en el Historial de
-   generaciones, «Eliminar» deshabilitado con motivo y «Eliminar todo» omite las activas.
+9. Con una activa, anotar qué acciones ofrece hoy cada vista antes del cambio (en Resultados,
+   «Ver resultados» y «Eliminar» habilitados; en el Historial de generaciones, «Cancelar»
+   disponible y «Eliminar» deshabilitado con motivo) y comprobar después que Resultados se
+   comporta como el Historial (D-7).
 
 ### 5.7 Decisiones fijadas
 
@@ -332,6 +364,7 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
 | D-4 | Se retira la opción «En espera» del filtro «Estado» de las dos listas de generaciones (`STATUS_FILTER_OPTIONS`); el chip «En espera» de las etapas y del instante `queued` se conserva. | Confirmada por el responsable (2026-12-27, chat) |
 | D-5 | En Resultados, «Eliminar todo» omite las generaciones activas y lo informa (como en el Historial de generaciones); la selección y el checkbox siguen abarcando las activas. | Confirmada por el responsable (2026-12-27, chat) |
 | D-6 | Sondeo ligero en Resultados: cada 2 s se pide solo la generación activa (`GET /generations/{id}`) y se actualiza su fila; al terminar se recarga la lista completa una vez; sin activas, cero peticiones. | Confirmada por el responsable (2026-12-27, chat) |
+| D-7 | En Resultados, las acciones de fila siguen el criterio del Historial de generaciones: se añade «Cancelar generación» para filas activas (mismo diálogo compartido, con «Cancelando…»); «Eliminar» queda deshabilitado mientras la fila esté activa; «Ver resultados» sigue disponible; «Descargar» no se toca (pendiente, #27). | Confirmada por el responsable (2026-12-27, chat) |
 
 ## 6. Archivos que cambian
 
@@ -339,17 +372,20 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
 |---|---|---|
 | 1 | `frontend/src/features/history/hooks/useExecutions.ts` | Sondeo de filas activas (D-2; mecanismo D-6) con `getGeneration` + `mutate`, recarga completa al cerrar; sin activas, sin sondeo; `remove` igual |
 | 2 | `frontend/src/features/history/utils/historyQuery.ts` | `sortRecords`: partición estable activas primero (D-1) al final de `:51-121` |
-| 3 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Acciones por fila deshabilitadas para activas con motivo (O-1); props de lote con motivo/hint (D-5) |
-| 4 | `frontend/src/features/history/pages/HistoryPage.tsx` | «Eliminar todo» omite activas e informa (D-5); `deleteTargets` solo con terminadas |
-| 5 | `frontend/src/shared/components/statusConfig.ts` | `STATUS_FILTER_OPTIONS` sin `pending` (D-4); `STATUS_CONFIG`/`STATUS_LABEL` intactos |
-| 6 | `frontend/src/features/generation/index.ts` | Exportar `isActiveStatus` y `POLL_INTERVAL_MS` si resultan necesarios (precedente `stageDetail`) |
-| 7 | `frontend/src/features/history/utils/historyQuery.test.ts` | Casos nuevos de partición (activas arriba, orden interno, con búsqueda); actualizar expectativas de `:103-110` si aplica |
-| 8 | `frontend/src/features/history/hooks/useExecutions.test.ts` | Sondeo: con activas consulta cada 2 s; sin activas no consulta; actualiza la fila; recarga al terminar; fallo transitorio no cambia el estado |
-| 9 | `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` | Acciones deshabilitadas con motivo en activa; hint/motivo de lote; resto sin cambios |
-| 10 | `frontend/src/features/history/pages/HistoryPage.test.tsx` | «Eliminar todo» con activas seleccionadas omite activas y avisa; el select «Estado» no ofrece «En espera» (D-4) |
-| 11 | `frontend/src/features/history/components/ExecutionFiltersCard.test.tsx` | (D-4) opciones sin «En espera»; elegir «En ejecución» sigue filtrando |
-| 12 | `frontend/src/features/generation/pages/GenerationsPage.test.tsx` | (D-4) el select «Estado» no ofrece «En espera» (filtro compartido) |
-| 13 | `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` | Este issue (cabecera 🟡, §10, §13 al implementar) |
+| 3 | `frontend/src/features/history/types.ts`, `frontend/src/features/history/utils/executionDetail.ts` | `ExecutionRecord.cancelledAt: string \| null` y su mapeo en `toExecutionRecord` (`generation.cancelledAt ?? null`) para «Cancelando…» y el bloqueo de acciones (D-7) |
+| 4 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Acción «Cancelar generación» en filas activas (D-7); «Eliminar» deshabilitado con motivo en activas (D-7); subtítulo «Cancelando…» en la celda Estado; props de lote con motivo/hint (D-5) |
+| 5 | `frontend/src/features/history/pages/HistoryPage.tsx` | «Eliminar todo» omite activas e informa (D-5); estado de cancelación (`cancelTarget`/`cancelOpen`) y `ConfirmCancelGenerationDialog` con aviso y `reload()` (D-7) |
+| 6 | `frontend/src/shared/components/statusConfig.ts` | `STATUS_FILTER_OPTIONS` sin `pending` (D-4); `STATUS_CONFIG`/`STATUS_LABEL` intactos |
+| 7 | `frontend/src/features/generation/index.ts` | Exportar `isActiveStatus`, `POLL_INTERVAL_MS`, `ConfirmCancelGenerationDialog` y `CancelOutcome` (precedente `stageDetail`) |
+| 8 | `frontend/src/features/generation/components/ConfirmCancelGenerationDialog.tsx` | Prop `generation: Pick<Generation, "id" \| "documentName"> \| null` para aceptar también `ExecutionRecord` (ya los tiene); comportamiento intacto |
+| 9 | `frontend/src/features/history/utils/historyQuery.test.ts` | Casos nuevos de partición (activas arriba, orden interno, con búsqueda); actualizar expectativas de `:103-110` si aplica |
+| 10 | `frontend/src/features/history/hooks/useExecutions.test.ts` | Sondeo: con activas consulta cada 2 s; sin activas no consulta; actualiza la fila; recarga al terminar; fallo transitorio no cambia el estado |
+| 11 | `frontend/src/features/history/utils/executionDetail.test.ts` | `cancelledAt` mapeado; `null` si el backend no lo trae |
+| 12 | `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` | Fila activa: «Cancelar» habilitado, «Cancelando…» deshabilitado con motivo, «Eliminar» deshabilitado con motivo, «Ver resultados» habilitado; hint/motivo de lote |
+| 13 | `frontend/src/features/history/pages/HistoryPage.test.tsx` | Flujo de cancelación (diálogo, éxito, «ya no está en curso», error, recarga); «Eliminar todo» con activas; select sin «En espera» (D-4) |
+| 14 | `frontend/src/features/history/components/ExecutionFiltersCard.test.tsx` | (D-4) opciones sin «En espera»; elegir «En ejecución» sigue filtrando |
+| 15 | `frontend/src/features/generation/pages/GenerationsPage.test.tsx` | (D-4) el select «Estado» no ofrece «En espera» (filtro compartido) |
+| 16 | `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` | Este issue (cabecera 🟡, §10, §13 al implementar) |
 
 **No se toca**
 
@@ -364,6 +400,7 @@ Con backend local (`PIPELINE_STAGES=stub` y `PIPELINE_STUB_DELAY_*`, o real) y e
   consultar).
 - `frontend/src/features/history/services/historyService.ts`: no cambia (D-6 usa
   `generationService.getGeneration`, que ya existe).
+- La descarga de Resultados (sigue simulada, #27): «Descargar» no cambia de comportamiento.
 - `package.json`/`package-lock.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`.
 - Documentos de otros issues (`frontend/docs/issues/*.md`).
 
@@ -394,13 +431,22 @@ Casos que deben cubrir los tests nuevos o ampliados (nombres orientativos):
   activas no hay llamadas extra; al llegar a estado final se llama una vez a `listExecutions`
   (recarga) y el sondeo se detiene; un error de red transitorio conserva la fila y reintenta;
   `remove()` sigue funcionando.
-- `ExecutionHistoryTableCard.test.tsx`: fila activa ⇒ «Ver resultados» y «Eliminar»
-  deshabilitados con su motivo (`toHaveAttribute('aria-disabled'…)` o tooltip), el resto de
-  acciones igual; `BulkActions` con motivo/hint cuando hay activas seleccionadas; las filas
-  inactivas se comportan como hoy.
+- `ExecutionHistoryTableCard.test.tsx`: fila activa ⇒ «Cancelar generación» habilitado,
+  «Eliminar» deshabilitado con su motivo y «Ver resultados» habilitado; cancelación pedida
+  (`cancelledAt` + activa) ⇒ «Cancelar» deshabilitado con motivo «Cancelando…» y subtítulo
+  «Cancelando…» en Estado; con selección múltiple ⇒ «Cancelar» y «Ver resultados»
+  deshabilitados; fila terminada ⇒ «Cancelar» deshabilitado con motivo; `BulkActions` con
+  motivo/hint cuando hay activas seleccionadas; las filas inactivas se comportan como hoy.
 - `HistoryPage.test.tsx`: «Eliminar todo» con activas + terminadas seleccionadas llama a
   `deleteExecutions` solo con las terminadas e informa cuántas omitió; si todas son activas,
-  el botón queda deshabilitado con motivo.
+  el botón queda deshabilitado con motivo; flujo de cancelación: pulsar «Cancelar» abre
+  `ConfirmCancelGenerationDialog` con el nombre del documento, confirmar llama a
+  `generationService.cancelGeneration(id)`, muestra el aviso de éxito y recarga la lista; si
+  el backend responde 404/`GENERATION_NOT_ACTIVE`, aviso «La generación ya no está en curso.»;
+  si falla, el diálogo queda con el error (patrón de `GenerationsPage`,
+  `GenerationsPage.test.tsx:289-342`).
+- `executionDetail.test.ts`: `toExecutionRecord` mapea `cancelledAt` y deja `null` si la
+  generación no lo trae.
 - `ExecutionFiltersCard.test.tsx` y `GenerationsPage.test.tsx` (D-4): las opciones del select
   «Estado» son Todas, En ejecución, Completadas, Fallidas, Canceladas (sin «En espera»);
   elegir «En ejecución» filtra igual.
@@ -421,13 +467,14 @@ Backend local de la rama `issue_f12-03` (stub o real) y SPA (`npm run dev`):
 4. Ordenar por «Documento» y por «Duración»: la activa sigue primera; el resto sigue el orden
    pedido. Filtrar por «En ejecución»: solo la activa. El filtro «Estado» ya no ofrece «En
    espera» (en Resultados y en Historial de generaciones).
-5. Seleccionar una activa: «Ver resultados» y «Eliminar» aparecen deshabilitados con su
-   motivo; «Eliminar todo» con activas + terminadas borra solo las terminadas y el aviso dice
-   cuántas activas se omitieron; si solo hay activas seleccionadas, queda deshabilitado con
-   motivo.
-6. Cancelar una generación activa mientras se ve Resultados: la fila pasa a «Cancelada» (con
-   el aviso de cancelación en Generación) tras el siguiente ciclo; una fallida muestra
-   «Fallida» y, con F12-03, sus conteos persistidos.
+5. Con una activa en Resultados: «Cancelar generación» habilitado, «Eliminar» deshabilitado
+   con su motivo y «Ver resultados» habilitado (abre la ficha con el aviso); «Eliminar todo»
+   con activas + terminadas borra solo las terminadas y el aviso dice cuántas activas se
+   omitieron; si solo hay activas seleccionadas, queda deshabilitado con motivo.
+6. Pulsar «Cancelar generación» en Resultados: se abre el diálogo compartido con el nombre
+   del documento; al confirmar sale el aviso, la fila muestra «Cancelando…» (y «Cancelar»
+   deshabilitado) y tras el siguiente ciclo pasa a «Cancelada» y deja de sondearse. Una
+   fallida muestra «Fallida» y, con F12-03, sus conteos persistidos.
 7. Cerrar y volver a abrir la vista con caché: se ve la última lista conocida y se revalida;
    los filtros y el orden elegidos siguen como hoy.
 8. Comandos de §7.1 en verde; anotar el tamaño de la carga inicial (perf:check).
@@ -448,20 +495,14 @@ Backend local de la rama `issue_f12-03` (stub o real) y SPA (`npm run dev`):
 
 Línea de handoff: «Revisa
 `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` e impleméntalo según su
-tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-6 (y la O-1 si la
-confirma). Parte de `issue_f12-03` (ya implementada, sin esperar su merge),
+tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-7. Parte de `issue_f12-03` (ya implementada, sin esperar su merge),
 haz primero la verificación de estados de §5.6 y anótala en §13.1; al terminar actualiza el
 issue en sitio (cabecera a 🟡, checklist §10, §13 con el output real de los comandos y del
 checklist manual) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-Queda una sola decisión abierta (O-1); su recomendación es implementable tal cual si el
-responsable no dice lo contrario (se anota en §13.1 al implementar):
-
-| O | Decisión | Recomendación | Alternativa |
-|---|---|---|---|
-| O-1 | Acciones «Ver resultados» y «Eliminar» sobre una fila activa de Resultados. Hoy no miran el estado: «Ver resultados» abre la ficha con «Aún no hay resultados. El seguimiento en vivo está en la vista de Generación.» y «Eliminar» llama al `DELETE` y recibe 409 «La generación sigue en curso y no se puede eliminar» (regla del backend; no se cambia). En el Historial de generaciones «Eliminar» ya está bloqueado con motivo | deshabilitarlas con motivo («Disponible cuando la generación termine» / «Solo disponible cuando la generación ha terminado») | dejarlas como hoy (la ficha avisa; el borrado da 409) |
+Sin decisiones abiertas: D-1..D-7 están fijadas en §5.7.
 
 ## 9. Riesgos
 
@@ -475,6 +516,10 @@ responsable no dice lo contrario (se anota en §13.1 al implementar):
   solapados; reutilizar la pausa en pestaña oculta de `useAsyncData` o replicarla.
 - **Carrera con eliminar:** el sondeo puede traer una fila que el usuario acaba de borrar; al
   sustituir por id, no resucitar filas (filtrar contra la lista actual o no añadir ids nuevos).
+- **Cancelación duplicada:** reutilizar `ConfirmCancelGenerationDialog` y el patrón de
+  `CancelAction` (D-7); no duplicar el diálogo ni sus textos. El diálogo hoy tipa
+  `generation: Generation`; ampliar a `Pick<Generation, "id" | "documentName">` en vez de
+  fabricar un `Generation` falso en Resultados.
 - **Caché entre vistas:** `useAsyncData` guarda la última lista (`cacheKey: "executions"`,
   `useExecutions.ts:31`); al volver a Resultados se muestra lo último y se revalida. No romper
   eso.
@@ -498,8 +543,8 @@ responsable no dice lo contrario (se anota en §13.1 al implementar):
 - [ ] Los conteos HU/RF/CP de la fila activa suben con el `summary` de F12-03; nada se calcula
       desde las etapas en el frontend (D-3).
 - [ ] Verificación de estados §5.6 corrida y anotada en §13.1.
-- [ ] O-1 aplicada según lo confirmado por el responsable (por defecto, la recomendación de
-      §8), con sus tests; D-5 y D-6 cubiertas por los tests de tabla y de hook.
+- [ ] D-5, D-6 y D-7 cubiertas por sus tests (lote, sondeo y acciones por fila — cancelar,
+      eliminar bloqueado, ver habilitado) y comprobadas en la checklist manual.
 - [ ] Tests de §7.1 actualizados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
 - [ ] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas.
@@ -516,7 +561,8 @@ responsable no dice lo contrario (se anota en §13.1 al implementar):
 | Tabla | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx:66,82-148,198-239,241-265,272-279,312-323,328-343` |
 | Filtros y estados | `frontend/src/features/history/components/ExecutionFiltersCard.tsx:69-82` · `shared/components/statusConfig.ts:12-18,21-24,27-33,36-43` · `generation/services/generationMappers.ts:16-22,33-34,131-136` |
 | Regla «una a la vez» y polling existente | `generation/pages/GenerationPage.tsx:48-50,69-83,112` · `generation/hooks/useRecentExecutions.ts:10-24` · `generation/hooks/useExecutionProgress.ts:9-12,36` |
-| Historial de generaciones (patrón/precedente) | `generation/pages/GenerationsPage.tsx:155-158,229-244,312` · `generation/components/GenerationListCard.tsx:121-134,164,244-245,335,379-380` · `generation/utils/generationListQuery.ts:22-36` |
+| Historial de generaciones (patrón/precedente) | `generation/pages/GenerationsPage.tsx:155-158,229-244,312` · `generation/components/GenerationListCard.tsx:84-118,121-134,156-169,244-245,335,379-380` · `generation/utils/generationListQuery.ts:22-36` |
+| Cancelación reutilizable (D-7) | `generation/components/ConfirmCancelGenerationDialog.tsx:17-30,44-104,111-144` · `generation/pages/GenerationsPage.tsx:136-139,279-316` · `generation/pages/ExecutionPage.tsx:27-28,491` · `history/types.ts:3-19` · `history/utils/executionDetail.ts:5-18` |
 | Ficha de Trazabilidad (no se toca) | `frontend/src/features/history/pages/TraceabilityPage.tsx:41-42,102-106,108-121` |
 | Backend (solo lectura) | `services/pipeline_runs.py:102-130,164-179,204-214` · `services/generations.py:46-82,173-188` · `services/results.py:22-35` · `repositories/supabase_generations.py:106-141` · `repositories/in_memory.py:153` · `docs/openapi.yaml:1318-1320,1347-1350` |
 | Tests de la vista | `history/utils/historyQuery.test.ts:103-110` · `history/hooks/useExecutions.test.ts:32-90` · `history/components/ExecutionHistoryTableCard.test.tsx:131-190,249-300` · `history/pages/HistoryPage.test.tsx:109-486` · `history/components/ExecutionFiltersCard.test.tsx:38-85` · `generation/pages/GenerationsPage.test.tsx:70-165` |
@@ -531,7 +577,8 @@ responsable no dice lo contrario (se anota en §13.1 al implementar):
 - Sondeo del Historial de generaciones (hoy «Actualizar»; d-01-v2 decidió no duplicar el
   sondeo de la vista de ejecución).
 - Conteos intra-etapa de P2 y P6 (requiere cambiar la persistencia al vuelo; D-F7-2/D-F7-7).
-- Descarga real de Resultados (issue #27).
+- Descarga de Resultados: hoy simulada; el comportamiento de «Descargar» se evaluará y
+  redactará en otra issue (pedido del responsable, 2026-12-27; ver #27).
 - Estado `queued` real con cola de trabajos (semillero de Fase 1 §8: «cola de trabajos con
   worker dedicado»): si llega, la opción «En espera» del filtro vuelve.
 
