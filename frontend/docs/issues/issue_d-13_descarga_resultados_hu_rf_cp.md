@@ -1,7 +1,7 @@
 # Issue d-13 — Descarga de HU, RF, CP y clústeres en Resultados: función SQL de lectura (RPC) y exportación en cliente
 
 > **Estado:** 🔲 redactado (revisado 2026-12-27: D-3 revisada, V3 elegida y lote con concurrencia acotada; pendiente PASO 1 banco V0 vs V3 → parada 1)
-> **Rama:** este .md vive en `main`; esta revisión entra por PR de solo documentación (`docs/d-13-funcion-sql`). Implementar en rama nueva `issue_d-13` desde `main` tras mergear esa PR; el implementador contrasta §2 con el árbol vivo antes de tocar y, si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio.
+> **Rama:** este .md vive en `main`; esta revisión entra por la PR #180 (`docs/d-13-funcion-sql`, solo documentación). Implementar en rama nueva `issue_d-13` desde `main` tras mergear esa PR; el implementador contrasta §2 con el árbol vivo antes de tocar y, si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio.
 > **Numeración:** d-13. NO consume d-11 (reservado en d-10 §12 para limpieza de componentes
 > huérfanos) ni d-12/d-12-v2 (vista Documentos, ya implementada en `main`). Comprobado el
 > 2026-12-15 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
