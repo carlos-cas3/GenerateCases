@@ -345,6 +345,10 @@ esperar la revisión del primero (misma mecánica que F12-02 → d-21).
    desde `main`: el `summary` por etapa aún no está mergeado) e implementar d-23 contra el
    backend de esa rama (levantado desde `issue_f12-03`, sin mock del summary); actualizar
    `issue_d-23_resultados_generacion_en_curso.md` a 🟡 con evidencia y dejar también la rama.
+   Antes de implementar d-23, d-30 (refresco manual compartido,
+   `frontend/docs/issues/issue_d-30_refresco_manual_compartido.md`) debe estar implementado y
+   mergeado en `main`; si `issue_f12-03` se creó antes, mergear `main` en ella para traer
+   `useManualRefresh` y `RefreshButton` (d-23 §7.3).
 3. **Dos PRs:** el de F12-03 apunta a `main`; el de d-23 se abre contra `issue_f12-03` (o se
    rebasa sobre `main` cuando F12-03 se mergee). El responsable revisa y mergea F12-03 primero.
    `git show --stat` de cada rama acotado a su issue: la de d-23 no toca backend; la de F12-03
@@ -358,7 +362,8 @@ Handoff backend: «Revisa
 según su tabla §5 y las pruebas §6; actualiza el issue en sitio a 🟡 con la evidencia y deja la
 rama `issue_f12-03` para revisión. No esperes el merge: continúa con
 `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` en `issue_d-23` desde
-`issue_f12-03` y deja también esa rama para revisión.»
+`issue_f12-03` (con `main` mergeado si d-30 ya está en `main`) y deja también esa rama para
+revisión.»
 
 ## 7. Decisiones (cerradas)
 
