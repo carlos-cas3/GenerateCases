@@ -8,7 +8,7 @@ import { isApiError } from "@/shared/api";
 import { delay } from "@/shared/utils/delay";
 import { buildMockDownload } from "../mocks/downloadMocks";
 import { toExecutionRecord } from "../utils/executionDetail";
-import type { DownloadedFile, ExecutionRecord } from "../types";
+import type { DownloadedFile, ExecutionListPage } from "../types";
 
 /** El backend pagina con `limit` ≤ 100; el historial filtra y ordena en cliente sobre esa página. */
 const LIST_LIMIT = 100;
@@ -21,12 +21,12 @@ export interface DeleteExecutionsResult {
 
 export const historyService = {
     /** `GET /generations` (la página más reciente): alimenta la tabla de Resultados. */
-    async listExecutions(signal?: AbortSignal): Promise<ExecutionRecord[]> {
-        const generations = await generationService.listGenerations(
+    async listExecutions(signal?: AbortSignal): Promise<ExecutionListPage> {
+        const { items, total } = await generationService.listGenerations(
             LIST_LIMIT,
             signal,
         );
-        return generations.map(toExecutionRecord);
+        return { records: items.map(toExecutionRecord), total };
     },
 
     /**
@@ -56,7 +56,7 @@ export const historyService = {
      */
     async downloadExecutions(ids: string[]): Promise<DownloadedFile> {
         await delay(DOWNLOAD_LATENCY_MS);
-        const records = (await this.listExecutions()).filter((record) =>
+        const records = (await this.listExecutions()).records.filter((record) =>
             ids.includes(record.id),
         );
         if (records.length === 0)

@@ -1,3 +1,4 @@
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -33,6 +34,10 @@ export interface GenerationListCardProps {
     totalCount: number;
     /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
     targetRows: Generation[];
+    /** Generaciones cargadas antes de filtrar (máx. 100). */
+    loadedCount: number;
+    /** Total que informa el backend (`pagination.total`). */
+    serverTotal: number;
     page: number;
     pageSize: number;
     onPageChange: (page: number) => void;
@@ -296,6 +301,8 @@ const STATE_BOX_SX = {
 export function GenerationListCard({
     rows,
     totalCount,
+    loadedCount,
+    serverTotal,
     targetRows,
     page,
     pageSize,
@@ -414,55 +421,64 @@ export function GenerationListCard({
                     </Button>
                 </Box>
             ) : (
-                <DataTable
-                    ariaLabel="Generaciones"
-                    ariaBusy={isLoading || isRefreshing}
-                    minWidth={980}
-                    containerSx={{
-                        transition: "opacity .15s",
-                        ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
-                    }}
-                    rows={rows}
-                    columns={COLUMNS}
-                    isLoading={isLoading}
-                    skeletonRows={5}
-                    selection={{
-                        selected,
-                        onToggle: (generation) => onToggleSelect(generation.id),
-                        getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
-                        headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
-                    }}
-                    actions={{ render: renderActions }}
-                    empty={
-                        <Box role="status" sx={STATE_BOX_SX}>
-                            <SearchOffOutlinedIcon aria-hidden />
-                            <Typography variant="body2">
-                                {hasActiveFilters
-                                    ? "No se encontraron generaciones con los filtros aplicados."
-                                    : "Aún no hay generaciones registradas."}
-                            </Typography>
-                            {hasActiveFilters && (
-                                <Button size="small" onClick={onClearFilters}>
-                                    Limpiar filtros
-                                </Button>
-                            )}
-                        </Box>
-                    }
-                    pagination={
-                        !isLoading && totalCount > 0
-                            ? {
-                                  count: totalCount,
-                                  page,
-                                  pageSize,
-                                  rowsPerPageOptions: LIST_PAGE_SIZES,
-                                  onPageChange,
-                                  onPageSizeChange,
-                                  getItemAriaLabel: (type) =>
-                                      type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
-                              }
-                            : undefined
-                    }
-                />
+                <>
+                    {!isLoading && loadedCount > 0 && serverTotal > loadedCount && (
+                        <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+                            Mostrando las {loadedCount} más recientes de {serverTotal} generaciones. La
+                            búsqueda y los filtros solo cubren las mostradas.
+                        </Alert>
+                    )}
+
+                    <DataTable
+                        ariaLabel="Generaciones"
+                        ariaBusy={isLoading || isRefreshing}
+                        minWidth={980}
+                        containerSx={{
+                            transition: "opacity .15s",
+                            ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
+                        }}
+                        rows={rows}
+                        columns={COLUMNS}
+                        isLoading={isLoading}
+                        skeletonRows={5}
+                        selection={{
+                            selected,
+                            onToggle: (generation) => onToggleSelect(generation.id),
+                            getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
+                            headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
+                        }}
+                        actions={{ render: renderActions }}
+                        empty={
+                            <Box role="status" sx={STATE_BOX_SX}>
+                                <SearchOffOutlinedIcon aria-hidden />
+                                <Typography variant="body2">
+                                    {hasActiveFilters
+                                        ? "No se encontraron generaciones con los filtros aplicados."
+                                        : "Aún no hay generaciones registradas."}
+                                </Typography>
+                                {hasActiveFilters && (
+                                    <Button size="small" onClick={onClearFilters}>
+                                        Limpiar filtros
+                                    </Button>
+                                )}
+                            </Box>
+                        }
+                        pagination={
+                            !isLoading && totalCount > 0
+                                ? {
+                                      count: totalCount,
+                                      page,
+                                      pageSize,
+                                      rowsPerPageOptions: LIST_PAGE_SIZES,
+                                      onPageChange,
+                                      onPageSizeChange,
+                                      getItemAriaLabel: (type) =>
+                                          type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
+                                  }
+                                : undefined
+                        }
+                    />
+                </>
             )}
         </BaseCard>
     );

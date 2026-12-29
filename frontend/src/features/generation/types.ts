@@ -81,3 +81,9 @@ export interface Generation extends RecentExecution {
   /** Cuándo se pidió cancelar. Con estado activo, la cancelación sigue en curso. */
   cancelledAt?: string;
 }
+
+/** Página de `GET /generations`: las generaciones pedidas y el total del servidor. */
+export interface GenerationListPage {
+  items: Generation[];
+  total: number;
+}

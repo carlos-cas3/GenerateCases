@@ -110,7 +110,7 @@ export interface GenerationsPageProps {
 
 /** «Historial de generaciones»: buscar, abrir el pipeline, descargar y eliminar (una o varias) y cancelar. */
 export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
-    const { generations, isLoading, isFetching, error, reload } = useGenerationList();
+    const { generations, total, isLoading, isFetching, error, reload } = useGenerationList();
     const { refresh, isRefreshing } = useManualRefresh(isFetching, reload);
     const [filters, setFilters] = useState<GenerationListFilters>(DEFAULT_LIST_FILTERS);
     const [requestedPage, setRequestedPage] = useState(0);
@@ -255,6 +255,8 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     rows={rows}
                     totalCount={results.length}
                     targetRows={results}
+                    loadedCount={generations.length}
+                    serverTotal={total}
                     page={page}
                     pageSize={pageSize}
                     onPageChange={setRequestedPage}

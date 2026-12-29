@@ -25,6 +25,8 @@ const makeProps = (
     rows: [],
     targetRows: overrides.rows ?? [],
     totalCount: 0,
+    loadedCount: 0,
+    serverTotal: 0,
     hasActiveFilters: false,
     onClearFilters: vi.fn(),
     sort: { key: 'completedAt', direction: 'desc' },
@@ -58,6 +60,25 @@ const r2 = record({
 const r3 = record({ id: 'c', documentName: 'tres.pdf' })
 
 describe('ExecutionHistoryTableCard', () => {
+    it('avisa del tope solo cuando el servidor tiene más de las cargadas', () => {
+        const text =
+            'Mostrando las 100 más recientes de 145 generaciones. La búsqueda, los filtros y el orden solo cubren las mostradas.'
+        const { rerender } = render(
+            <ExecutionHistoryTableCard {...makeProps({ loadedCount: 100, serverTotal: 145 })} />,
+        )
+        expect(screen.getByText(text).closest('.MuiAlert-root')).toHaveClass('MuiAlert-outlined', 'MuiAlert-colorInfo')
+
+        for (const props of [
+            { loadedCount: 100, serverTotal: 100 },
+            { loadedCount: 0, serverTotal: 45 },
+            { loadedCount: 100, serverTotal: 145, isLoading: true },
+            { loadedCount: 100, serverTotal: 145, errorMessage: 'Fallo' },
+        ]) {
+            rerender(<ExecutionHistoryTableCard {...makeProps(props)} />)
+            expect(screen.queryByText(/Mostrando las/)).not.toBeInTheDocument()
+        }
+    })
+
     it('mientras carga pinta filas de esqueleto con aria-busy', () => {
         const { container } = render(
             <ExecutionHistoryTableCard
