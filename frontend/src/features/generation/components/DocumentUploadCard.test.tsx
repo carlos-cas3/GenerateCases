@@ -62,6 +62,15 @@ describe('DocumentUploadCard: estado inicial y selección', () => {
         clickSpy.mockRestore()
     })
 
+    it.each([
+        ['Ver vista previa de historia.txt', 'MuiIconButton-colorSuccess'],
+        ['Reemplazar archivo', 'MuiIconButton-colorPrimary'],
+        ['Eliminar archivo', 'MuiIconButton-colorError'],
+    ])('pinta los iconos del archivo con su color: %s', (name, colorClass) => {
+        render(<DocumentUploadCard {...baseProps} file={makeFile('historia.txt')} />)
+        expect(screen.getByRole('button', { name })).toHaveClass(colorClass)
+    })
+
     it('elimina el archivo seleccionado y limpia el error de validación', async () => {
         const user = userEvent.setup({ applyAccept: false })
         const onFileChange = vi.fn()
