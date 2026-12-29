@@ -1,6 +1,7 @@
 # Issue F12-03 — `summary` publicado por etapa y en todo cierre (conteos parciales reales)
 
-> **Estado:** 🔲 redactado (2026-12-27; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_f12-03`, evidencia
+> en §11). Redactado el 2026-12-27.
 > **Fase:** 12 — «Lectura de resultados y calibración de P5/P6» (`fase12.md` §3, fila F12-03).
 > **Prioridad:** media-alta — desbloquea el frontend d-23 (GitHub #97: la generación en curso en
 > Resultados con sus conteos subiendo) y quita el `summary` en `null` de las generaciones
@@ -405,22 +406,25 @@ Sin decisiones abiertas.
 
 ## 9. Criterios de cierre (checklist)
 
-- [ ] `summary` se escribe tras `StageCompleted` de P1, P2, P4 y P6 (no de P3/P5/P7) y con la
+- [x] `summary` se escribe tras `StageCompleted` de P1, P2, P4 y P6 (no de P3/P5/P7) y con la
       cuenta correcta de filas persistidas.
-- [ ] `pipeline_failed` escribe `summary` antes de pasar la generación a `failed`; `_fail_safely`
+- [x] `pipeline_failed` escribe `summary` antes de pasar la generación a `failed`; `_fail_safely`
       y `recover_interrupted_generations` también dejan `summary` no nulo.
-- [ ] `test_cases_failed_units` conserva su fuente (`P6Output.failed_units`) y queda en `0`
+- [x] `test_cases_failed_units` conserva su fuente (`P6Output.failed_units`) y queda en `0`
       cuando no hay `P6Output`; documentado en `openapi.yaml`.
-- [ ] `openapi.yaml` (descripciones de `GenerationSummary` y `Generation.summary`) y las
+- [x] `openapi.yaml` (descripciones de `GenerationSummary` y `Generation.summary`) y las
       docstrings (`schemas/generations.py:115-121`, `services/generations.py:47`,
       `pipeline_runs.py:1-18`) actualizadas; `test_contract.py` verde.
 - [ ] Tests nuevos/ajustados según §6.2; `pytest` de los archivos de §6.1 y suite completa
-      verdes; output real pegado en §11.
-- [ ] `git diff --stat` acotado a §5: sin cambios en `schema.sql`, RPC, etapas ni frontend.
-- [ ] Este `.md` actualizado en sitio (cabecera 🟡, §11 con evidencia real) y la fila F12-03
+      verdes (§6.1 verde; en la suite completa quedan 8 fallos previos y ajenos, ver §11.3); output real pegado en §11.
+- [x] `git diff --stat` acotado a §5: sin cambios en `schema.sql`, RPC, etapas ni frontend
+      (con un archivo de test añadido, ver §11.2).
+- [x] Este `.md` actualizado en sitio (cabecera 🟡, §11 con evidencia real) y la fila F12-03
       de `fase12.md` a 🟡; rama `issue_f12-03` empujada y dejada para revisión.
 - [ ] Continuación encadenada: `issue_d-23` creada desde `issue_f12-03`, implementada contra el
       backend de esa rama y dejada también para revisión sin esperar el merge de F12-03.
+      **En pausa** por indicación del responsable (2026-12-29): d-23 no se empieza hasta que
+      avise de que d-30 está en `main`.
 
 ## 10. Referencias
 
@@ -441,5 +445,75 @@ Sin decisiones abiertas.
 
 ## 11. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque con la evidencia real
-(comandos, salida de `pytest`, `git show --stat`) y pasa la cabecera a 🟡.
+🟡 Implementado el 2026-12-29 en la rama `issue_f12-03` (base `origin/main` `13f3d7f`), pendiente
+de revisión.
+
+### 11.1 Contraste de §1 con el árbol vivo
+
+- Entre `546dec6` y `13f3d7f` no cambiaron `pipeline_runs.py`, `schemas/generations.py`,
+  `services/generations.py`, `supabase_generations.py` ni `pipeline/**`: §1 coincide.
+- Solo se desplazaron líneas (d-13): en `openapi.yaml`, `GenerationSummary` estaba en `:1342` y
+  `Generation.summary` en `:1374`; `in_memory.py` también creció. Se localizó por texto.
+
+### 11.2 Desvíos respecto del diseño (para confirmar en la revisión)
+
+1. **`test_cases_failed_units` en `_fail_safely` (§4.3) y en la recuperación (§4.4).** El código
+   de ejemplo llama a `build_summary(generation_id)` sin `failed_units`. Ahora que P6 publica su
+   conteo al cerrar, un error o un reinicio posterior (P7 o cierre) lo pisaría con `0`, en contra
+   de §4.5 («P6 completada → valor final»). Por eso `_fail_safely` recibe el `context` y usa su
+   `P6Output`, y la recuperación conserva el valor ya publicado en `summary` (una lectura
+   `get_by_id` más por generación interrumpida). Sin `P6Output` ni valor previo sigue siendo `0`.
+2. **`backend/tests/test_stages_wiring.py`, fuera de la tabla §5.**
+   `test_all_p6_units_failing_with_zero_threshold_fails_generation` exigía `summary is None` en
+   una `failed`, justo lo que este issue cambia. Solo se actualizó esa expectativa: 1 HU, 1 RF y
+   ceros. Cubre además el caso 5 de §6.2 con la P6 real.
+
+En la recuperación de arranque el orden es estado final → `summary` (lo fija §4.4, porque
+`mark_interrupted` no cambia); D-2 solo se cumple ahí en cuanto a que `summary` se escribe. Si esa
+escritura falla, la generación ya está cerrada y un arranque posterior no la reintenta.
+
+### 11.3 Pruebas
+
+Desde `backend/`, los archivos de §6.1:
+
+```text
+venv/Scripts/python.exe -m pytest tests/test_pipeline.py tests/test_recovery.py tests/test_generations_api.py tests/test_contract.py -q
+91 passed in 7.68s
+```
+
+Suite completa, repartida por archivos en 4 procesos de `pytest` en paralelo (1006 tests, los
+mismos que recoge `pytest --collect-only`):
+
+```text
+91 passed in 7.68s
+209 passed in 18.81s
+345 passed in 11.94s
+8 failed, 353 passed, 15 deselected, 2 warnings in 26.78s
+```
+
+Total: 998 pasan y 8 fallan. **Los 8 fallos son previos y ajenos**: todos son
+`tests/test_llm_clients.py::test_anthropic_*`, y los mismos 8 fallan en `main` sin estos cambios
+(`8 failed, 990 passed, 15 deselected`). El error es `TypeError: Invalid http_client argument;
+Expected an instance of httpx.AsyncClient but got httpx2.AsyncClient`: el venv local tiene
+`anthropic 0.125.0` y `requirements.txt` pide `>=2.25.0`. No se tocó el venv.
+
+La capa de integración (15 `deselected`) no se corrió; el caso 10 de §6.2 se cubre con el fake en
+memoria sembrado (`test_summary_is_published_after_each_persisting_stage`), como prevé el issue.
+
+### 11.4 Alcance del commit de código
+
+```text
+582f517 feat(backend): publica el summary al cerrar cada etapa que persiste y en todo cierre (F12-03) (#97)
+
+ backend/ai_service/schemas/generations.py    |   7 +-
+ backend/ai_service/services/generations.py   |   6 +-
+ backend/ai_service/services/pipeline_runs.py |  46 ++++++--
+ backend/docs/openapi.yaml                    |  16 ++-
+ backend/tests/test_generations_api.py        |  10 +-
+ backend/tests/test_pipeline.py               | 160 +++++++++++++++++++++++++++
+ backend/tests/test_recovery.py               |  34 +++++-
+ backend/tests/test_stages_wiring.py          |   9 +-
+ 8 files changed, 266 insertions(+), 22 deletions(-)
+```
+
+El commit de documentación toca solo este `.md` y `fase12.md`.
