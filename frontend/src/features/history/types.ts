@@ -10,6 +10,8 @@ export interface ExecutionRecord {
     completedAt: string | null;
     /** ISO string. `null` = la generación aún no arranca o el backend no lo informó. */
     startedAt: string | null;
+    /** ISO string. `null` = no se ha pedido cancelar. */
+    cancelledAt: string | null;
     status: ExecutionStatus;
     /** Historias de usuario, requisitos funcionales y casos de prueba. `null` = aún no disponible. */
     huCount: number | null;

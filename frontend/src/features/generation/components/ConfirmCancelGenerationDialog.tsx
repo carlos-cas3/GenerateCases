@@ -22,7 +22,7 @@ export interface CancelOutcome {
 export interface ConfirmCancelGenerationDialogProps {
     open: boolean;
     /** Generación a cancelar. Se conserva al cerrar para no vaciar la animación. */
-    generation: Generation | null;
+    generation: Pick<Generation, "id" | "documentName"> | null;
     onClose: () => void;
     /** El backend aceptó la cancelación o la generación ya había terminado: cerrar, avisar y recargar. */
     onSettled: (outcome: CancelOutcome) => void;
@@ -33,7 +33,7 @@ const isNoLongerActive = (error: unknown) =>
     isApiError(error) && (error.code === "GENERATION_NOT_ACTIVE" || error.code === "GENERATION_NOT_FOUND");
 
 type ConfirmFormProps = Omit<ConfirmCancelGenerationDialogProps, "open" | "generation"> & {
-    generation: Generation;
+    generation: Pick<Generation, "id" | "documentName">;
     titleId: string;
     descriptionId: string;
     isCancelling: boolean;

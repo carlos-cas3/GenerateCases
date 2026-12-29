@@ -140,6 +140,28 @@ describe('GenerationsPage: carga y filtros', () => {
         expect(mocks.reload).toHaveBeenCalledTimes(1)
     })
 
+    it('«Estado» no ofrece «En espera» y «En ejecución» sigue filtrando', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = [
+            makeGeneration('g1', { documentName: 'informe.pdf' }),
+            makeGeneration('g2', { documentName: 'reservas.docx', status: 'in_progress' }),
+        ]
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        await user.click(screen.getByRole('combobox', { name: 'Estado' }))
+        const options = await screen.findAllByRole('option')
+        expect(options.map((option) => option.textContent)).toEqual([
+            'Todas',
+            'En ejecución',
+            'Completadas',
+            'Fallidas',
+            'Canceladas',
+        ])
+        await user.click(screen.getByRole('option', { name: 'En ejecución' }))
+        expect(screen.getByText('reservas.docx')).toBeInTheDocument()
+        expect(screen.queryByText('informe.pdf')).not.toBeInTheDocument()
+    })
+
     it('filtra por texto y estado y limpia los filtros', async () => {
         const user = userEvent.setup()
         mocks.list.generations = [

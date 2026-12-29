@@ -81,4 +81,22 @@ describe('ExecutionFiltersCard', () => {
         await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
         expect(onClear).toHaveBeenCalledTimes(1)
     })
+
+    it('«Estado» no ofrece «En espera» y «En ejecución» sigue filtrando', async () => {
+        const user = userEvent.setup()
+        const onChange = vi.fn()
+        render(<FiltersHarness onChange={onChange} onClear={vi.fn()} />)
+
+        await user.click(screen.getByRole('combobox', { name: 'Estado' }))
+        const options = await screen.findAllByRole('option')
+        expect(options.map((option) => option.textContent)).toEqual([
+            'Todas',
+            'En ejecución',
+            'Completadas',
+            'Fallidas',
+            'Canceladas',
+        ])
+        await user.click(screen.getByRole('option', { name: 'En ejecución' }))
+        expect(onChange).toHaveBeenLastCalledWith({ query: '', status: 'in_progress', clustering: 'all' })
+    })
 })

@@ -20,7 +20,7 @@ export interface RemoveOutcome {
  * Recuerda la última lista: al volver a una pantalla se ve al instante y se revalida en segundo plano.
  */
 export function useExecutions() {
-    const { data, isLoading, error, reload, mutate } = useAsyncData(
+    const { data, isLoading, isFetching, error, reload, mutate } = useAsyncData(
         () => historyService.listExecutions(),
         [],
         {
@@ -54,5 +54,5 @@ export function useExecutions() {
         [mutate],
     );
 
-    return { records: data.records, total: data.total, isLoading, error, reload, remove };
+    return { records: data.records, total: data.total, isLoading, isFetching, error, reload, remove };
 }
