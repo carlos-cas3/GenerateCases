@@ -219,6 +219,7 @@ export function DocumentUploadCard({
               <span>
                 <IconButton
                   aria-label={`Ver vista previa de ${file.name}`}
+                  color="success"
                   onClick={() => setPreviewFile(file)}
                   disabled={locked}
                   size="small"
@@ -229,14 +230,26 @@ export function DocumentUploadCard({
             </Tooltip>
             <Tooltip title="Reemplazar archivo">
               <span>
-                <IconButton aria-label="Reemplazar archivo" onClick={openPicker} disabled={locked} size="small">
+                <IconButton
+                  aria-label="Reemplazar archivo"
+                  color="primary"
+                  onClick={openPicker}
+                  disabled={locked}
+                  size="small"
+                >
                   <SwapHorizRoundedIcon />
                 </IconButton>
               </span>
             </Tooltip>
             <Tooltip title="Eliminar archivo">
               <span>
-                <IconButton aria-label="Eliminar archivo" onClick={handleRemove} disabled={locked} size="small">
+                <IconButton
+                  aria-label="Eliminar archivo"
+                  color="error"
+                  onClick={handleRemove}
+                  disabled={locked}
+                  size="small"
+                >
                   <DeleteOutlineRoundedIcon />
                 </IconButton>
               </span>
