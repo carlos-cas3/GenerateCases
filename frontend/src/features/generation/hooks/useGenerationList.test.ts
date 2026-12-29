@@ -34,10 +34,12 @@ describe('useGenerationList', () => {
     })
 
     it('carga las generaciones con el límite del contrato y permite reload', async () => {
-        listGenerationsMock.mockResolvedValue([generation('g1', 'completed')])
+        listGenerationsMock.mockResolvedValue({ items: [generation('g1', 'completed')], total: 145 })
         const { result } = renderHook(() => useGenerationList())
         expect(LIST_LIMIT).toBe(100)
+        expect(result.current.total).toBe(0)
         await waitFor(() => expect(result.current.generations).toHaveLength(1))
+        expect(result.current.total).toBe(145)
         expect(listGenerationsMock).toHaveBeenCalledWith(100, expect.any(AbortSignal))
         expect(result.current.error).toBeUndefined()
         expect(result.current.isFetching).toBe(false)

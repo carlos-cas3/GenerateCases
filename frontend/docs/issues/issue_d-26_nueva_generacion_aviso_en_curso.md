@@ -1,6 +1,6 @@
 # Issue d-26 — Nueva generación: quitar el aviso superior de «generación en curso»
 
-> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Estado:** 🟡 implementado en la rama `issue_d-26` (2026-12-28; pendiente de revisión del responsable).
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-26` nueva
@@ -301,16 +301,16 @@ deshabilitado (D-2).
 
 ## 10. Criterios de cierre
 
-- [ ] Sin `Alert` de generación en curso ni botón «Ver generación» en «Nueva generación»;
+- [x] Sin `Alert` de generación en curso ni botón «Ver generación» en «Nueva generación»;
       ausencia confirmada en test.
-- [ ] La activa sigue visible en «Generaciones recientes» con «Ver detalles» funcional.
-- [ ] El envío sigue bloqueado con una activa y el botón deshabilitado muestra el motivo en
+- [x] La activa sigue visible en «Generaciones recientes» con «Ver detalles» funcional.
+- [x] El envío sigue bloqueado con una activa y el botón deshabilitado muestra el motivo en
       tooltip (D-2); sin motivo o durante una subida no cambia nada.
-- [ ] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
+- [x] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar recientes, hooks ni
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin tocar recientes, hooks ni
       dependencias.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -336,5 +336,49 @@ deshabilitado (D-2).
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
-con el árbol vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-26`; pendiente de revisión.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2 (`frontend/src` no cambió entre `58ab92d` y `20b3a0d`, base de la rama). Sin
+desviaciones respecto a §5.
+
+**A consultar:** §7.2, punto 2, pide leer el motivo «al pasar el ratón o enfocar con teclado». Con el
+patrón fijado en D-2 (`span` + `describeChild`, como en `ExecutionPage`) el tooltip solo sale con el ratón:
+un botón `disabled` no recibe el foco y el `span` tampoco es enfocable. No se cambia sin decisión del
+responsable; la alternativa sería `aria-disabled` en lugar de `disabled`.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: con la 22.12 instalada en el equipo `jsdom` no arranca, tampoco en `main`. Por falta de
+RAM, las dos suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers) unidos con
+`--merge-reports`, y en parte de ellos con `--testTimeout=20000`: con el equipo cargado, algunos tests pasaban
+por poco de los 5 s por defecto. Los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 85 passed (85) · Tests 853 passed (853)
+npm run test:coverage   Test Files 85 passed (85) · Tests 853 passed (853)
+                        Statements 98.81 % · Branches 96.85 % · Functions 98.92 % · Lines 99.27 %
+npm run perf:check      inicial 224.3 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×850 y 390×850, con las
+respuestas de la API simuladas. No se probó contra un backend real.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Sin aviso ni «Ver generación»; la activa sale en recientes con su chip y «Ver detalles» abre su seguimiento |
+| 2 | ◐ Deshabilitado y con el motivo al pasar el ratón, sin texto visible nuevo. **Con teclado no se lee** (ver §13.1) |
+| 3 | ✔ Al terminar la generación el envío se habilita solo, sin recargar |
+| 4 | ✔ Solo con los tests (fase `uploading`: etiqueta y «Cancelar» como antes, sin motivo) |
+| 5 | ✔ `notice` y errores, solo con los tests. Consola sin errores |
+| 6 | ✔ Ver §13.2. El botón conserva el ancho completo a 1366 y 390 px |
+
+### 13.4 Cierre
+
+Pendiente: el responsable revisa y pasa la cabecera a ✅.

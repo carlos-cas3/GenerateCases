@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 import { useAsyncData } from "@/shared/hooks/useAsyncData";
 import { historyService } from "../services/historyService";
-import type { ExecutionRecord } from "../types";
+import type { ExecutionListPage, ExecutionRecord } from "../types";
 
-const NO_RECORDS: ExecutionRecord[] = [];
+const NO_RECORDS: ExecutionListPage = { records: [], total: 0 };
 
 export interface RemoveFailure {
     record: ExecutionRecord;
@@ -39,7 +39,10 @@ export function useExecutions() {
                 targets.map((t) => t.id),
             );
             if (deletedIds.length > 0)
-                mutate((previous) => previous.filter((r) => !deletedIds.includes(r.id)));
+                mutate((previous) => ({
+                    records: previous.records.filter((r) => !deletedIds.includes(r.id)),
+                    total: Math.max(0, previous.total - deletedIds.length),
+                }));
             const errors = new Map(failures.map(({ id, error }) => [id, error]));
             return {
                 deletedIds,
@@ -51,5 +54,5 @@ export function useExecutions() {
         [mutate],
     );
 
-    return { records: data, isLoading, error, reload, remove };
+    return { records: data.records, total: data.total, isLoading, error, reload, remove };
 }

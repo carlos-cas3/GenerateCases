@@ -18,6 +18,12 @@ export interface ExecutionRecord {
     clustering: boolean;
 }
 
+/** Página de generaciones de Resultados: los registros cargados y el total del servidor. */
+export interface ExecutionListPage {
+    records: ExecutionRecord[];
+    total: number;
+}
+
 export type StatusFilter = ExecutionStatus | "all";
 export type ClusteringFilter = "all" | "yes" | "no";
 

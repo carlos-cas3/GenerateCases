@@ -31,6 +31,8 @@ const renderCard = (overrides: Partial<GenerationListCardProps> = {}) => {
         rows: [],
         targetRows: overrides.rows ?? [],
         totalCount: 0,
+        loadedCount: 0,
+        serverTotal: 0,
         page: 0,
         pageSize: 5,
         onPageChange: vi.fn(),
@@ -68,14 +70,30 @@ describe('GenerationListCard: estados de la lista', () => {
         })
 
         expect(screen.getByRole('heading', { name: 'Generaciones' })).toBeInTheDocument()
-        expect(
-            screen.getByText('Se muestran hasta 100 generaciones, de la más reciente a la más antigua.'),
-        ).toBeInTheDocument()
         expect(screen.getByRole('table', { name: 'Generaciones' })).toHaveAttribute('aria-busy', 'true')
         expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(35)
         expect(screen.queryByText('Filas por página')).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled()
         expect(screen.queryByText('g1.pdf')).not.toBeInTheDocument()
+    })
+
+    it('avisa del tope solo cuando el servidor tiene más de las cargadas', () => {
+        const text =
+            'Mostrando las 100 más recientes de 145 generaciones. La búsqueda y los filtros solo cubren las mostradas.'
+        const { unmount } = renderCard({ loadedCount: 100, serverTotal: 145 })
+        expect(screen.getByText(text).closest('.MuiAlert-root')).toHaveClass('MuiAlert-outlined', 'MuiAlert-colorInfo')
+        unmount()
+
+        for (const props of [
+            { loadedCount: 100, serverTotal: 100 },
+            { loadedCount: 0, serverTotal: 45 },
+            { loadedCount: 100, serverTotal: 145, isLoading: true },
+            { loadedCount: 100, serverTotal: 145, errorMessage: 'Fallo' },
+        ]) {
+            const view = renderCard(props)
+            expect(screen.queryByText(/Mostrando las/)).not.toBeInTheDocument()
+            view.unmount()
+        }
     })
 
     it('muestra el error de carga y reintenta', async () => {

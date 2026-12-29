@@ -87,9 +87,6 @@ export function SettingsPage({
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
                     Ajustes
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    Acceso a la API y preferencias de este navegador.
-                </Typography>
             </Stack>
 
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>

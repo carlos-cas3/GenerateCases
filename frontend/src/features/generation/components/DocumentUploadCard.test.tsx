@@ -62,6 +62,15 @@ describe('DocumentUploadCard: estado inicial y selección', () => {
         clickSpy.mockRestore()
     })
 
+    it.each([
+        ['Ver vista previa de historia.txt', 'MuiIconButton-colorSuccess'],
+        ['Reemplazar archivo', 'MuiIconButton-colorPrimary'],
+        ['Eliminar archivo', 'MuiIconButton-colorError'],
+    ])('pinta los iconos del archivo con su color: %s', (name, colorClass) => {
+        render(<DocumentUploadCard {...baseProps} file={makeFile('historia.txt')} />)
+        expect(screen.getByRole('button', { name })).toHaveClass(colorClass)
+    })
+
     it('elimina el archivo seleccionado y limpia el error de validación', async () => {
         const user = userEvent.setup({ applyAccept: false })
         const onFileChange = vi.fn()
@@ -233,6 +242,51 @@ describe('DocumentUploadCard: arrastrar, teclado y bloqueos', () => {
         expect(submit).toBeEnabled()
         await user.click(submit)
         expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('DocumentUploadCard: motivo del envío bloqueado', () => {
+    const reason = 'Hay una generación en curso («a.pdf»). Podrás iniciar otra cuando termine.'
+    const file = makeFile('historia.pdf')
+
+    it('explica con un tooltip por qué el envío está deshabilitado', async () => {
+        const user = userEvent.setup()
+        render(<DocumentUploadCard {...baseProps} file={file} submitDisabled submitDisabledReason={reason} />)
+
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit).toBeDisabled()
+        expect(screen.queryByText(reason)).not.toBeInTheDocument()
+        const holder = submit.parentElement as HTMLElement
+        await user.hover(holder)
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
+        expect(holder).toHaveAccessibleDescription(reason)
+    })
+
+    it.each([
+        ['submitDisabled sin motivo', { submitDisabled: true }],
+        ['motivo sin submitDisabled', { submitDisabledReason: reason }],
+        ['formulario deshabilitado', { submitDisabled: true, submitDisabledReason: reason, disabled: true }],
+    ])('con %s no envuelve el botón', (_name, props) => {
+        const { container } = render(<DocumentUploadCard {...baseProps} file={file} {...props} />)
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit.parentElement?.tagName).toBe('DIV')
+        expect(container.querySelector(`[title="${reason}"]`)).toBeNull()
+    })
+
+    it('durante la subida manda la fase y no el motivo', () => {
+        const { container } = render(
+            <DocumentUploadCard
+                {...baseProps}
+                file={file}
+                phase="uploading"
+                onCancel={vi.fn()}
+                submitDisabled
+                submitDisabledReason={reason}
+            />,
+        )
+        expect(screen.getByRole('button', { name: 'Subiendo documento…' }).parentElement?.tagName).toBe('DIV')
+        expect(screen.getByRole('button', { name: 'Cancelar la generación en curso' })).toBeEnabled()
+        expect(container.querySelector(`[title="${reason}"]`)).toBeNull()
     })
 })
 

@@ -37,11 +37,7 @@ export function RecentExecutionsCard({
   const visible = executions.slice(0, maxItems);
 
   return (
-    <BaseCard
-      title="Generaciones recientes"
-      description="Consulta rápidamente tus últimas generaciones."
-      sx={sx}
-    >
+    <BaseCard title="Generaciones recientes" sx={sx}>
       {isLoading ? (
         <Box aria-busy="true" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {placeholderKeys(Math.min(maxItems, 3), 'recent-skeleton').map((key) => (

@@ -50,9 +50,6 @@ describe('DocumentsTableCard', () => {
         render(<DocumentsTableCard {...makeProps()} />)
 
         expect(screen.getByText('Documentos subidos')).toBeInTheDocument()
-        expect(
-            screen.getByText('Archivos originales que se usaron para generar casos de prueba.'),
-        ).toBeInTheDocument()
         expect(screen.getByRole('table', { name: 'Documentos' })).toBeInTheDocument()
         expect(screen.getByText('Documento')).toBeInTheDocument()
         expect(screen.getByText('Tipo')).toBeInTheDocument()

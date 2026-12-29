@@ -97,7 +97,6 @@ describe('GenerationPage', () => {
         const { container } = render(<GenerationPage onOpenExecution={vi.fn()} />)
 
         expect(screen.getByRole('heading', { name: 'Generación de casos de prueba' })).toBeInTheDocument()
-        expect(screen.getByText(/La nueva generación aparecerá en/)).toBeInTheDocument()
         expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(3)
         expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
     })
@@ -113,7 +112,7 @@ describe('GenerationPage', () => {
         expect(onOpenExecution).toHaveBeenCalledWith('r1')
     })
 
-    it('avisa de una generación en curso, bloquea el envío y permite abrirla', async () => {
+    it('con una generación en curso no muestra aviso, bloquea el envío con su motivo y se abre desde recientes', async () => {
         const user = userEvent.setup()
         const onOpenExecution = vi.fn()
         mocks.recent.executions = [
@@ -121,14 +120,19 @@ describe('GenerationPage', () => {
         ]
         render(<GenerationPage onOpenExecution={onOpenExecution} />)
 
-        expect(
-            screen.getByText(/Hay una generación en curso \(«en-curso\.pdf»\)/),
-        ).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: 'Ver generación' }))
+        expect(screen.queryByText(/Hay una generación en curso/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Ver generación' })).not.toBeInTheDocument()
+        expect(screen.getByText('En ejecución')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Ver detalles de en-curso.pdf' }))
         expect(onOpenExecution).toHaveBeenCalledWith('r1')
 
         await user.upload(screen.getByLabelText('Seleccionar documento'), makeFile())
-        expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit).toBeDisabled()
+        await user.hover(submit.parentElement as HTMLElement)
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+            'Hay una generación en curso («en-curso.pdf»). Podrás iniciar otra cuando termine.',
+        )
     })
 
     it('envía el archivo y la agrupación semántica configurada', async () => {

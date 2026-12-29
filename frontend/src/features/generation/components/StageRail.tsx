@@ -1,3 +1,4 @@
+import { useId } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Skeleton from "@mui/material/Skeleton";
@@ -7,8 +8,8 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
-import { StatusChip } from "@/shared/components/StatusChip";
 import { StatusIcon } from "@/shared/components/StatusIcon";
+import { STAGE_STATUS_CONFIG } from "@/shared/components/statusConfig";
 import { placeholderKeys } from "@/shared/utils/listKeys";
 import type { ExecutionStage } from "../types";
 import { formatStageCounts } from "../utils/stageRuntimeInfo";
@@ -35,6 +36,16 @@ const railColumns = (count: number) => ({
 
 const RAIL_GAP = { xs: 1.5, md: 3 } as const;
 
+/** Texto solo para lectores de pantalla. */
+const visuallyHidden = {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clip: "rect(0 0 0 0)",
+    whiteSpace: "nowrap",
+} as const;
+
 function StageTile({
     stage,
     position,
@@ -46,6 +57,7 @@ function StageTile({
     isLast: boolean;
     onSelect: () => void;
 }) {
+    const statusId = useId();
     const counts = formatStageCounts(stage.id, stage.runtimeInfo);
     const warningsCount = stage.warnings?.length ?? 0;
     const isActive = stage.status === "in_progress";
@@ -61,6 +73,7 @@ function StageTile({
             <ButtonBase
                 onClick={onSelect}
                 aria-label={`Ver detalle de la etapa ${position}: ${stage.title}`}
+                aria-describedby={statusId}
                 sx={(theme) => ({
                     flex: 1,
                     minWidth: 0,
@@ -104,7 +117,12 @@ function StageTile({
                         sx={{ fontWeight: 700, color: "text.secondary", letterSpacing: 0.5 }}
                     >
                         {stage.id.toUpperCase()}
+                        {stage.durationLabel ? ` (${stage.durationLabel})` : ""}
                     </Typography>
+                    {/* El icono es decorativo para lectores de pantalla: el estado se anuncia con este texto. */}
+                    <Box component="span" id={statusId} sx={visuallyHidden}>
+                        {STAGE_STATUS_CONFIG[stage.status].label}
+                    </Box>
                     {warningsCount > 0 && (
                         <Tooltip title={`${warningsCount} advertencia(s)`}>
                             <Box
@@ -140,15 +158,6 @@ function StageTile({
                 >
                     {stage.title}
                 </Typography>
-
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                    <StatusChip status={stage.status} />
-                    {stage.durationLabel && (
-                        <Typography variant="caption" color="text.secondary">
-                            {stage.durationLabel}
-                        </Typography>
-                    )}
-                </Box>
 
                 <Box sx={{ flex: 1, minHeight: { lg: "4.5em" } }}>
                     {counts.length > 0 ? (

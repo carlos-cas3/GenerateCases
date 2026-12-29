@@ -46,12 +46,13 @@ describe('historyService', () => {
         requestMock.mockReset()
     })
 
-    it('listExecutions pide 100 generaciones y las mapea a registros', async () => {
-        listGenerationsMock.mockResolvedValue([generation('g1'), generation('g2')])
+    it('listExecutions pide 100 generaciones y las mapea a registros con el total', async () => {
+        listGenerationsMock.mockResolvedValue({ items: [generation('g1'), generation('g2')], total: 145 })
         const signal = new AbortController().signal
-        const records = await historyService.listExecutions(signal)
+        const { records, total } = await historyService.listExecutions(signal)
         expect(listGenerationsMock).toHaveBeenCalledWith(100, signal)
         expect(records.map((r) => r.id)).toEqual(['g1', 'g2'])
+        expect(total).toBe(145)
         expect(records[0]).toMatchObject({ huCount: 1, rfCount: 1, cpCount: 1 })
     })
 

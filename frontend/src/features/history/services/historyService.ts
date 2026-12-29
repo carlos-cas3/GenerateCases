@@ -2,7 +2,7 @@
 import { generationService } from "@/features/generation";
 import { isApiError, request } from "@/shared/api";
 import { toExecutionRecord } from "../utils/executionDetail";
-import type { ExecutionRecord, ResultsBundle } from "../types";
+import type { ExecutionListPage, ResultsBundle } from "../types";
 
 /** El backend pagina con `limit` ≤ 100; el historial filtra y ordena en cliente sobre esa página. */
 const LIST_LIMIT = 100;
@@ -14,12 +14,12 @@ export interface DeleteExecutionsResult {
 
 export const historyService = {
     /** `GET /generations` (la página más reciente): alimenta la tabla de Resultados. */
-    async listExecutions(signal?: AbortSignal): Promise<ExecutionRecord[]> {
-        const generations = await generationService.listGenerations(
+    async listExecutions(signal?: AbortSignal): Promise<ExecutionListPage> {
+        const { items, total } = await generationService.listGenerations(
             LIST_LIMIT,
             signal,
         );
-        return generations.map(toExecutionRecord);
+        return { records: items.map(toExecutionRecord), total };
     },
 
     /**

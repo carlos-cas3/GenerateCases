@@ -97,7 +97,6 @@ describe('StageRail', () => {
         expect(screen.getByText('Omitida')).toBeInTheDocument()
         expect(screen.getByText('Fallida')).toBeInTheDocument()
         expect(screen.getByText('Cancelada')).toBeInTheDocument()
-        expect(screen.getByText('12 s')).toBeInTheDocument()
         expect(screen.getByText('Se omitió por agrupación')).toBeInTheDocument()
         expect(screen.getByText('No se pudo agrupar')).toBeInTheDocument()
         expect(screen.getByText('3 HU identificadas')).toBeInTheDocument()
@@ -120,7 +119,23 @@ describe('StageRail', () => {
         expect(p2Tile.closest('li')).toHaveAttribute('aria-current', 'step')
         expect(within(p2Tile).getByText('2')).toBeInTheDocument()
         expect(within(p4Tile).getByText('P4')).toBeInTheDocument()
-        expect(within(p1Tile).getByText('P1')).toBeInTheDocument()
+        expect(within(p1Tile).getByText('P1 (12 s)')).toBeInTheDocument()
+        expect(screen.getAllByText(/12 s/)).toHaveLength(1)
+
+        // Un solo indicador visual (el icono); el estado se anuncia como descripción del botón.
+        expect(rail.querySelector('.MuiChip-root')).toBeNull()
+        const descriptions = [
+            'Completada',
+            'En ejecución',
+            'Omitida',
+            'Fallida',
+            'Cancelada',
+            'En espera',
+            'En espera',
+        ]
+        within(rail)
+            .getAllByRole('button')
+            .forEach((tile, index) => expect(tile).toHaveAccessibleDescription(descriptions[index]))
 
         await user.click(p1Tile)
         expect(onSelectStage).toHaveBeenCalledWith('p1')

@@ -327,7 +327,18 @@ describe('generationService', () => {
         expect(requestMock).toHaveBeenLastCalledWith('/generations?limit=100&offset=0', {
             signal: undefined,
         })
-        expect(full.map((g) => g.id)).toEqual(['a', 'b'])
+        expect(full.items.map((g) => g.id)).toEqual(['a', 'b'])
+        expect(full.total).toBe(2)
+    })
+
+    it('listGenerations devuelve el total del servidor aunque supere lo cargado', async () => {
+        requestMock.mockResolvedValue({
+            items: [dto({ id: 'a' })],
+            pagination: { limit: 100, offset: 0, total: 145 },
+        })
+        const page = await generationService.listGenerations(100)
+        expect(page.items).toHaveLength(1)
+        expect(page.total).toBe(145)
     })
 
     it('deleteGeneration hace DELETE y propaga errores', async () => {
