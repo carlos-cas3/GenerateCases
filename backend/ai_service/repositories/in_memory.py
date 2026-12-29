@@ -2,6 +2,7 @@
 
 import itertools
 import logging
+import sys
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -653,3 +654,23 @@ class InMemoryResultsRepository:
         return select_traceability_page(
             rows, limit=limit, offset=offset, covered=covered, relation_status=relation_status
         )
+
+    async def export_generation_results(self, generation_id: UUID) -> dict[str, Any] | None:
+        """Mismo JSON que la función SQL `export_generation_results`; `None` si no existe (d-13)."""
+        if generation_id not in self._store.generations:
+            return None
+        everything = {"limit": sys.maxsize, "offset": 0}
+        stories, _ = await self.list_user_stories(generation_id, **everything)
+        requirements, _ = await self.list_requirements(generation_id, **everything)
+        summaries, _ = await self.list_test_cases(generation_id, **everything)
+        cases = [await self.get_test_case(generation_id, summary.id) for summary in summaries]
+        clusters, unassigned = await self.list_clusters(generation_id)
+        return {
+            "user_stories": [row.model_dump(mode="json") for row in stories],
+            "requirements": [row.model_dump(mode="json") for row in requirements],
+            "test_cases": [case.model_dump(mode="json") for case in cases if case is not None],
+            "clusters": {
+                "items": [row.model_dump(mode="json") for row in clusters],
+                "unassigned_requirement_ids": [str(requirement_id) for requirement_id in unassigned],
+            },
+        }

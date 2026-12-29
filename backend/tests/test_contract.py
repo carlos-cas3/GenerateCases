@@ -145,7 +145,7 @@ def test_stage_metadata_contract(store, validate) -> None:
 
 
 def test_results_contracts(client: TestClient, store, validate) -> None:
-    """F12-01: las respuestas 200 de los 6 GET de resultados cumplen sus esquemas del YAML."""
+    """F12-01: las respuestas 200 de los GET de resultados cumplen sus esquemas del YAML."""
     from tests.test_results_api import seed_results
 
     seeded = seed_results(store)
@@ -159,6 +159,7 @@ def test_results_contracts(client: TestClient, store, validate) -> None:
         (f"{base}/test-cases", {"requirement_id": requirement_id}, "TestCaseList"),
         (f"{base}/test-cases/{seeded.cases['CP-001']}", {}, "TestCase"),
         (f"{base}/test-cases/{seeded.cases['CP-002']}", {}, "TestCase"),
+        (f"{base}/results-bundle", {}, "ResultsBundle"),
         (f"{base}/traceability", {}, "TraceabilityList"),
         (f"{base}/traceability", {"covered": "false", "relation_status": "pending"}, "TraceabilityList"),
     ]
@@ -176,6 +177,7 @@ def test_empty_results_contracts(client: TestClient, store, validate) -> None:
         ("requirements", "RequirementList"),
         ("clusters", "ClusterList"),
         ("test-cases", "TestCaseList"),
+        ("results-bundle", "ResultsBundle"),
         ("traceability", "TraceabilityList"),
     ):
         validate(client.get(f"{base}/{suffix}").json(), schema_name)
@@ -188,8 +190,9 @@ def test_results_error_contracts(client: TestClient, store, validate) -> None:
         client.get(f"{URL}/{generation_id}/test-cases/{uuid4()}"),
         client.get(f"{URL}/{generation_id}/traceability", params={"limit": 101}),
         client.get(f"{URL}/no-es-uuid/clusters"),
+        client.get(f"{URL}/{uuid4()}/results-bundle"),
     ]
-    assert [r.status_code for r in responses] == [404, 404, 400, 400]
+    assert [r.status_code for r in responses] == [404, 404, 400, 400, 404]
     for response in responses:
         validate(response.json(), "Error")
 
@@ -212,13 +215,13 @@ def test_security_scheme_in_spec(client: TestClient) -> None:
     assert spec["paths"]["/api/v1/health"]["get"]["security"] == []
     assert spec["paths"]["/api/v1/health/components"]["get"]["security"] == []
 
-    # Operaciones con handler (las del app real), salvo Health: las 17 protegidas llevan 401.
+    # Operaciones con handler (las del app real), salvo Health: las 18 protegidas llevan 401.
     implemented = {
         (path, method)
         for path, item in client.app.openapi()["paths"].items()
         for method in item
     }
     protected = {op for op in implemented if not op[0].startswith("/api/v1/health")}
-    assert len(protected) == 17
+    assert len(protected) == 18
     assert [op for op in sorted(protected) if "401" not in spec["paths"][op[0]][op[1]]["responses"]] == []
     assert all("security" not in spec["paths"][path][method] for path, method in protected)

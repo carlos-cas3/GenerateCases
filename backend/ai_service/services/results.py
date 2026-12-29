@@ -10,6 +10,7 @@ from ai_service.schemas.results import (
     ClusterList,
     RelationStatus,
     RequirementList,
+    ResultsBundle,
     TestCase,
     TestCaseList,
     TraceabilityItem,
@@ -20,10 +21,11 @@ from ai_service.schemas.results import (
 
 
 class ResultsService:
-    """Compone las respuestas de los 6 GET de resultados.
+    """Compone las respuestas de los GET de resultados.
 
-    Cada método comprueba antes que la generación existe (`GenerationNotFound`, D-5). Una
-    generación existente sin filas devuelve listas vacías (resultados parciales, D-2).
+    Cada método comprueba antes que la generación existe (`GenerationNotFound`, D-5), salvo
+    `get_results_bundle`, que lo sabe por su única lectura. Una generación existente sin filas
+    devuelve listas vacías (resultados parciales, D-2).
     """
 
     def __init__(self, generations: GenerationsRepository, results: ResultsRepository) -> None:
@@ -106,3 +108,10 @@ class ResultsService:
             for row in rows
         ]
         return TraceabilityList(items=items, pagination=Pagination(limit=limit, offset=offset, total=total))
+
+    async def get_results_bundle(self, generation_id: UUID) -> ResultsBundle:
+        """Paquete completo para exportar (d-13), con una sola llamada al repositorio."""
+        bundle = await self._results.export_generation_results(generation_id)
+        if bundle is None:
+            raise GenerationNotFound()
+        return ResultsBundle.model_validate({"generation_id": generation_id, **bundle})

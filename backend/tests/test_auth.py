@@ -20,8 +20,8 @@ OTHER = UUID("00000000-0000-4000-8000-000000000002")
 GEN = f"/api/v1/generations/{MISSING}"
 TXT_FILE = {"file": ("notas.txt", b"Como usuario quiero entrar.", "text/plain")}
 
-# (método, path, kwargs de la petición, status esperado con auth superada). Las 17 operaciones
-# de documents (5), generations (6) y results (6); el store del conftest siembra DOCUMENT_ID.
+# (método, path, kwargs de la petición, status esperado con auth superada). Las 18 operaciones
+# de documents (5), generations (6) y results (7); el store del conftest siembra DOCUMENT_ID.
 PROTECTED: list[tuple[str, str, dict[str, Any], int]] = [
     ("POST", "/api/v1/documents", {"files": TXT_FILE}, 201),
     ("GET", "/api/v1/documents", {}, 200),
@@ -40,6 +40,7 @@ PROTECTED: list[tuple[str, str, dict[str, Any], int]] = [
     ("GET", f"{GEN}/test-cases", {}, 404),
     ("GET", f"{GEN}/test-cases/{OTHER}", {}, 404),
     ("GET", f"{GEN}/traceability", {}, 404),
+    ("GET", f"{GEN}/results-bundle", {}, 404),
 ]
 IDS = [f"{method} {path}" for method, path, _, _ in PROTECTED]
 BAD_HEADERS = [
@@ -67,9 +68,9 @@ def _assert_unauthorized(response: Any) -> None:
     assert "www-authenticate" not in response.headers  # D-4
 
 
-def test_inventory_covers_the_17_protected_operations() -> None:
-    assert len(PROTECTED) == 17
-    assert len({(method, path) for method, path, _, _ in PROTECTED}) == 17
+def test_inventory_covers_the_18_protected_operations() -> None:
+    assert len(PROTECTED) == 18
+    assert len({(method, path) for method, path, _, _ in PROTECTED}) == 18
 
 
 # 1. Auth desactivada (regresión) -------------------------------------------------------------
@@ -106,7 +107,7 @@ def test_disabled_keeps_business_status(
     assert response.status_code == expected
 
 
-# 2. 401 en las 17 operaciones ----------------------------------------------------------------
+# 2. 401 en las 18 operaciones ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("method", "path", "kwargs", "expected"), PROTECTED, ids=IDS)

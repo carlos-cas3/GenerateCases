@@ -1,15 +1,17 @@
-"""F12-01: los 6 GET de lectura de resultados sobre el fake en memoria (§6 del issue)."""
+"""F12-01 y d-13: los GET de lectura de resultados sobre el fake en memoria (§6 del issue)."""
 
 import asyncio
 from dataclasses import dataclass
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from ai_service.repositories.in_memory import InMemoryPipelineResultsRepository, InMemoryStore
+from ai_service.repositories.supabase_results import SupabaseResultsRepository
 from ai_service.schemas.generations import GenerationStatus
-from tests.conftest import DOCUMENT_ID
+from tests.conftest import DOCUMENT_ID, make_settings
 from tests.factories import add_generation
 
 URL = "/api/v1/generations"
@@ -401,9 +403,96 @@ def test_generation_without_clustering_has_empty_clusters(client: TestClient, st
     }
 
 
+# 6b. Paquete completo para exportar (d-13) ----------------------------------------------------
+def test_results_bundle_matches_the_other_endpoints(client: TestClient, seeded: Seeded) -> None:
+    base = f"{URL}/{seeded.generation_id}"
+    summaries = client.get(f"{base}/test-cases").json()["items"]
+
+    response = client.get(f"{base}/results-bundle")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "generation_id": str(seeded.generation_id),
+        "user_stories": client.get(f"{base}/user-stories").json()["items"],
+        "requirements": client.get(f"{base}/requirements").json()["items"],
+        "test_cases": [client.get(f"{base}/test-cases/{case['id']}").json() for case in summaries],
+        "clusters": client.get(f"{base}/clusters").json(),
+    }
+    assert [case["code"] for case in response.json()["test_cases"]] == ["CP-001", "CP-002", "CP-003"]
+
+
+def test_results_bundle_of_empty_generation(client: TestClient, store: InMemoryStore) -> None:
+    generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.QUEUED)
+
+    response = client.get(f"{URL}/{generation_id}/results-bundle")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "generation_id": str(generation_id),
+        "user_stories": [],
+        "requirements": [],
+        "test_cases": [],
+        "clusters": {"items": [], "unassigned_requirement_ids": []},
+    }
+
+
+class _RpcClient:
+    """Cliente Supabase mínimo: responde `data` a cualquier RPC y anota las llamadas."""
+
+    def __init__(self, data: object) -> None:
+        self._data = data
+        self.calls: list[tuple[str, dict]] = []
+
+    def rpc(self, name: str, params: dict) -> "_RpcClient":
+        self.calls.append((name, params))
+        return self
+
+    def execute(self) -> SimpleNamespace:
+        return SimpleNamespace(data=self._data)
+
+
+@pytest.mark.parametrize("data", [None, {"user_stories": []}])
+def test_supabase_repository_exports_with_a_single_rpc(data: object) -> None:
+    client = _RpcClient(data)
+    generation_id = uuid4()
+
+    result = asyncio.run(SupabaseResultsRepository(client).export_generation_results(generation_id))
+
+    assert result == data
+    assert client.calls == [("export_generation_results", {"p_generation_id": str(generation_id)})]
+
+
+def test_supabase_client_uses_http1_and_keeps_its_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-7: la sesión PostgREST se comparte entre hilos y HTTP/2 no lo admite."""
+    from supabase import create_client
+
+    from ai_service.clients import supabase as module
+
+    created = create_client("https://example.supabase.co", "test-key")
+    default = created.postgrest.session
+    options: dict = {}
+
+    class RecordingSession(type(default)):
+        def __init__(self, **kwargs: object) -> None:
+            options.update(kwargs)
+            super().__init__(**kwargs)
+
+    default.__class__ = RecordingSession
+    monkeypatch.setattr(module, "create_client", lambda url, key: created)
+    settings = make_settings(supabase_url="https://example.supabase.co", supabase_service_role_key="test-key")
+
+    session = module.create_supabase_client(settings).postgrest.session
+
+    assert options["http2"] is False
+    assert default.is_closed and not session.is_closed
+    assert (session.base_url, session.timeout) == (default.base_url, default.timeout)
+    assert session.headers["apikey"] == "test-key"
+
+
 # 7. 404 transversal -------------------------------------------------------------------------
 @pytest.mark.parametrize(
-    "suffix", ["user-stories", "requirements", "clusters", "test-cases", "traceability", f"test-cases/{uuid4()}"]
+    "suffix", ["user-stories", "requirements", "clusters", "test-cases", "traceability", "results-bundle",
+               f"test-cases/{uuid4()}"]
 )
 def test_unknown_generation_is_404(client: TestClient, suffix: str) -> None:
     response = client.get(f"{URL}/{uuid4()}/{suffix}")
@@ -423,7 +512,6 @@ def test_app_without_injected_results_repository_starts_empty(store: InMemorySto
     from ai_service.clients.llm_fake import FakeLlmClient
     from ai_service.main import create_app
     from ai_service.repositories.in_memory import InMemoryDocumentsRepository, InMemoryGenerationsRepository
-    from tests.conftest import make_settings
     from tests.factories import FakeDocumentStorage
 
     generation_id = add_generation(store, document_id=DOCUMENT_ID, status=GenerationStatus.COMPLETED)
@@ -453,6 +541,7 @@ def test_openapi_exposes_operation_ids_and_tags(client: TestClient) -> None:
         f"{base}/test-cases": ("listTestCases", ["Results"]),
         f"{base}/test-cases/{{test_case_id}}": ("getTestCase", ["Results"]),
         f"{base}/traceability": ("getTraceability", ["Traceability"]),
+        f"{base}/results-bundle": ("getResultsBundle", ["Results"]),
     }
     for path, (operation_id, tags) in expected.items():
         operation = paths[path]["get"]
