@@ -132,7 +132,7 @@ gh pr create --base main --head <rama> \
 |---|---|---|
 | Backend CI/CD | `.github/workflows/backend-ci.yml` | En todo PR a `main`: `pytest` con cobertura y SonarCloud. En push a `main` con cambios en `backend/**`: dispara el deploy de Render. |
 | Frontend CI/CD | `.github/workflows/frontend-ci.yml` | En todo PR a `main`: lint, build, presupuesto de rendimiento (`perf:check`), tests con cobertura y SonarCloud. En push a `main` con cambios en `frontend/**`: dispara el deploy de Vercel. |
-| PR labels | `.github/workflows/pr-labels.yml` | Aplica `.github/labeler.yml` con `actions/labeler`; usa `pull_request_target` para poder etiquetar PRs de Dependabot. |
+| PR labels | `.github/workflows/pr-labels.yml` | Aplica `.github/labeler.yml` con `actions/labeler` fijado a un SHA (`v7.0.0`); usa `pull_request_target` para poder etiquetar PRs de Dependabot. En repos públicos ese evento está bloqueado por defecto: lo permite la política de Actions `pr-labels-pull-request-target`, acotada a este archivo y a los actores con escritura y Dependabot. |
 | PR title | `.github/workflows/pr-title.yml` | Comprueba `tipo(ámbito): resumen` en el título del PR. |
 | Dependabot | `.github/dependabot.yml` | PRs semanales de npm (frontend) y pip (backend) agrupando minor+patch, y mensuales de GitHub Actions. |
 
