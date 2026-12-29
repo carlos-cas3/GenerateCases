@@ -30,6 +30,10 @@ export interface ExecutionHistoryTableCardProps {
     totalCount: number;
     /** Filas filtradas de todas las páginas: lo que abarcan el checkbox de cabecera y los botones de lote. */
     targetRows: ExecutionRecord[];
+    /** Generaciones cargadas antes de filtrar (máx. 100). */
+    loadedCount: number;
+    /** Total que informa el backend (`pagination.total`). */
+    serverTotal: number;
     hasActiveFilters: boolean;
     onClearFilters: () => void;
 
@@ -162,6 +166,8 @@ const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clus
 export function ExecutionHistoryTableCard({
     rows,
     totalCount,
+    loadedCount,
+    serverTotal,
     targetRows,
     hasActiveFilters,
     onClearFilters,
@@ -300,48 +306,57 @@ export function ExecutionHistoryTableCard({
                     {errorMessage}
                 </Alert>
             ) : (
-                <DataTable
-                    ariaLabel="Generaciones"
-                    minWidth={960}
-                    rows={rows}
-                    columns={COLUMNS}
-                    isLoading={isLoading}
-                    skeletonRows={pageSize}
-                    empty={empty}
-                    sort={{ state: sort, onChange: onSortChange }}
-                    selection={{
-                        selected,
-                        onToggle: onToggleSelect,
-                        getLabel: (record) => `Seleccionar ${record.documentName}, ${clusteringLabel(record)}`,
-                        headerCheckbox: {
-                            checked: allSelected,
-                            indeterminate: selectedInTargets > 0 && !allSelected,
-                            disabled: targets.length === 0,
-                            onChange: () => onToggleAll(!allSelected),
-                            ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
-                        },
-                    }}
-                    actions={{
-                        render: renderActions,
-                        ariaLabel: (record) => `Acciones de ${getRowLabel(record)}`,
-                    }}
-                    pagination={
-                        totalCount > 0
-                            ? {
-                                  count: totalCount,
-                                  page,
-                                  pageSize,
-                                  rowsPerPageOptions: PAGE_SIZE_OPTIONS,
-                                  onPageChange,
-                                  onPageSizeChange: (size) => onPageSizeChange(size as PageSize),
-                                  showFirstButton: true,
-                                  showLastButton: true,
-                                  getItemAriaLabel: (type) => PAGINATION_LABELS[type],
-                                  sx: { borderTop: "1px solid", borderColor: "divider" },
-                              }
-                            : undefined
-                    }
-                />
+                <>
+                    {!isLoading && loadedCount > 0 && serverTotal > loadedCount && (
+                        <Alert severity="info" variant="outlined">
+                            Mostrando las {loadedCount} más recientes de {serverTotal} generaciones. La
+                            búsqueda, los filtros y el orden solo cubren las mostradas.
+                        </Alert>
+                    )}
+
+                    <DataTable
+                        ariaLabel="Generaciones"
+                        minWidth={960}
+                        rows={rows}
+                        columns={COLUMNS}
+                        isLoading={isLoading}
+                        skeletonRows={pageSize}
+                        empty={empty}
+                        sort={{ state: sort, onChange: onSortChange }}
+                        selection={{
+                            selected,
+                            onToggle: onToggleSelect,
+                            getLabel: (record) => `Seleccionar ${record.documentName}, ${clusteringLabel(record)}`,
+                            headerCheckbox: {
+                                checked: allSelected,
+                                indeterminate: selectedInTargets > 0 && !allSelected,
+                                disabled: targets.length === 0,
+                                onChange: () => onToggleAll(!allSelected),
+                                ariaLabel: allSelected ? "Deseleccionar todas las generaciones" : "Seleccionar todas las generaciones",
+                            },
+                        }}
+                        actions={{
+                            render: renderActions,
+                            ariaLabel: (record) => `Acciones de ${getRowLabel(record)}`,
+                        }}
+                        pagination={
+                            totalCount > 0
+                                ? {
+                                      count: totalCount,
+                                      page,
+                                      pageSize,
+                                      rowsPerPageOptions: PAGE_SIZE_OPTIONS,
+                                      onPageChange,
+                                      onPageSizeChange: (size) => onPageSizeChange(size as PageSize),
+                                      showFirstButton: true,
+                                      showLastButton: true,
+                                      getItemAriaLabel: (type) => PAGINATION_LABELS[type],
+                                      sx: { borderTop: "1px solid", borderColor: "divider" },
+                                  }
+                                : undefined
+                        }
+                    />
+                </>
             )}
         </BaseCard>
     );

@@ -4,7 +4,7 @@
  */
 import { isAbortError, request } from "@/shared/api";
 import { nextAvailableFilename } from "@/shared/utils/nextAvailableFilename";
-import type { Generation, RecentExecution } from "../types";
+import type { Generation, GenerationListPage, RecentExecution } from "../types";
 import { sha256Hex } from "../utils/fileChecksum";
 import {
     requirementsCount,
@@ -183,9 +183,9 @@ export const generationService = {
 
     /**
      * `GET /generations?limit=&offset=0` con la generación completa (etapas, advertencias
-     * y conteos). El contrato pagina con `limit ≤ 100`.
+     * y conteos) y el total del servidor. El contrato pagina con `limit ≤ 100`.
      */
-    async listGenerations(limit: number, signal?: AbortSignal): Promise<Generation[]> {
+    async listGenerations(limit: number, signal?: AbortSignal): Promise<GenerationListPage> {
         const params = new URLSearchParams({
             limit: String(limit),
             offset: "0",
@@ -194,7 +194,7 @@ export const generationService = {
             `/generations?${params}`,
             { signal },
         );
-        return list.items.map(mapGeneration);
+        return { items: list.items.map(mapGeneration), total: list.pagination.total };
     },
 
     /**

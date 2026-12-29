@@ -1,13 +1,13 @@
 import { useAsyncData } from "@/shared/hooks/useAsyncData";
 import { generationService } from "../services/generationService";
-import type { Generation } from "../types";
+import type { GenerationListPage } from "../types";
 
 /** Máximo que admite el contrato (`limit ≤ 100`); el mismo alcance que el Historial. */
 export const LIST_LIMIT = 100;
 
-const NO_GENERATIONS: Generation[] = [];
+const NO_GENERATIONS: GenerationListPage = { items: [], total: 0 };
 
-/** Todas las generaciones (hasta `LIST_LIMIT`). Sin polling: se carga al montar y con `reload`. */
+/** Las generaciones más recientes (hasta `LIST_LIMIT`) y el `total` del servidor. Sin polling: se carga al montar y con `reload`. */
 export function useGenerationList() {
     const { data, isLoading, isFetching, error, reload } = useAsyncData(
         (signal) => generationService.listGenerations(LIST_LIMIT, signal),
@@ -20,5 +20,5 @@ export function useGenerationList() {
         },
     );
 
-    return { generations: data, isLoading, isFetching, error, reload };
+    return { generations: data.items, total: data.total, isLoading, isFetching, error, reload };
 }

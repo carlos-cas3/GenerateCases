@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     download: vi.fn(),
     list: {
         generations: [] as Generation[],
+        /** Sin valor, el servidor no tiene más que las cargadas. */
+        total: undefined as number | undefined,
         isLoading: false,
         isFetching: false,
         error: undefined as string | undefined,
@@ -21,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../hooks/useGenerationList', () => ({
     useGenerationList: () => ({
         generations: mocks.list.generations,
+        total: mocks.list.total ?? mocks.list.generations.length,
         isLoading: mocks.list.isLoading,
         isFetching: mocks.list.isFetching,
         error: mocks.list.error,
@@ -78,6 +81,22 @@ describe('GenerationsPage: carga y filtros', () => {
         mocks.list.isLoading = false
         mocks.list.isFetching = false
         mocks.list.error = undefined
+        mocks.list.total = undefined
+    })
+
+    it('avisa del tope solo si el servidor tiene más de las cargadas, también al filtrar', async () => {
+        const user = userEvent.setup()
+        mocks.list.generations = [makeGeneration('g1'), makeGeneration('g2')]
+        const { rerender } = render(<GenerationsPage onOpenExecution={vi.fn()} />)
+        expect(screen.queryByText(/Mostrando las/)).not.toBeInTheDocument()
+
+        mocks.list.total = 5
+        rerender(<GenerationsPage onOpenExecution={vi.fn()} />)
+        const notice = /Mostrando las 2 más recientes de 5 generaciones\./
+        expect(screen.getByText(notice)).toBeInTheDocument()
+        await user.type(screen.getByLabelText('Buscar por nombre del documento'), 'g1')
+        expect(screen.queryByText('g2.pdf')).not.toBeInTheDocument()
+        expect(screen.getByText(notice)).toBeInTheDocument()
     })
 
     it('muestra el encabezado, la lista y abre el pipeline', async () => {

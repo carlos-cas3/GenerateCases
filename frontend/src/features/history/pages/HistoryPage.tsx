@@ -45,7 +45,7 @@ export interface HistoryPageProps {
 
 /** Orquesta header, filtros, tabla y modal de eliminación. */
 export function HistoryPage({ onView }: HistoryPageProps) {
-    const { records, isLoading, error, reload, remove } = useExecutions();
+    const { records, total, isLoading, error, reload, remove } = useExecutions();
     const query = useHistoryQuery(records);
 
     // Se guardan ids y se derivan los registros: si se elimina o actualiza uno, la selección no queda obsoleta.
@@ -176,6 +176,8 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     rows={query.rows}
                     totalCount={query.totalCount}
                     targetRows={query.filteredRows}
+                    loadedCount={records.length}
+                    serverTotal={total}
                     hasActiveFilters={query.hasActiveFilters}
                     onClearFilters={query.clearFilters}
                     sort={query.sort}

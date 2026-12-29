@@ -48,6 +48,7 @@ const r2 = record({
 
 const makeExecutions = (records: ExecutionRecord[]) => ({
     records,
+    total: records.length,
     isLoading: false,
     error: undefined as string | undefined,
     reload: vi.fn(),
@@ -130,6 +131,16 @@ describe('HistoryPage', () => {
             }),
         )
         expect(onView).toHaveBeenCalledWith(r1)
+    })
+
+    it('avisa del tope solo si el servidor tiene más de las cargadas', () => {
+        setup()
+        const { rerender } = render(<HistoryPage />)
+        expect(screen.queryByText(/Mostrando las/)).not.toBeInTheDocument()
+
+        setup({ executions: { total: 5 } })
+        rerender(<HistoryPage />)
+        expect(screen.getByText(/Mostrando las 2 más recientes de 5 generaciones\./)).toBeInTheDocument()
     })
 
     it('mientras carga muestra esqueletos y no la tabla de datos', () => {

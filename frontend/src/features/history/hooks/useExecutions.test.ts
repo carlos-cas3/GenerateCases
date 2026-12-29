@@ -36,10 +36,11 @@ describe('useExecutions', () => {
     })
 
     it('carga las ejecuciones y elimina en servicio y en memoria', async () => {
-        listExecutionsMock.mockResolvedValue([record('a'), record('b'), record('c')])
+        listExecutionsMock.mockResolvedValue({ records: [record('a'), record('b'), record('c')], total: 145 })
         const { result } = renderHook(() => useExecutions())
         await waitFor(() => expect(result.current.records).toHaveLength(3))
         expect(listExecutionsMock).toHaveBeenCalledTimes(1)
+        expect(result.current.total).toBe(145)
 
         deleteExecutionsMock.mockResolvedValue({ deletedIds: ['a', 'c'], failures: [] })
         await act(async () => {
@@ -50,10 +51,22 @@ describe('useExecutions', () => {
         })
         expect(deleteExecutionsMock).toHaveBeenCalledWith(['a', 'c'])
         expect(result.current.records.map((r) => r.id)).toEqual(['b'])
+        expect(result.current.total).toBe(143)
+    })
+
+    it('al eliminar, el total no baja de 0', async () => {
+        listExecutionsMock.mockResolvedValue({ records: [record('a'), record('b')], total: 1 })
+        const { result } = renderHook(() => useExecutions())
+        await waitFor(() => expect(result.current.records).toHaveLength(2))
+        deleteExecutionsMock.mockResolvedValue({ deletedIds: ['a', 'b'], failures: [] })
+        await act(async () => {
+            await result.current.remove([record('a'), record('b')])
+        })
+        expect(result.current.total).toBe(0)
     })
 
     it('con fallo parcial quita solo las borradas y devuelve las fallidas con su registro', async () => {
-        listExecutionsMock.mockResolvedValue([record('a'), record('b'), record('c')])
+        listExecutionsMock.mockResolvedValue({ records: [record('a'), record('b'), record('c')], total: 3 })
         const { result } = renderHook(() => useExecutions())
         await waitFor(() => expect(result.current.records).toHaveLength(3))
         const error = new Error('boom')
@@ -65,10 +78,11 @@ describe('useExecutions', () => {
             })
         })
         expect(result.current.records.map((r) => r.id)).toEqual(['b', 'c'])
+        expect(result.current.total).toBe(2)
     })
 
     it('propaga el fallo al eliminar sin tocar la lista local', async () => {
-        listExecutionsMock.mockResolvedValue([record('a')])
+        listExecutionsMock.mockResolvedValue({ records: [record('a')], total: 1 })
         const { result } = renderHook(() => useExecutions())
         await waitFor(() => expect(result.current.records).toHaveLength(1))
         deleteExecutionsMock.mockRejectedValue(new Error('boom'))
@@ -76,6 +90,7 @@ describe('useExecutions', () => {
             await expect(result.current.remove([record('a')])).rejects.toThrow('boom')
         })
         expect(result.current.records.map((r) => r.id)).toEqual(['a'])
+        expect(result.current.total).toBe(1)
     })
 
     it('expone el mensaje de error de carga', async () => {
