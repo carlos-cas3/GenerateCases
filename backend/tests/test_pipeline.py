@@ -5,6 +5,7 @@ from uuid import uuid4
 from ai_service.core.errors import InvalidStateTransition
 from ai_service.pipeline.cancellation import CACHE_SECONDS, CancellationToken, PipelineCancelled
 from ai_service.pipeline.context import PipelineConfiguration, PipelineContext
+from ai_service.pipeline.contracts.p6 import P6Output, UnitFailure
 from ai_service.pipeline.events import PipelineEvent
 from ai_service.pipeline.orchestrator import PipelineOrchestrator
 from ai_service.pipeline.stages import StageBase, StageError, StageResult, build_stub_stages
@@ -85,6 +86,7 @@ async def test_failed_state_write_marks_generation_failed(store) -> None:
     statuses = {s.stage_key.value: s.status for s in record.stages}
     assert statuses["p2"] == StageStatus.COMPLETED
     assert statuses["p3"] == StageStatus.PENDING
+    assert set(record.summary.values()) == {0}
 
 
 async def test_guarded_update_rejects_invalid_transition(store) -> None:
@@ -385,6 +387,164 @@ async def test_summary_is_written_before_the_cancelled_status(store) -> None:
     await PipelineRunService(repo, build_stub_stages(0)).run(context, _uncached_token(repo, generation_id))
 
     assert repo.order == ["running", "summary", "cancelled"]
+
+
+# --- summary publicado por etapa y en todo cierre (F12-03) ---
+
+
+class _SummaryLog(InMemoryGenerationsRepository):
+    """Anota en orden las etapas cerradas, los estados de la generación y cada summary escrito."""
+
+    def __init__(self, store) -> None:
+        super().__init__(store)
+        self.log: list[str] = []
+        self.summaries: list[dict[str, int]] = []
+
+    async def update_stage(self, generation_id, stage_key, **kwargs):
+        await super().update_stage(generation_id, stage_key, **kwargs)
+        if kwargs["status"] != StageStatus.RUNNING:
+            self.log.append(stage_key.value)
+
+    async def update_summary(self, generation_id, summary):
+        await super().update_summary(generation_id, summary)
+        self.log.append("summary")
+        self.summaries.append(summary.model_dump())
+
+    async def update_generation_status(self, generation_id, **kwargs):
+        await super().update_generation_status(generation_id, **kwargs)
+        self.log.append(kwargs["status"].value)
+
+
+def _counts(stories: int, requirements: int, clusters: int, cases: int, failed_units: int) -> dict[str, int]:
+    return {
+        "user_stories_count": stories,
+        "requirements_count": requirements,
+        "clusters_count": clusters,
+        "test_cases_count": cases,
+        "test_cases_failed_units": failed_units,
+    }
+
+
+def _persisting_stages(store, generation_id, context, *, failing: StageBase | None = None) -> list[StageBase]:
+    """Stubs en los que P1, P2, P4 y P6 siembran filas: 3 HU, 2 RF, 1 clúster, 4 CP y 1 unidad fallida."""
+
+    def seed(table: str, count: int):
+        async def hook() -> None:
+            getattr(store, table)[generation_id] = {str(n): {} for n in range(count)}
+            if table == "test_cases":
+                failure = UnitFailure(unit_id="U-002", error_code="UNIT_GENERATION_FAILED", message="Fallo.")
+                context.p6_output = P6Output(failed_units=(failure,))
+
+        return hook
+
+    replacements: dict[StageKey, StageBase] = {
+        StageKey.P1: _HookStage(StageKey.P1, seed("user_stories", 3)),
+        StageKey.P2: _HookStage(StageKey.P2, seed("requirements", 2)),
+        StageKey.P4: _HookStage(StageKey.P4, seed("clusters", 1)),
+        StageKey.P6: _HookStage(StageKey.P6, seed("test_cases", 4)),
+    }
+    if failing is not None:
+        replacements[failing.key] = failing
+    return [replacements.get(stage.key, stage) for stage in build_stub_stages(0)]
+
+
+def _failing_stage(key: StageKey, error: Exception) -> StageBase:
+    async def hook() -> None:
+        raise error
+
+    return _HookStage(key, hook)
+
+
+async def test_summary_is_published_after_each_persisting_stage(store) -> None:
+    repo, generation_id, context = _run_setup(store, _SummaryLog(store))
+
+    await PipelineRunService(repo, _persisting_stages(store, generation_id, context)).run(context)
+
+    assert repo.log == [
+        "running", "p1", "summary", "p2", "summary", "p3", "p4", "summary", "p5", "p6", "summary", "p7",
+        "summary", "completed",
+    ]
+    assert repo.summaries == [
+        _counts(3, 0, 0, 0, 0),
+        _counts(3, 2, 0, 0, 0),
+        _counts(3, 2, 1, 0, 0),
+        _counts(3, 2, 1, 4, 1),
+        _counts(3, 2, 1, 4, 1),
+    ]
+
+
+async def test_summary_is_null_until_p1_completes(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    seen: list = []
+
+    async def look() -> None:
+        seen.append((await repo.get_by_id(generation_id)).summary)
+
+    stages = [_HookStage(s.key, look) if s.key in (StageKey.P1, StageKey.P2) else s for s in build_stub_stages(0)]
+    await PipelineRunService(repo, stages).run(context)
+
+    assert seen[0] is None
+    assert seen[1] is not None
+
+
+async def test_blocking_failure_publishes_summary_before_failed(store) -> None:
+    repo, generation_id, context = _run_setup(store, _SummaryLog(store))
+
+    await PipelineRunService(repo, build_stub_stages(0, "p2")).run(context)
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.FAILED
+    assert set(record.summary.values()) == {0}
+    assert repo.log == ["running", "p1", "summary", "p2", "summary", "failed"]
+
+
+async def test_failure_before_any_persisting_stage_leaves_a_zero_summary(store) -> None:
+    repo, generation_id, context = _run_setup(store, _SummaryLog(store))
+
+    await PipelineRunService(repo, build_stub_stages(0, "p1")).run(context)
+
+    assert repo.log == ["running", "p1", "summary", "failed"]
+    assert repo.summaries == [_counts(0, 0, 0, 0, 0)]
+
+
+async def test_p6_threshold_failure_keeps_partial_counts_and_zero_failed_units(store) -> None:
+    repo, generation_id, context = _run_setup(store)
+    p6 = _failing_stage(StageKey.P6, StageError("GENERATION_THRESHOLD_EXCEEDED", "2 de 3 unidad(es) fallaron."))
+
+    await PipelineRunService(repo, _persisting_stages(store, generation_id, context, failing=p6)).run(context)
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.FAILED
+    assert record.summary == _counts(3, 2, 1, 0, 0)
+    assert record.stages[5].error_code == "GENERATION_THRESHOLD_EXCEEDED"
+
+
+async def test_unexpected_error_after_p6_keeps_its_failed_units(store) -> None:
+    class FailsAtP7(_SummaryLog):
+        async def update_stage(self, generation_id, stage_key, **kwargs):
+            if stage_key == StageKey.P7:
+                raise ConnectionError("supabase caído")
+            await super().update_stage(generation_id, stage_key, **kwargs)
+
+    repo, generation_id, context = _run_setup(store, FailsAtP7(store))
+
+    await PipelineRunService(repo, _persisting_stages(store, generation_id, context)).run(context)
+
+    record = await repo.get_by_id(generation_id)
+    assert record.status == GenerationStatus.FAILED
+    assert record.error_message == INTERNAL_FAILURE_MESSAGE
+    assert record.summary == _counts(3, 2, 1, 4, 1)
+    assert repo.log[-2:] == ["summary", "failed"]
+
+
+async def test_stop_after_publishes_summary_per_stage(store) -> None:
+    repo, generation_id, context = _run_setup(store, _SummaryLog(store))
+
+    await PipelineRunService(repo, build_stub_stages(0), stop_after=StageKey.P4).run(context)
+
+    assert repo.log == [
+        "running", "p1", "summary", "p2", "summary", "p3", "p4", "summary", "p5", "p6", "p7", "summary", "completed",
+    ]
 
 
 async def test_late_writes_cannot_reopen_a_cancelled_generation(store) -> None:

@@ -83,7 +83,7 @@ def test_happy_path_completes_all_stages(client: TestClient) -> None:
         assert stages[key]["started_at"] is not None and stages[key]["completed_at"] is not None
         assert stages[key]["error_code"] is None
         assert stages[key]["warnings"] == [] and stages[key]["llm_runs"] == []
-    # D-F7-8: el summary se escribe al completar; con etapas simuladas no hay resultados persistidos.
+    # D-F7-8: el summary se refresca al completar; con etapas simuladas no hay resultados persistidos.
     assert body["summary"] == {
         "user_stories_count": 0,
         "requirements_count": 0,
@@ -144,6 +144,14 @@ def test_injected_failure_at_p4(client_factory: ClientFactory) -> None:
     assert "Fallo simulado" not in stages["p4"]["error_message"]
     assert stages["p4"]["completed_at"] is not None
     assert stages["p4"]["error_code"] == "INTERNAL_ERROR"
+    # F12-03: también una `failed` publica los conteos de lo persistido.
+    assert body["summary"] == {
+        "user_stories_count": 0,
+        "requirements_count": 0,
+        "clusters_count": 0,
+        "test_cases_count": 0,
+        "test_cases_failed_units": 0,
+    }
     for key in ("p5", "p6", "p7"):
         assert stages[key]["status"] == "pending"
         assert stages[key]["started_at"] is None and stages[key]["completed_at"] is None
