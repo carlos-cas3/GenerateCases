@@ -1,11 +1,9 @@
 # Issue d-24 — Nueva generación: colores de los iconos del archivo elegido (vista previa, reemplazar y eliminar)
 
-> **Estado:** 🟡 implementado en la rama `issue_d-24` (2026-12-28; pendiente de revisión del responsable).
-> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
-> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
-> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-24` nueva
-> creada desde `main` tras ese merge (el nombre queda libre al borrarse la rama del PR). En la
-> misma rama de docs se redactan d-25, d-26, d-27, d-28 y d-29.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); implementación mergeada en `main` con la PR #195 (`740e91f`); evidencia y cierre en §13.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #186 (`1a28a60`, 2026-12-28) trajo
+> los issues d-24 a d-29 y la PR #195 (`740e91f`, 2026-12-29) la implementación de d-24; la rama de
+> este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-24. **NO consume** d-23 (🔲 redactado en `main`), d-25, d-26, d-27, d-28 ni d-29
 > (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales (`origin/main` es la única rama y `frontend/docs/issues/`
@@ -13,7 +11,7 @@
 > existía d-24.
 > **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (tres props `color`
 > en `DocumentUploadCard` y tests); sin backend, sin contrato, sin dependencias nuevas
-> **Relacionado en GitHub:** **#184** (OPEN, «Vista 'Nueva Generación' en 'Nueva Generación'»):
+> **Relacionado en GitHub:** **#184** (CLOSED, «Vista 'Nueva Generación' en 'Nueva Generación'»):
 > al subir un documento aparecen tres iconos sin color; la vista previa debe ser verde,
 > reemplazar archivo azul y eliminar archivo rojo.
 > **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `58ab92d` el
@@ -319,7 +317,7 @@ Sin decisiones abiertas: D-1..D-4 están fijadas en §5.3.
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-24`; pendiente de revisión.
+**Estado:** ✅ cerrado (2026-12-29). Rama `issue_d-24`; mergeada en `main` con la PR #195 (`740e91f`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -357,6 +355,9 @@ respuestas de la API simuladas. No se probó contra un backend real.
 | 5 | ✔ A 390 px, los tres en la misma fila y sin desborde. Consola sin errores |
 | 6 | ✔ Ver §13.2 |
 
-### 13.4 Cierre
+### 13.4 Revisión y cierre (2026-12-29)
 
-Pendiente: el responsable revisa y pasa la cabecera a ✅.
+El responsable confirmó en chat que el cambio funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #195
+(`740e91f`, 2026-12-29). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Los pendientes de la serie siguen en §12 y no bloquean el cierre.
