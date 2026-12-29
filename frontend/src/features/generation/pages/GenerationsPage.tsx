@@ -209,6 +209,7 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                         <TextField
                             size="small"
                             label="Buscar por nombre del documento"
+                            placeholder="Ej.: historias_usuario"
                             value={filters.query}
                             onChange={(e) => changeFilters({ ...filters, query: e.target.value })}
                             sx={{ flex: "2 1 260px", minWidth: 0 }}
