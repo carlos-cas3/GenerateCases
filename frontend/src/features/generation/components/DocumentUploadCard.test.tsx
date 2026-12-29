@@ -245,6 +245,51 @@ describe('DocumentUploadCard: arrastrar, teclado y bloqueos', () => {
     })
 })
 
+describe('DocumentUploadCard: motivo del envío bloqueado', () => {
+    const reason = 'Hay una generación en curso («a.pdf»). Podrás iniciar otra cuando termine.'
+    const file = makeFile('historia.pdf')
+
+    it('explica con un tooltip por qué el envío está deshabilitado', async () => {
+        const user = userEvent.setup()
+        render(<DocumentUploadCard {...baseProps} file={file} submitDisabled submitDisabledReason={reason} />)
+
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit).toBeDisabled()
+        expect(screen.queryByText(reason)).not.toBeInTheDocument()
+        const holder = submit.parentElement as HTMLElement
+        await user.hover(holder)
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
+        expect(holder).toHaveAccessibleDescription(reason)
+    })
+
+    it.each([
+        ['submitDisabled sin motivo', { submitDisabled: true }],
+        ['motivo sin submitDisabled', { submitDisabledReason: reason }],
+        ['formulario deshabilitado', { submitDisabled: true, submitDisabledReason: reason, disabled: true }],
+    ])('con %s no envuelve el botón', (_name, props) => {
+        const { container } = render(<DocumentUploadCard {...baseProps} file={file} {...props} />)
+        const submit = screen.getByRole('button', { name: 'Generar casos de prueba' })
+        expect(submit.parentElement?.tagName).toBe('DIV')
+        expect(container.querySelector(`[title="${reason}"]`)).toBeNull()
+    })
+
+    it('durante la subida manda la fase y no el motivo', () => {
+        const { container } = render(
+            <DocumentUploadCard
+                {...baseProps}
+                file={file}
+                phase="uploading"
+                onCancel={vi.fn()}
+                submitDisabled
+                submitDisabledReason={reason}
+            />,
+        )
+        expect(screen.getByRole('button', { name: 'Subiendo documento…' }).parentElement?.tagName).toBe('DIV')
+        expect(screen.getByRole('button', { name: 'Cancelar la generación en curso' })).toBeEnabled()
+        expect(container.querySelector(`[title="${reason}"]`)).toBeNull()
+    })
+})
+
 describe('DocumentUploadCard: fases de arranque y cancelación', () => {
     it('muestra las etiquetas y el botón Cancelar según la fase', async () => {
         const user = userEvent.setup()
