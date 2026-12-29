@@ -108,7 +108,10 @@ describe('GenerationsPage: carga y filtros', () => {
         render(<GenerationsPage onOpenExecution={onOpenExecution} />)
 
         expect(screen.getByRole('heading', { name: 'Historial de generaciones' })).toBeInTheDocument()
-        expect(screen.getByLabelText('Buscar por nombre del documento')).toBeInTheDocument()
+        expect(screen.getByLabelText('Buscar por nombre del documento')).toHaveAttribute(
+            'placeholder',
+            'Ej.: historias_usuario',
+        )
         expect(screen.getByRole('combobox', { name: 'Estado' })).toBeInTheDocument()
         expect(screen.getByText('informe.pdf')).toBeInTheDocument()
         expect(screen.getByText('reservas.docx')).toBeInTheDocument()
