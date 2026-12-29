@@ -6,6 +6,12 @@ import Typography from '@mui/material/Typography';
 import type { SxProps, Theme } from '@mui/material/styles';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import {
+  GENERATION_OPEN_RECENT_1_SHORTCUT,
+  GENERATION_OPEN_RECENT_2_SHORTCUT,
+  GENERATION_OPEN_RECENT_3_SHORTCUT,
+} from '@/app/shortcuts/shortcuts';
+import { usePageShortcut } from '@/app/shortcuts/usePageShortcut';
 import { BaseCard } from '@/shared/components/BaseCard';
 import type { RecentExecution } from '../types';
 import { formatDateTime } from '@/shared/utils/formatDateTime';
@@ -35,6 +41,15 @@ export function RecentExecutionsCard({
   sx,
 }: RecentExecutionsCardProps) {
   const visible = executions.slice(0, maxItems);
+
+  /** Abre la reciente de esa posición; sin ella, cargando o con error no hay fila que abrir. */
+  const openRecent = (index: number) => {
+    const execution = visible[index];
+    if (!isLoading && !errorMessage && execution) onViewDetails(execution.id);
+  };
+  usePageShortcut(GENERATION_OPEN_RECENT_1_SHORTCUT, () => openRecent(0));
+  usePageShortcut(GENERATION_OPEN_RECENT_2_SHORTCUT, () => openRecent(1));
+  usePageShortcut(GENERATION_OPEN_RECENT_3_SHORTCUT, () => openRecent(2));
 
   return (
     <BaseCard

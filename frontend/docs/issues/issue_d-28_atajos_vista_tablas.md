@@ -1,6 +1,6 @@
 # Issue d-28 — Atajos de teclado: acciones de Nueva generación y navegación por las tablas
 
-> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Estado:** 🟡 implementado en la rama `issue_d-28` (2026-12-28; pendiente de revisión del responsable).
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-28` nueva
@@ -507,20 +507,20 @@ nuevos del panel de ayuda (D-4).
 
 ## 10. Criterios de cierre
 
-- [ ] `Alt+U`, `Alt+A`, `Alt+G` y `Alt+6/7/8` funcionan en Nueva generación con los guards de
+- [x] `Alt+U`, `Alt+A`, `Alt+G` y `Alt+6/7/8` funcionan en Nueva generación con los guards de
       §5.2 y no hacen nada con modales abiertos, en campos de escritura o en estados
       bloqueados.
-- [ ] `Alt+↓`/`Alt+↑` mueven el foco entre las filas visibles de las tres tablas según §5.3
+- [x] `Alt+↓`/`Alt+↑` mueven el foco entre las filas visibles de las tres tablas según §5.3
       (entrada por primera/última, fallback a checkbox, extremos sin cambio, solo página
       actual, nada en carga/vacío).
-- [ ] El panel `?` muestra los grupos «Vista» y «Tablas» con descripciones, notas y teclas
+- [x] El panel `?` muestra los grupos «Vista» y «Tablas» con descripciones, notas y teclas
       correctas; el interruptor apaga todo; los atajos existentes no cambian.
-- [ ] Tests de §7.1 actualizados/nuevos (incluido `Alt+6` movido de negativos); `npm run
+- [x] Tests de §7.1 actualizados/nuevos (incluido `Alt+6` movido de negativos); `npm run
       lint`, `npm run build`, `npm run test`, `npm run test:coverage` y `npm run perf:check`
       en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar provider, preferences,
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin tocar provider, preferences,
       Trazabilidad ni dependencias.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -550,5 +550,45 @@ nuevos del panel de ayuda (D-4).
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
-con el árbol vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-28`; pendiente de revisión.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2 (`frontend/src` no cambió entre `58ab92d` y `20b3a0d`, base de la rama). Sin
+desviaciones respecto a §5. `altDigit` se generaliza en `altCode`, que también usan `Alt+U/A/G`. Con el foco
+en la cabecera de la tabla se entra por la primera o la última fila, igual que desde fuera.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: con la 22.12 instalada en el equipo `jsdom` no arranca, tampoco en `main`. Por falta de
+RAM, las dos suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers) unidos con
+`--merge-reports`, y en parte de ellos con `--testTimeout=20000`: con el equipo cargado, algunos tests pasaban
+por poco de los 5 s por defecto. Los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 85 passed (85) · Tests 892 passed (892)
+npm run test:coverage   Test Files 85 passed (85) · Tests 892 passed (892)
+                        Statements 98.83 % · Branches 96.83 % · Functions 98.94 % · Lines 99.28 %
+npm run perf:check      inicial 225.4 kB gzip (≤ 250) · chunk más pesado 147.3 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×850, con las
+respuestas de la API simuladas. No se probó contra un backend real.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Grupos «Vista» (6 filas) y «Tablas» (2). Con el interruptor apagado no responden `Alt+A` ni `Alt+6`, y el botón del topbar abre el panel |
+| 2 | ✔ `Alt+U` con y sin archivo, `Alt+A`, `Alt+G`, `Alt+6/7/8`; sin archivo o sin 3.ª reciente no hacen nada; con la vista previa abierta tampoco. Bloqueo durante la subida, solo con los tests |
+| 3 | ✔ En las tres tablas: entrada por la primera y la última, fila a fila y tope en el extremo. Tab, Espacio y Enter nativos no se probaron aparte |
+| 4 | ✔ Tabla vacía y página 2: solo recorre las filas visibles. Cargando, solo con los tests |
+| 5 | ✔ Escribiendo en la búsqueda `Alt+↓` no roba el foco; `Alt+/` sigue enfocándola en las tres vistas con tabla. En Trazabilidad no se probó |
+| 6 | ◐ Solo Edge sin ventana, sin errores de consola. **Falta probar a mano Chrome, Edge y Firefox con ventana** (menús del navegador y teclado en español) |
+
+### 13.4 Cierre
+
+Pendiente: el responsable revisa y pasa la cabecera a ✅.

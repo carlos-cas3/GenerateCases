@@ -5,7 +5,7 @@
 import { NAV_ITEMS } from "../navigation";
 import { ROUTES } from "../paths";
 
-export type ShortcutGroup = "Navegación" | "Ayuda" | "Búsqueda";
+export type ShortcutGroup = "Navegación" | "Ayuda" | "Búsqueda" | "Vista" | "Tablas";
 
 /** Lo que se lee de un `KeyboardEvent`. */
 export type ShortcutKeyEvent = Pick<
@@ -33,6 +33,14 @@ export interface ShortcutDefinition {
 }
 
 export const TRACEABILITY_SEARCH_SHORTCUT = "traceability-search";
+export const GENERATION_UPLOAD_SHORTCUT = "generation-upload";
+export const GENERATION_TOGGLE_GROUPING_SHORTCUT = "generation-toggle-grouping";
+export const GENERATION_SUBMIT_SHORTCUT = "generation-submit";
+export const GENERATION_OPEN_RECENT_1_SHORTCUT = "generation-open-recent-1";
+export const GENERATION_OPEN_RECENT_2_SHORTCUT = "generation-open-recent-2";
+export const GENERATION_OPEN_RECENT_3_SHORTCUT = "generation-open-recent-3";
+export const TABLE_NEXT_ROW_SHORTCUT = "table-next-row";
+export const TABLE_PREV_ROW_SHORTCUT = "table-prev-row";
 
 /** Marca del campo que enfoca `Alt+/` en cada vista. */
 export const SEARCH_FIELD_SELECTOR = "[data-shortcut-search]";
@@ -40,9 +48,14 @@ export const SEARCH_FIELD_SELECTOR = "[data-shortcut-search]";
 // Los modificadores son exactos: AltGr llega como Ctrl+Alt en Windows y no debe activar `Alt+…`.
 const onlyAlt = (event: ShortcutKeyEvent) => event.altKey && !event.ctrlKey && !event.metaKey;
 
-/** `Alt` + dígito por posición física (`code`): no depende de la distribución del teclado. */
-const altDigit = (digit: number) => (event: ShortcutKeyEvent) =>
-    onlyAlt(event) && !event.shiftKey && event.code === `Digit${digit}`;
+/** `Alt` + tecla por posición física (`code`): no depende de la distribución del teclado. */
+const altCode = (code: string) => (event: ShortcutKeyEvent) =>
+    onlyAlt(event) && !event.shiftKey && event.code === code;
+
+const altDigit = (digit: number) => altCode(`Digit${digit}`);
+
+const altArrow = (key: "ArrowDown" | "ArrowUp") => (event: ShortcutKeyEvent) =>
+    onlyAlt(event) && !event.shiftKey && event.key === key;
 
 /**
  * `/` con Alt: por carácter o por posición, porque en macOS Option cambia el carácter (`÷`). Admite
@@ -64,6 +77,8 @@ const DESTINATIONS = [
     ...NAV_ITEMS.flatMap(({ label, href }) => (href ? [{ label, href }] : [])),
     { label: "Ajustes", href: ROUTES.settings }, // botón aparte del topbar, fuera de NAV_ITEMS
 ];
+
+const TABLES_NOTE = "Historial de generaciones, Resultados y Documentos";
 
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
     ...DESTINATIONS.map(({ label, href }, index): ShortcutDefinition => ({
@@ -98,6 +113,65 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
         keys: [["/"]],
         note: "Solo en Trazabilidad",
         matches: (event) => event.key === "/" && hasNoModifier(event),
+        action: { type: "page" },
+    },
+    {
+        id: GENERATION_UPLOAD_SHORTCUT,
+        group: "Vista",
+        description: "Abrir el selector de documento",
+        keys: [["Alt", "U"]],
+        note: "Nueva generación; con un archivo elegido, lo reemplaza",
+        matches: altCode("KeyU"),
+        action: { type: "page" },
+    },
+    {
+        id: GENERATION_TOGGLE_GROUPING_SHORTCUT,
+        group: "Vista",
+        description: "Activar o desactivar la agrupación semántica",
+        keys: [["Alt", "A"]],
+        note: "Nueva generación",
+        matches: altCode("KeyA"),
+        action: { type: "page" },
+    },
+    {
+        id: GENERATION_SUBMIT_SHORTCUT,
+        group: "Vista",
+        description: "Pulsar «Generar casos de prueba»",
+        keys: [["Alt", "G"]],
+        note: "Nueva generación; solo si el botón está habilitado",
+        matches: altCode("KeyG"),
+        action: { type: "page" },
+    },
+    // Siguen la serie de dígitos de la navegación (`Alt+1…5`).
+    ...[
+        GENERATION_OPEN_RECENT_1_SHORTCUT,
+        GENERATION_OPEN_RECENT_2_SHORTCUT,
+        GENERATION_OPEN_RECENT_3_SHORTCUT,
+    ].map((id, index): ShortcutDefinition => ({
+        id,
+        group: "Vista",
+        description: `Abrir la ${index + 1}.ª generación reciente`,
+        keys: [["Alt", String(index + 6)]],
+        note: "Nueva generación; si existe",
+        matches: altDigit(index + 6),
+        action: { type: "page" },
+    })),
+    {
+        id: TABLE_NEXT_ROW_SHORTCUT,
+        group: "Tablas",
+        description: "Mover el foco a la fila siguiente",
+        keys: [["Alt", "↓"]],
+        note: TABLES_NOTE,
+        matches: altArrow("ArrowDown"),
+        action: { type: "page" },
+    },
+    {
+        id: TABLE_PREV_ROW_SHORTCUT,
+        group: "Tablas",
+        description: "Mover el foco a la fila anterior",
+        keys: [["Alt", "↑"]],
+        note: TABLES_NOTE,
+        matches: altArrow("ArrowUp"),
         action: { type: "page" },
     },
 ];

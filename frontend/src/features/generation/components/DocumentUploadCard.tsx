@@ -17,6 +17,12 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 // Import directo (no del barrel): esta tarjeta va en la carga inicial y el barrel arrastraría a ella
 // la vista Documentos completa (misma razón que en `GenerationRoute.tsx`).
 import { LocalFilePreviewDialog } from '@/features/documents/components/LocalFilePreviewDialog';
+import {
+  GENERATION_SUBMIT_SHORTCUT,
+  GENERATION_TOGGLE_GROUPING_SHORTCUT,
+  GENERATION_UPLOAD_SHORTCUT,
+} from '@/app/shortcuts/shortcuts';
+import { usePageShortcut } from '@/app/shortcuts/usePageShortcut';
 import { BaseCard } from '@/shared/components/BaseCard';
 import { formatFileSize } from '@/shared/utils/formatFileSize';
 import type { StartPhase } from '../hooks/useStartGeneration';
@@ -133,6 +139,14 @@ export function DocumentUploadCard({
   const shownError = validationError ?? errorMessage;
 
   const openPicker = () => !locked && inputRef.current?.click();
+
+  usePageShortcut(GENERATION_UPLOAD_SHORTCUT, openPicker);
+  usePageShortcut(GENERATION_TOGGLE_GROUPING_SHORTCUT, () => {
+    if (!locked) onSemanticGroupingChange(!semanticGrouping);
+  });
+  usePageShortcut(GENERATION_SUBMIT_SHORTCUT, () => {
+    if (canSubmit) onSubmit();
+  });
 
   const handleFile = (candidate: File | undefined) => {
     if (!candidate) return;

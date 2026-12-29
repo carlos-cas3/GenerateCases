@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { DataTable } from './DataTable'
@@ -178,6 +178,81 @@ describe('DataTable · acciones', () => {
         setup({ actions: { render: (row) => <button type="button">Ver {row.name}</button> } })
         expect(screen.queryByRole('group')).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Ver Pera' }).parentElement?.tagName).toBe('TD')
+    })
+})
+
+describe('DataTable · Alt+↓ y Alt+↑ entre filas', () => {
+    const KIWI: Fruit = { id: 'f-3', name: 'Kiwi', units: 7 }
+    const THREE = [PERA, UVA, KIWI]
+    const down = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'ArrowDown', altKey: true })
+    const up = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'ArrowUp', altKey: true })
+    /** «Ver» deshabilitado en `noView`; «Borrar» deshabilitado en `noDelete`. */
+    const actionsOf = (noView: Fruit[] = [], noDelete: Fruit[] = []) => ({
+        render: (row: Fruit) => (
+            <>
+                <button type="button" disabled={noView.includes(row)}>Ver {row.name}</button>
+                <button type="button" disabled={noDelete.includes(row)}>Borrar {row.name}</button>
+            </>
+        ),
+    })
+    const focused = () => document.activeElement?.textContent || document.activeElement?.getAttribute('aria-label')
+
+    it('Alt+↓ entra por la primera fila, baja de una en una y se queda en la última', () => {
+        setup({ rows: THREE, selection: selectionOf(), actions: actionsOf() })
+        const visited = [1, 2, 3, 4].map(() => {
+            down()
+            return focused()
+        })
+        expect(visited).toEqual(['Ver Pera', 'Ver Uva', 'Ver Kiwi', 'Ver Kiwi'])
+    })
+
+    it('Alt+↑ entra por la última fila, sube de una en una y se queda en la primera', () => {
+        setup({ rows: THREE, selection: selectionOf(), actions: actionsOf() })
+        const visited = [1, 2, 3, 4].map(() => {
+            up()
+            return focused()
+        })
+        expect(visited).toEqual(['Ver Kiwi', 'Ver Uva', 'Ver Pera', 'Ver Pera'])
+    })
+
+    it('parte de la fila que tiene el foco, sea cual sea su control', () => {
+        setup({ rows: THREE, selection: selectionOf(), actions: actionsOf() })
+        screen.getByRole('checkbox', { name: 'Seleccionar Uva' }).focus()
+        down()
+        expect(focused()).toBe('Ver Kiwi')
+        screen.getByRole('button', { name: 'Borrar Uva' }).focus()
+        up()
+        expect(focused()).toBe('Ver Pera')
+    })
+
+    it('va al primer botón habilitado y, si no hay ninguno, al checkbox', () => {
+        setup({ rows: THREE, selection: selectionOf(), actions: actionsOf([PERA, UVA], [UVA]) })
+        down()
+        expect(focused()).toBe('Borrar Pera')
+        down()
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar Uva' })).toHaveFocus()
+    })
+
+    it('salta las filas sin controles y no se mueve si no queda ninguna', () => {
+        setup({ rows: THREE, actions: actionsOf([UVA, KIWI], [UVA]) })
+        down()
+        down()
+        expect(focused()).toBe('Borrar Kiwi')
+        up()
+        expect(focused()).toBe('Ver Pera')
+        up()
+        expect(focused()).toBe('Ver Pera')
+    })
+
+    it.each([
+        ['cargando', { isLoading: true }],
+        ['vacía', { rows: [], empty: <button type="button">Limpiar filtros</button> }],
+        ['sin controles', {}],
+    ])('%s no mueve el foco', (_name, props) => {
+        setup(props)
+        down()
+        up()
+        expect(document.body).toHaveFocus()
     })
 })
 

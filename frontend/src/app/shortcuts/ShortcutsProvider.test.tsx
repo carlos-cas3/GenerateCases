@@ -60,9 +60,13 @@ describe('panel de ayuda', () => {
         setup()
         expect(press(HELP)).toBe(true)
         const panel = await dialog()
-        for (const group of ['Navegación', 'Ayuda', 'Búsqueda']) {
+        for (const group of ['Navegación', 'Ayuda', 'Búsqueda', 'Vista', 'Tablas']) {
             expect(within(panel).getByRole('region', { name: group })).toBeInTheDocument()
         }
+        const view = within(panel).getByRole('region', { name: 'Vista' })
+        expect(within(view).getByText('Abrir el selector de documento')).toBeInTheDocument()
+        const tables = within(panel).getByRole('region', { name: 'Tablas' })
+        expect(within(tables).getByText('Mover el foco a la fila siguiente')).toBeInTheDocument()
         expect(within(panel).queryByRole('region', { name: 'Con Vimium' })).not.toBeInTheDocument()
         expect(within(panel).queryByRole('separator')).not.toBeInTheDocument()
         expect(within(panel).queryByRole('switch')).not.toBeInTheDocument()

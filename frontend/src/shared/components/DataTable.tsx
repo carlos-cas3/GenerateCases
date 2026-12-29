@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
@@ -12,6 +13,8 @@ import TableRow from "@mui/material/TableRow";
 import TableSortLabel from "@mui/material/TableSortLabel";
 import Tooltip from "@mui/material/Tooltip";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { TABLE_NEXT_ROW_SHORTCUT, TABLE_PREV_ROW_SHORTCUT } from "@/app/shortcuts/shortcuts";
+import { usePageShortcut } from "@/app/shortcuts/usePageShortcut";
 import { placeholderKeys } from "@/shared/utils/listKeys";
 
 export type DataTableSortDirection = "asc" | "desc";
@@ -109,6 +112,28 @@ const visuallyHidden = {
 
 /** `sx` opcional como lista, para combinarlo detrás de los estilos propios. */
 const sxList = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : [sx ?? {}]);
+
+/** Lo que recibe el foco en una fila: su primer botón o enlace habilitado o, si no hay, su checkbox. */
+const rowFocusTarget = (row: HTMLElement) =>
+    row.querySelector<HTMLElement>("button:not([disabled]), a[href]") ??
+    row.querySelector<HTMLElement>('input[type="checkbox"]:not([disabled])');
+
+/**
+ * Lleva el foco a la fila de datos siguiente (`1`) o anterior (`-1`). Con el foco fuera de las filas
+ * entra por la primera o la última; salta las que no tienen nada enfocable y no da la vuelta.
+ */
+function moveRowFocus(table: HTMLTableElement | null, delta: 1 | -1) {
+    const rows = Array.from(table?.querySelectorAll<HTMLElement>("tbody tr[data-row]") ?? []);
+    const current = rows.findIndex((row) => row.contains(document.activeElement));
+    const entry = delta > 0 ? 0 : rows.length - 1;
+    for (let index = current === -1 ? entry : current + delta; rows[index]; index += delta) {
+        const target = rowFocusTarget(rows[index]);
+        if (target) {
+            target.focus();
+            return;
+        }
+    }
+}
 
 function HeaderCell<T, K extends string>({
     column,
@@ -212,12 +237,17 @@ export function DataTable<T extends { id: string }, K extends string = string>({
     containerSx,
     sx,
 }: DataTableProps<T, K>): ReactNode {
+    const tableRef = useRef<HTMLTableElement>(null);
+    usePageShortcut(TABLE_NEXT_ROW_SHORTCUT, () => moveRowFocus(tableRef.current, 1));
+    usePageShortcut(TABLE_PREV_ROW_SHORTCUT, () => moveRowFocus(tableRef.current, -1));
+
     const columnCount = columns.length + (selection ? 1 : 0) + (actions ? 1 : 0);
 
     return (
         <>
             <TableContainer sx={[{ overflowX: "auto" }, ...sxList(containerSx)]}>
                 <Table
+                    ref={tableRef}
                     size="medium"
                     aria-label={ariaLabel}
                     aria-busy={ariaBusy}
@@ -261,7 +291,7 @@ export function DataTable<T extends { id: string }, K extends string = string>({
                             rows.map((row) => {
                                 const isSelected = selection?.selected.some(({ id }) => id === row.id) ?? false;
                                 return (
-                                    <TableRow key={row.id} hover selected={isSelected}>
+                                    <TableRow key={row.id} data-row="" hover selected={isSelected}>
                                         {selection && (
                                             <TableCell padding="checkbox">
                                                 <Checkbox

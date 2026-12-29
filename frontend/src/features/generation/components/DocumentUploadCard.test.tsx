@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { DocumentUploadCard } from './DocumentUploadCard'
+import type { DocumentUploadCardProps } from './DocumentUploadCard'
 
 const makeFile = (name: string, content = 'contenido') =>
     new File([content], name, { type: 'application/pdf' })
@@ -334,6 +335,76 @@ describe('DocumentUploadCard: fases de arranque y cancelación', () => {
         await waitFor(() =>
             expect(container.querySelector('[tabindex="-1"]')).toHaveFocus(),
         )
+    })
+})
+
+describe('DocumentUploadCard: atajos de teclado', () => {
+    const file = makeFile('historia.pdf')
+    const press = (letter: string) =>
+        fireEvent.keyDown(document.body, { key: letter, code: `Key${letter.toUpperCase()}`, altKey: true })
+
+    const setup = (props: Partial<DocumentUploadCardProps> = {}) => {
+        const handlers = { onSubmit: vi.fn(), onSemanticGroupingChange: vi.fn() }
+        render(<DocumentUploadCard {...baseProps} {...handlers} {...props} />)
+        const picker = vi
+            .spyOn(screen.getByLabelText('Seleccionar documento') as HTMLInputElement, 'click')
+            .mockImplementation(() => {})
+        return { ...handlers, picker }
+    }
+
+    it('Alt+U abre el selector, con y sin archivo elegido', () => {
+        const { picker } = setup()
+        press('u')
+        expect(picker).toHaveBeenCalledTimes(1)
+        cleanup()
+        const chosen = setup({ file })
+        press('u')
+        expect(chosen.picker).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([true, false])('Alt+A invierte la agrupación semántica (%s)', (semanticGrouping) => {
+        const { onSemanticGroupingChange } = setup({ semanticGrouping })
+        press('a')
+        expect(onSemanticGroupingChange).toHaveBeenCalledExactlyOnceWith(!semanticGrouping)
+    })
+
+    it('Alt+G envía con un archivo válido', () => {
+        const { onSubmit } = setup({ file })
+        press('g')
+        expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['sin archivo', {}],
+        ['con submitDisabled', { file, submitDisabled: true }],
+    ])('Alt+G no hace nada %s', (_name, props) => {
+        const { onSubmit } = setup(props)
+        press('g')
+        expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('Alt+G no hace nada con un error de validación', async () => {
+        const user = userEvent.setup({ applyAccept: false })
+        const { onSubmit } = setup({ file })
+        await user.upload(screen.getByLabelText('Seleccionar documento'), makeFile('script.exe'))
+        press('g')
+        expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it.each([{ disabled: true }, { isSubmitting: true }])('con %o ningún atajo actúa', (props) => {
+        const { picker, onSubmit, onSemanticGroupingChange } = setup({ file, ...props })
+        for (const letter of ['u', 'a', 'g']) press(letter)
+        for (const action of [picker, onSubmit, onSemanticGroupingChange]) expect(action).not.toHaveBeenCalled()
+    })
+
+    it('con la vista previa abierta ningún atajo actúa', async () => {
+        const user = userEvent.setup()
+        const text = new File(['Como usuario'], 'historia.txt', { type: 'text/plain' })
+        const { picker, onSubmit, onSemanticGroupingChange } = setup({ file: text })
+        await user.click(screen.getByRole('button', { name: 'Ver vista previa de historia.txt' }))
+        expect(await screen.findByText('Como usuario')).toBeInTheDocument()
+        for (const letter of ['u', 'a', 'g']) press(letter)
+        for (const action of [picker, onSubmit, onSemanticGroupingChange]) expect(action).not.toHaveBeenCalled()
     })
 })
 

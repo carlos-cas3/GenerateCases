@@ -10,7 +10,7 @@ import Typography from "@mui/material/Typography";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
 import { SHORTCUTS, type ShortcutDefinition, type ShortcutGroup } from "./shortcuts";
 
-const GROUPS: ShortcutGroup[] = ["Navegación", "Ayuda", "Búsqueda"];
+const GROUPS: ShortcutGroup[] = ["Navegación", "Ayuda", "Búsqueda", "Vista", "Tablas"];
 
 function Kbd({ children }: { children: string }) {
     return (

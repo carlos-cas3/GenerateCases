@@ -27,6 +27,24 @@ describe('catálogo', () => {
         )
         expect(new Set(SHORTCUTS.map(({ id }) => id)).size).toBe(SHORTCUTS.length)
     })
+
+    it('añade los atajos de «Vista» y «Tablas», que ejecuta la vista montada', () => {
+        const added = SHORTCUTS.filter(({ group }) => group === 'Vista' || group === 'Tablas')
+        expect(added.map(({ group, keys }) => [group, keys[0].join('+')])).toEqual([
+            ['Vista', 'Alt+U'],
+            ['Vista', 'Alt+A'],
+            ['Vista', 'Alt+G'],
+            ['Vista', 'Alt+6'],
+            ['Vista', 'Alt+7'],
+            ['Vista', 'Alt+8'],
+            ['Tablas', 'Alt+↓'],
+            ['Tablas', 'Alt+↑'],
+        ])
+        for (const { action, note } of added) {
+            expect(action).toEqual({ type: 'page' })
+            expect(note).toBeTruthy()
+        }
+    })
 })
 
 describe('resolveShortcut', () => {
@@ -45,6 +63,15 @@ describe('resolveShortcut', () => {
         ['Alt+Shift+7 en teclado español', { key: '/', code: 'Digit7', altKey: true, shiftKey: true }, 'focus-search'],
         ['/', { key: '/', code: 'Slash' }, 'traceability-search'],
         ['/ en teclado español', { key: '/', code: 'Digit7', shiftKey: true }, 'traceability-search'],
+        ['Alt+U', { key: 'u', code: 'KeyU', altKey: true }, 'generation-upload'],
+        ['Alt+A', { key: 'a', code: 'KeyA', altKey: true }, 'generation-toggle-grouping'],
+        ['Alt+A con Option de macOS', { key: 'å', code: 'KeyA', altKey: true }, 'generation-toggle-grouping'],
+        ['Alt+G', { key: 'g', code: 'KeyG', altKey: true }, 'generation-submit'],
+        ['Alt+6', { key: '6', code: 'Digit6', altKey: true }, 'generation-open-recent-1'],
+        ['Alt+7', { key: '7', code: 'Digit7', altKey: true }, 'generation-open-recent-2'],
+        ['Alt+8', { key: '8', code: 'Digit8', altKey: true }, 'generation-open-recent-3'],
+        ['Alt+↓', { key: 'ArrowDown', code: 'ArrowDown', altKey: true }, 'table-next-row'],
+        ['Alt+↑', { key: 'ArrowUp', code: 'ArrowUp', altKey: true }, 'table-prev-row'],
     ])('%s', (_name, init, id) => {
         expect(resolve(init)).toBe(id)
     })
@@ -53,7 +80,19 @@ describe('resolveShortcut', () => {
         ['AltGr+1 (Ctrl+Alt)', { key: '|', code: 'Digit1', altKey: true, ctrlKey: true }],
         ['Alt+Shift+1', { key: '!', code: 'Digit1', altKey: true, shiftKey: true }],
         ['Alt+Meta+1', { key: '1', code: 'Digit1', altKey: true, metaKey: true }],
-        ['Alt+6', { key: '6', code: 'Digit6', altKey: true }],
+        ['Alt+9', { key: '9', code: 'Digit9', altKey: true }],
+        ['AltGr+U (Ctrl+Alt)', { key: 'u', code: 'KeyU', altKey: true, ctrlKey: true }],
+        ['AltGr+A (Ctrl+Alt)', { key: 'a', code: 'KeyA', altKey: true, ctrlKey: true }],
+        ['AltGr+G (Ctrl+Alt)', { key: 'g', code: 'KeyG', altKey: true, ctrlKey: true }],
+        ['Alt+Shift+U', { key: 'U', code: 'KeyU', altKey: true, shiftKey: true }],
+        ['Alt+Shift+A', { key: 'A', code: 'KeyA', altKey: true, shiftKey: true }],
+        ['Alt+Shift+G', { key: 'G', code: 'KeyG', altKey: true, shiftKey: true }],
+        ['Alt+Shift+6', { key: '&', code: 'Digit6', altKey: true, shiftKey: true }],
+        ['Alt+Shift+↓', { key: 'ArrowDown', code: 'ArrowDown', altKey: true, shiftKey: true }],
+        ['↓ sin modificador', { key: 'ArrowDown', code: 'ArrowDown' }],
+        ['u sin modificador', { key: 'u', code: 'KeyU' }],
+        ['a sin modificador', { key: 'a', code: 'KeyA' }],
+        ['Alt+↓ mantenida', { key: 'ArrowDown', code: 'ArrowDown', altKey: true, repeat: true }],
         ['1 sin modificador', { key: '1', code: 'Digit1' }],
         ['Ctrl+Alt+/', { key: '/', code: 'Slash', ctrlKey: true, altKey: true }],
         ['Alt+? sin la tecla /', { key: '?', code: 'Minus', altKey: true, shiftKey: true }],

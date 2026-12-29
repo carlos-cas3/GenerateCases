@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '@/shared/utils/formatDateTime'
@@ -11,6 +11,34 @@ const makeExecution = (id: string, overrides: Partial<RecentExecution> = {}): Re
     createdAt: '2026-01-15T10:30:00Z',
     status: 'completed',
     ...overrides,
+})
+
+const press = (digit: number) =>
+    fireEvent.keyDown(document.body, { key: String(digit), code: `Digit${digit}`, altKey: true })
+
+describe('RecentExecutionsCard: atajos de teclado', () => {
+    const four = ['r1', 'r2', 'r3', 'r4'].map((id) => makeExecution(id))
+
+    it('Alt+6, Alt+7 y Alt+8 abren la 1.ª, 2.ª y 3.ª visibles', () => {
+        const onViewDetails = vi.fn()
+        render(<RecentExecutionsCard executions={four} onViewDetails={onViewDetails} />)
+        for (const digit of [6, 7, 8, 9]) press(digit)
+        expect(onViewDetails.mock.calls).toEqual([['r1'], ['r2'], ['r3']])
+    })
+
+    it('una posición que no existe no hace nada', () => {
+        const onViewDetails = vi.fn()
+        render(<RecentExecutionsCard executions={four.slice(0, 2)} onViewDetails={onViewDetails} />)
+        press(8)
+        expect(onViewDetails).not.toHaveBeenCalled()
+    })
+
+    it.each([{ isLoading: true }, { errorMessage: 'Fallo' }])('con %o no hacen nada', (props) => {
+        const onViewDetails = vi.fn()
+        render(<RecentExecutionsCard executions={four} onViewDetails={onViewDetails} {...props} />)
+        for (const digit of [6, 7, 8]) press(digit)
+        expect(onViewDetails).not.toHaveBeenCalled()
+    })
 })
 
 describe('RecentExecutionsCard', () => {
