@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -14,6 +14,7 @@ import { isApiError } from "@/shared/api";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { STATUS_FILTER_OPTIONS } from "@/shared/components/statusConfig";
 import { useIdSelection } from "@/shared/hooks/useIdSelection";
+import { useManualRefresh } from "@/shared/hooks/useManualRefresh";
 import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
 import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
 import { ConfirmDeleteGenerationDialog } from "../components/ConfirmDeleteGenerationDialog";
@@ -31,31 +32,6 @@ import {
     queryGenerations,
 } from "../utils/generationListQuery";
 import type { GenerationListFilters, GenerationStatusFilter } from "../utils/generationListQuery";
-
-/** Duración mínima de la animación de «Actualizar»: en local la respuesta llega en pocos milisegundos. */
-const MIN_REFRESH_MS = 400;
-
-/** Recarga manual: dura lo que la petición y, como mínimo, `MIN_REFRESH_MS` desde el clic. */
-function useManualRefresh(isFetching: boolean, reload: () => void) {
-    const [isRequested, setIsRequested] = useState(false);
-    const [isHeld, setIsHeld] = useState(false);
-    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-    useEffect(() => () => clearTimeout(timer.current), []);
-
-    // Terminó: se apaga aquí para que una recarga posterior no manual (p. ej. tras cancelar) no anime.
-    if (isRequested && !isFetching && !isHeld) setIsRequested(false);
-
-    const refresh = () => {
-        setIsRequested(true);
-        setIsHeld(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setIsHeld(false), MIN_REFRESH_MS);
-        reload();
-    };
-
-    return { refresh, isRefreshing: isRequested };
-}
 
 /** Motivo legible de un `DELETE` fallido (el 404 no llega aquí: cuenta como ya eliminada). */
 function deleteFailureReason(error: unknown): string {
