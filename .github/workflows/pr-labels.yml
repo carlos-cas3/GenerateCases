@@ -5,6 +5,10 @@ name: PR labels
 # Usa `pull_request_target` para que el token pueda escribir etiquetas también en
 # PRs de Dependabot (en `pull_request` llega en solo lectura). No hace checkout del
 # código del PR: actions/labeler solo lee la lista de archivos cambiados.
+# En repos públicos GitHub bloquea `pull_request_target` por defecto: lo permite la
+# política de Actions `pr-labels-pull-request-target` (Settings → Actions → Policies),
+# acotada a este archivo y a los actores con escritura y Dependabot.
+# `actions/labeler` va fijado a un SHA (v7.0.0) ante ataques de cadena de suministro.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -21,4 +25,4 @@ jobs:
 
     steps:
       - name: Apply labels by path
-        uses: actions/labeler@v7
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
