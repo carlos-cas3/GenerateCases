@@ -3,7 +3,7 @@
 > **Estado:** 🔲 redactado (2026-12-29; pendiente de implementar).
 > **Rama:** este `.md` (junto a la actualización de d-23) vive en la rama de docs
 > `docs/d-23-d-30-refresco-compartido` (base `origin/main` `4bfa331`, 2026-12-29), empujada a
-> `origin` con una PR solo de documentación (PR #N) → `main`; se mergea antes de implementar.
+> `origin` con una PR solo de documentación (PR #209) → `main`; se mergea antes de implementar.
 > La implementación va en una rama `issue_d-30` nueva creada desde `main` tras ese merge.
 > **Numeración:** d-30. **NO consume** d-23 (🔲 actualizada en esta misma rama de docs: es su
 > base compartida y ella la consume), ni d-24..d-29 (ya redactados en `main`). El siguiente

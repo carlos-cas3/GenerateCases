@@ -4,7 +4,7 @@
 > compartido, sin sondeo; pendiente de implementar).
 > **Rama:** el `.md` original se mergeó a `main` (PR #179). Esta actualización y el issue d-30 se
 > redactan en la rama de docs `docs/d-23-d-30-refresco-compartido` (base `origin/main`
-> `4bfa331`, 2026-12-29), empujada a `origin` con una PR solo de documentación (PR #N) →
+> `4bfa331`, 2026-12-29), empujada a `origin` con una PR solo de documentación (PR #209) →
 > `main`; se mergea antes de implementar. La implementación de d-23 va en una rama `issue_d-23`
 > nueva creada desde `issue_f12-03` (apilada), con `main` mergeado para traer d-30 ya
 > implementado en `main`; ver §7.3. La rama local `issue_d-23` que existe es la de docs ya
