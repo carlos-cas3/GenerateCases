@@ -52,6 +52,8 @@ export interface DocumentUploadCardProps {
   disabled?: boolean;
   /** Solo deshabilita el botón de envío (p. ej. ya hay una ejecución en seguimiento). */
   submitDisabled?: boolean;
+  /** Por qué `submitDisabled` bloquea el envío: se muestra como tooltip del botón deshabilitado. */
+  submitDisabledReason?: string;
   /** Error externo (p. ej. del backend) mostrado bajo la zona de carga. */
   errorMessage?: string;
   /** Aviso informativo visible sobre la zona de carga. */
@@ -84,6 +86,7 @@ export function DocumentUploadCard({
   isSubmitting: isSubmittingProp = false,
   disabled = false,
   submitDisabled = false,
+  submitDisabledReason,
   errorMessage,
   notice,
   maxSizeMB = DEFAULT_MAX_SIZE_MB,
@@ -130,6 +133,8 @@ export function DocumentUploadCard({
 
   const locked = disabled || isSubmitting;
   const canSubmit = !!file && !validationError && !locked && !submitDisabled;
+  // Con el formulario bloqueado el propio botón ya dice en qué fase está: el motivo externo no aplica.
+  const blockedReason = submitDisabled && !locked ? submitDisabledReason : undefined;
   const shownError = validationError ?? errorMessage;
 
   const openPicker = () => !locked && inputRef.current?.click();
@@ -164,6 +169,21 @@ export function DocumentUploadCard({
     setPreviewFile(null);
     onFileChange(null);
   };
+
+  const submitButton = (
+    <Button
+      ref={submitRef}
+      fullWidth
+      variant="contained"
+      size="large"
+      disabled={!canSubmit}
+      onClick={onSubmit}
+      startIcon={showSpinner ? <CircularProgress size={18} color="inherit" /> : undefined}
+      sx={{ flex: 1 }}
+    >
+      {submitLabel}
+    </Button>
+  );
 
   return (
     <BaseCard
@@ -331,18 +351,16 @@ export function DocumentUploadCard({
         </Box>
 
         <Box sx={{ mt: 'auto', display: 'flex', gap: 1.5 }}>
-          <Button
-            ref={submitRef}
-            fullWidth
-            variant="contained"
-            size="large"
-            disabled={!canSubmit}
-            onClick={onSubmit}
-            startIcon={showSpinner ? <CircularProgress size={18} color="inherit" /> : undefined}
-            sx={{ flex: 1 }}
-          >
-            {submitLabel}
-          </Button>
+          {blockedReason ? (
+            <Tooltip title={blockedReason} describeChild>
+              {/* Un botón deshabilitado no emite eventos: el span sostiene el tooltip. */}
+              <Box component="span" sx={{ flex: 1, display: 'flex' }}>
+                {submitButton}
+              </Box>
+            </Tooltip>
+          ) : (
+            submitButton
+          )}
           {showCancel && (
             <Button
               variant="outlined"

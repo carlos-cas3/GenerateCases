@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import { DocumentUploadCard } from '../components/DocumentUploadCard';
@@ -48,6 +47,9 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
   // Una sola generación a la vez (regla de interfaz, no garantía del backend): se deduce de las
   // recientes, que se refrescan solas mientras alguna siga activa.
   const runningExecution = recentExecutions.find((execution) => isActiveStatus(execution.status));
+  const submitDisabledReason = runningExecution
+    ? `Hay una generación en curso («${runningExecution.documentName}»). Podrás iniciar otra cuando termine.`
+    : undefined;
 
   const handleSubmit = async () => {
     if (!file) return;
@@ -65,22 +67,6 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           «Generaciones recientes»; abre su detalle desde ahí.
         </Typography>
       </Box>
-
-      {runningExecution && (
-        <Alert
-          severity="info"
-          variant="outlined"
-          sx={{ mb: 3 }}
-          action={
-            <Button color="inherit" size="small" onClick={() => onOpenExecution(runningExecution.id)}>
-              Ver generación
-            </Button>
-          }
-        >
-          Hay una generación en curso («{runningExecution.documentName}»). Podrás iniciar otra cuando
-          termine.
-        </Alert>
-      )}
 
       {generation.notice && (
         <Alert
@@ -110,6 +96,7 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
           phase={generation.phase}
           onCancel={generation.cancel}
           submitDisabled={!!runningExecution || isRefreshingRecent}
+          submitDisabledReason={submitDisabledReason}
           errorMessage={generation.error}
         />
         <RecentExecutionsCard
