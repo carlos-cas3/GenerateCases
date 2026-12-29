@@ -186,7 +186,7 @@ describe('ExecutionHistoryTableCard', () => {
             name: `Ver resultados de uno.pdf, ${formatDateTime(r1.uploadedAt)}`,
         })
         const download = screen.getByRole('button', {
-            name: 'Descargar uno.pdf (con clustering)',
+            name: 'Descargar resultados de uno.pdf (con clustering)',
         })
         const remove = screen.getByRole('button', {
             name: 'Eliminar dos.pdf (sin clustering)',
@@ -301,7 +301,7 @@ describe('ExecutionHistoryTableCard', () => {
             name: 'Acciones de uno.pdf (con clustering)',
         })
         const bulkDownload = within(bulkGroup).getByRole('button', {
-            name: 'Descargar los 2 documentos seleccionados',
+            name: 'Descargar resultados de las 2 generaciones seleccionadas',
         })
         const bulkDelete = within(bulkGroup).getByRole('button', {
             name: 'Eliminar las 2 generaciones seleccionadas',
@@ -313,7 +313,7 @@ describe('ExecutionHistoryTableCard', () => {
         expect(props.onDeleteRequest).toHaveBeenCalledWith([r1, r2])
 
         const singleDownload = screen.getByRole('button', {
-            name: 'Descargar tres.pdf (con clustering)',
+            name: 'Descargar resultados de tres.pdf (con clustering)',
         })
         await user.click(singleDownload)
         expect(props.onDownloadRequest).toHaveBeenLastCalledWith([r3])
@@ -327,7 +327,7 @@ describe('ExecutionHistoryTableCard', () => {
         )
 
         expect(
-            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+            screen.getByRole('button', { name: 'Descargar resultados de uno.pdf (con clustering)' }),
         ).toBeDisabled()
         expect(
             screen.getByRole('button', { name: 'Eliminar uno.pdf (con clustering)' }),

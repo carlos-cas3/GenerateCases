@@ -18,4 +18,5 @@ export {
   stageResults,
   toFields,
 } from './utils/stageDetail';
+export { documentSlug } from './utils/generationExport';
 export type { DetailField, FieldGroup, ResultSection } from './utils/stageDetail';

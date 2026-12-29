@@ -47,8 +47,77 @@ export interface SortState {
     direction: SortDirection;
 }
 
-/** Respuesta de descarga del backend: el archivo y el nombre con el que se guarda. */
-export interface DownloadedFile {
-    blob: Blob;
-    fileName: string;
+/** Artefactos que se pueden exportar de una generación. */
+export type ResultArtifact = "userStories" | "requirements" | "testCases" | "clusters";
+
+/*
+ * `GET /generations/{id}/results-bundle` (`ResultsBundle` de `backend/docs/openapi.yaml`), en
+ * snake_case: el contenido se exporta tal cual llega, sin traducir nombres.
+ */
+export interface UserStoryDto {
+    id: string;
+    code: string | null;
+    original_text: string;
+    role: string | null;
+    action: string | null;
+    goal: string | null;
+    validation_status: string | null;
+    classification: string | null;
+    classification_rationale: string | null;
+    clarification_items: string[];
+    position: number | null;
+    requirement_ids: string[];
+}
+
+export interface RequirementDto {
+    id: string;
+    code: string;
+    description: string;
+    source_text: string | null;
+    user_story_ids: string[];
+}
+
+export interface TestCaseDto {
+    id: string;
+    code: string;
+    title: string;
+    objective: string | null;
+    expected_result: string | null;
+    steps_count: number;
+    requirement_ids: string[];
+    created_at: string;
+    preconditions: string[];
+    test_data: Record<string, unknown> | null;
+    steps: { id: string; step_number: number; action: string; expected_result: string | null }[];
+    requirements: {
+        requirement_id: string;
+        requirement_code: string;
+        relation_status: "pending" | "validated" | "rejected";
+        validation_method: string | null;
+        validation_notes: string | null;
+    }[];
+}
+
+export interface ClusterListDto {
+    items: {
+        id: string;
+        name: string;
+        description: string | null;
+        cluster_label: number | null;
+        requirements: {
+            requirement_id: string;
+            code: string;
+            description: string;
+            similarity_to_centroid: number | null;
+        }[];
+    }[];
+    unassigned_requirement_ids: string[];
+}
+
+export interface ResultsBundle {
+    generation_id: string;
+    user_stories: UserStoryDto[];
+    requirements: RequirementDto[];
+    test_cases: TestCaseDto[];
+    clusters: ClusterListDto;
 }

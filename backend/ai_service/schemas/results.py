@@ -122,6 +122,17 @@ class TestCaseList(BaseModel):
     pagination: Pagination
 
 
+# ---------- Exportación (d-13) ----------
+class ResultsBundle(BaseModel):
+    """Todos los resultados de una generación en una respuesta, sin paginar."""
+
+    generation_id: UUID
+    user_stories: list[UserStory]
+    requirements: list[Requirement]
+    test_cases: list[TestCase]
+    clusters: ClusterList
+
+
 # ---------- Trazabilidad ----------
 class TraceabilityRequirement(BaseModel):
     id: UUID

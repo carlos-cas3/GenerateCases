@@ -7,18 +7,14 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Typography from "@mui/material/Typography";
-import { alpha } from "@mui/material/styles";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
+import { DownloadDialogTitle, DownloadTargetList } from "@/shared/components/DownloadDialogParts";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { useGenerationDownload } from "../hooks/useGenerationDownload";
 import type { Generation } from "../types";
 import { CONFIG_SECTION, exportSectionCounts, exportSections, hasMixedReach } from "../utils/generationExport";
-
-const MAX_LISTED = 5;
 
 export interface GenerationDownloadDialogProps {
     open: boolean;
@@ -58,7 +54,6 @@ function DownloadForm({
 
     const includedIds = sections.map(({ id }) => id).filter((id) => !excludedIds.includes(id));
     const allIncluded = includedIds.length === sections.length;
-    const hidden = generations.length - MAX_LISTED;
 
     const toggleSection = (id: string) =>
         setExcludedIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
@@ -72,41 +67,22 @@ function DownloadForm({
 
     return (
         <>
-            <DialogTitle id={titleId} sx={{ display: "flex", alignItems: "center", gap: 1.5, pb: 1 }}>
-                <Box
-                    aria-hidden
-                    sx={(theme) => ({
-                        display: "grid",
-                        placeItems: "center",
-                        width: 40,
-                        height: 40,
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        color: "primary.main",
-                        bgcolor: alpha(theme.palette.primary.main, 0.1),
-                    })}
-                >
-                    <FileDownloadOutlinedIcon />
-                </Box>
+            <DownloadDialogTitle id={titleId}>
                 {generations.length === 1 ? "Descargar generación" : `Descargar ${generations.length} generaciones`}
-            </DialogTitle>
+            </DownloadDialogTitle>
 
             <DialogContent>
-                <Box component="ul" aria-label="Generaciones a descargar" sx={{ mt: 0, mb: 2, pl: 2.5 }}>
-                    {generations.slice(0, MAX_LISTED).map(({ id, documentName, createdAt }) => (
-                        <Typography key={id} component="li" variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                <DownloadTargetList
+                    items={generations}
+                    renderItem={({ documentName, createdAt }) => (
+                        <>
                             {documentName}{" "}
                             <Typography component="span" variant="caption" color="text.secondary">
                                 {formatDateTime(createdAt)}
                             </Typography>
-                        </Typography>
-                    ))}
-                    {hidden > 0 && (
-                        <Typography component="li" variant="body2">
-                            y {hidden} más…
-                        </Typography>
+                        </>
                     )}
-                </Box>
+                />
 
                 <Box
                     component="fieldset"

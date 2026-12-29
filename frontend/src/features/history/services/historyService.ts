@@ -1,18 +1,11 @@
-/**
- * Acceso a datos de las ejecuciones (generaciones del backend).
- * Listar y eliminar usan la API real; la DESCARGA sigue simulada porque el backend
- * aún no expone un endpoint de exportación (pendiente declarado, no silencioso).
- */
+/** Acceso a datos de las ejecuciones (generaciones del backend), siempre con la API real. */
 import { generationService } from "@/features/generation";
-import { isApiError } from "@/shared/api";
-import { delay } from "@/shared/utils/delay";
-import { buildMockDownload } from "../mocks/downloadMocks";
+import { isApiError, request } from "@/shared/api";
 import { toExecutionRecord } from "../utils/executionDetail";
-import type { DownloadedFile, ExecutionListPage } from "../types";
+import type { ExecutionListPage, ResultsBundle } from "../types";
 
 /** El backend pagina con `limit` ≤ 100; el historial filtra y ordena en cliente sobre esa página. */
 const LIST_LIMIT = 100;
-const DOWNLOAD_LATENCY_MS = 600;
 
 export interface DeleteExecutionsResult {
     deletedIds: string[];
@@ -50,17 +43,11 @@ export const historyService = {
         return outcome;
     },
 
-    /**
-     * Descarga de 1 o varias ejecuciones. SIMULADA: el backend no tiene endpoint de
-     * exportación todavía; arma el archivo con los datos visibles del historial.
-     */
-    async downloadExecutions(ids: string[]): Promise<DownloadedFile> {
-        await delay(DOWNLOAD_LATENCY_MS);
-        const records = (await this.listExecutions()).records.filter((record) =>
-            ids.includes(record.id),
+    /** `GET /generations/{id}/results-bundle`: HU, RF, CP completos y clústeres en una petición. */
+    getResultsBundle(id: string, signal?: AbortSignal): Promise<ResultsBundle> {
+        return request<ResultsBundle>(
+            `/generations/${encodeURIComponent(id)}/results-bundle`,
+            { signal },
         );
-        if (records.length === 0)
-            throw new Error("No se encontraron generaciones para descargar.");
-        return buildMockDownload(records);
     },
 };

@@ -2,37 +2,67 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { saveBlob } from "@/shared/utils/saveBlob";
 import { DOWNLOAD_COOLDOWN_MS } from "../constants";
 import { historyService } from "../services/historyService";
-import type { ExecutionRecord } from "../types";
+import type { ExecutionRecord, ResultArtifact } from "../types";
+import { runPool } from "../utils/exportPool";
+import { buildResultsZip, resultsZipName } from "../utils/resultsExport";
 
 export type DownloadResult =
     | { ok: true; fileName: string }
-    | { ok: false; reason: "busy" | "error" };
+    | { ok: false; reason: "busy" }
+    | { ok: false; reason: "error"; error: unknown };
+
+/** Generaciones ya leídas del total pedido. */
+export interface DownloadProgress {
+    done: number;
+    total: number;
+}
 
 /**
- * Descarga 1 o varias ejecuciones con el mecanismo del backend y aplica una espera
- * (`DOWNLOAD_COOLDOWN_MS`) antes de permitir otra descarga.
+ * Descarga en un ZIP los resultados de 1 o varias generaciones: una petición por generación, con
+ * un pool de 4. Si falla cualquiera no se guarda ningún archivo. Tras una descarga correcta aplica
+ * una espera (`DOWNLOAD_COOLDOWN_MS`) antes de permitir otra.
  */
 export function useDownloadExecutions() {
-    const [isDownloading, setIsDownloading] = useState(false);
+    const [progress, setProgress] = useState<DownloadProgress | null>(null);
     const [isCoolingDown, setIsCoolingDown] = useState(false);
     // Guarda contra doble clic: el estado de React se actualiza después, la ref es inmediata.
     const busy = useRef(false);
+    const current = useRef<AbortController | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    useEffect(() => () => clearTimeout(timer.current), []);
+    // Al salir de la vista se aborta lo pendiente: ya nadie espera el archivo.
+    useEffect(
+        () => () => {
+            current.current?.abort();
+            clearTimeout(timer.current);
+        },
+        [],
+    );
 
     const download = useCallback(
-        async (targets: ExecutionRecord[]): Promise<DownloadResult> => {
-            if (busy.current || targets.length === 0)
+        async (targets: ExecutionRecord[], artifacts: ResultArtifact[]): Promise<DownloadResult> => {
+            if (busy.current || targets.length === 0 || artifacts.length === 0)
                 return { ok: false, reason: "busy" };
             busy.current = true;
-            setIsDownloading(true);
+            const controller = new AbortController();
+            const { signal } = controller;
+            current.current = controller;
+            setProgress({ done: 0, total: targets.length });
 
             try {
-                const file = await historyService.downloadExecutions(
-                    targets.map((t) => t.id),
+                const items = await runPool(
+                    targets,
+                    async (record, taskSignal) => ({
+                        record,
+                        bundle: await historyService.getResultsBundle(record.id, taskSignal),
+                    }),
+                    { signal, onProgress: (done, total) => setProgress({ done, total }) },
                 );
-                saveBlob(file.blob, file.fileName);
+                const now = new Date();
+                const zip = await buildResultsZip(items, artifacts, now, signal);
+                signal.throwIfAborted();
+                const fileName = resultsZipName(targets, now);
+                saveBlob(zip, fileName);
 
                 setIsCoolingDown(true);
                 timer.current = setTimeout(() => {
@@ -40,16 +70,18 @@ export function useDownloadExecutions() {
                     setIsCoolingDown(false);
                 }, DOWNLOAD_COOLDOWN_MS);
 
-                return { ok: true, fileName: file.fileName };
-            } catch {
+                return { ok: true, fileName };
+            } catch (error) {
                 busy.current = false; // si falló, se puede reintentar de inmediato
-                return { ok: false, reason: "error" };
+                return { ok: false, reason: "error", error };
             } finally {
-                setIsDownloading(false);
+                current.current = null;
+                setProgress(null);
             }
         },
         [],
     );
 
-    return { download, isDownloading, isBusy: isDownloading || isCoolingDown };
+    const isDownloading = progress !== null;
+    return { download, progress, isDownloading, isBusy: isDownloading || isCoolingDown };
 }

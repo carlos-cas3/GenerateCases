@@ -742,6 +742,33 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/generations/{generation_id}/results-bundle:
+    get:
+      tags: [Results]
+      operationId: getResultsBundle
+      summary: Obtener todos los resultados de una generación en una sola respuesta
+      description: |
+        Pensado para exportar: HU, RF, casos de prueba completos (pasos, precondiciones y
+        vínculos RF–CP) y grupos, sin paginar y con los mismos campos y orden que los demás
+        endpoints de resultados. Una generación sin resultados devuelve las listas vacías.
+      parameters:
+        - $ref: "#/components/parameters/GenerationId"
+      responses:
+        "200":
+          description: Resultados completos de la generación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultsBundle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/GenerationNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/generations/{generation_id}/traceability:
     get:
       tags: [Traceability]
@@ -1551,6 +1578,23 @@ components:
           type: array
           items: { $ref: "#/components/schemas/TestCaseSummary" }
         pagination: { $ref: "#/components/schemas/Pagination" }
+
+    # ---------- Exportación ----------
+    ResultsBundle:
+      type: object
+      required: [generation_id, user_stories, requirements, test_cases, clusters]
+      properties:
+        generation_id: { type: string, format: uuid }
+        user_stories:
+          type: array
+          items: { $ref: "#/components/schemas/UserStory" }
+        requirements:
+          type: array
+          items: { $ref: "#/components/schemas/Requirement" }
+        test_cases:
+          type: array
+          items: { $ref: "#/components/schemas/TestCase" }
+        clusters: { $ref: "#/components/schemas/ClusterList" }
 
     # ---------- Trazabilidad ----------
     TraceabilityUserStory:

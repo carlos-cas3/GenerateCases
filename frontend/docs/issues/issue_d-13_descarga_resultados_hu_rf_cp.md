@@ -1,6 +1,6 @@
 # Issue d-13 — Descarga de HU, RF, CP y clústeres en Resultados: función SQL de lectura (RPC) y exportación en cliente
 
-> **Estado:** 🔲 redactado (revisado 2026-12-27: D-3 revisada, V3 elegida y lote con concurrencia acotada; pendiente PASO 1 banco V0 vs V3 → parada 1)
+> **Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-28): PASO 1 (banco, §13.2) y PASO 2 completos en la rama `issue_d-13`. Backend `88eabcf` (`results-bundle`, sesión HTTP/1.1); frontend en el commit que actualiza esta ficha (modal, pool de 4, ZIP). Evidencia en §13.4
 > **Rama:** este .md vive en `main`; esta revisión entra por la PR #180 (`docs/d-13-funcion-sql`, solo documentación). Implementar en rama nueva `issue_d-13` desde `main` tras mergear esa PR; el implementador contrasta §2 con el árbol vivo antes de tocar y, si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio.
 > **Numeración:** d-13. NO consume d-11 (reservado en d-10 §12 para limpieza de componentes
 > huérfanos) ni d-12/d-12-v2 (vista Documentos, ya implementada en `main`). Comprobado el
@@ -737,25 +737,25 @@ Render):
 
 ## 10. Criterios de cierre
 
-- [ ] PASO 1: función V3 en `schema.sql` aplicada en la Supabase del proyecto, con
+- [x] PASO 1: función V3 en `schema.sql` aplicada en la Supabase del proyecto, con
       `revoke`/`grant` a `service_role`; `anon`/`authenticated` sin permiso.
-- [ ] PASO 1: banco ejecutado contra la Supabase actual (o fallback declarado en §13), con
+- [x] PASO 1: banco ejecutado contra la Supabase actual (o fallback declarado en §13), con
       salvaguardas y limpieza verificada (conteo 0).
-- [ ] PASO 1: tabla comparativa V0/V3 × S/M/L/lote pegada en §13, con correctitud y, si
+- [x] PASO 1: tabla comparativa V0/V3 × S/M/L/lote pegada en §13, con correctitud y, si
       aplica, motivo documentado de inviabilidad de V3.
-- [ ] Parada 1 cumplida: sin endpoint definitivo ni frontend antes de la decisión.
-- [ ] D-5 cerrada en §5.6 por el responsable con la tabla en mano; §5.5/O-2 actualizados con
+- [x] Parada 1 cumplida: sin endpoint definitivo ni frontend antes de la decisión.
+- [x] D-5 cerrada en §5.6 por el responsable con la tabla en mano; §5.5/O-2 actualizados con
       el contrato final si aplica.
-- [ ] PASO 2 backend: método RPC, endpoint `results-bundle`, `ResultsBundle` y
+- [x] PASO 2 backend: método RPC, endpoint `results-bundle`, `ResultsBundle` y
       `openapi.yaml` implementados según §6; `test_results_api.py` + `test_contract.py`
       verdes con output real en §13.
-- [ ] PASO 2 frontend: modal, pool de 4 con ventana deslizante, ZIP cliente con JSON de
+- [x] PASO 2 frontend: modal, pool de 4 con ventana deslizante, ZIP cliente con JSON de
       HU/RF/CP/clústeres por generación y manifiesto, estados de error/ocupado/progreso,
       retiro del mock y del diálogo viejo; `npm run lint`, `npm run test`, `npm run build` y
       `npm run perf:check` verdes; checklist §7.2 corrido.
-- [ ] Diff acotado a §6; «No se toca» intacto (`git show --stat`); sin restos del mock ni
+- [x] Diff acotado a §6; «No se toca» intacto (`git show --stat`); sin restos del mock ni
       imports muertos; fflate sigue en chunk dinámico.
-- [ ] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado,
+- [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado,
       «Estado de implementación» con evidencia real, commit/rama empujados.
 - [ ] Revisión y cierre ✅ por el responsable; nadie cierra su propio issue; comentar en #27
       y decidir si la PR de implementación lo cierra con `Closes #27`.
@@ -803,7 +803,8 @@ ejecutado, y frenar (no marcar PASO 2). Tras D-5, completar el PASO 2 con eviden
 (pytest, lint/test/build, checklist §7.2). Sin implementar: 🔲 redactado el 2026-12-15;
 revisado el 2026-12-27. -->
 
-**Estado:** 🔲 pendiente PASO 1 (banco V0 vs V3). Sin implementación.
+**Estado:** 🟡 PASO 1 y PASO 2 implementados y probados (§13.2 y §13.4). Falta la revisión y el
+cierre del responsable.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -813,11 +814,102 @@ Contraste 2026-12-27 (esta revisión): el backend de resultados y `schema.sql` n
 desde el 2026-12-15; en frontend, `history/` y `generationExport.ts` sí (d-15, d-16, d-20),
 por lo que las refs de §2.1/§2.2 se recotearon. Sin otras diferencias.
 
-### 13.2 PASO 1 — tabla del banco (pendiente)
+Contraste 2026-12-28 (antes del tramo (a), sobre `58ab92d`): backend de resultados y
+`schema.sql` coinciden con §2. Al insertar la función, los `revoke`/`grant` que §2.5, §5.1, §6
+y §11 citan en `schema.sql:640-651` pasan a `:797-810`.
 
-<!-- Columnas mínimas: Variante | Tamaño | Peticiones SPA→backend | Llamadas PostgREST |
-Bytes Supabase→backend | Bytes backend→cliente | p50/p95 ms | Correctitud vs V0 | Notas.
-Pegar también el comando y la verificación de limpieza (conteo 0). -->
+### 13.2 PASO 1 — función SQL y tabla del banco
+
+**Tramo (a), 2026-12-28, commit `761ae8a`:**
+
+- `backend/supabase/schema.sql:640-795`: `public.export_generation_results(uuid) returns jsonb`
+  (`language sql`, `stable`, `set search_path = public`, solo SELECT); `revoke` en `:803` y
+  `grant` en `:810`. Usa `jsonb_build_object`/`jsonb_agg` porque el retorno es `jsonb`.
+- `repositories/results.py` (puerto) y `repositories/supabase_results.py` (1 llamada
+  `client.rpc`): `export_generation_results(generation_id) -> dict | None`, sin mapear a
+  Pydantic. El fake `InMemoryResultsRepository` aún no lo implementa: hará falta para los tests
+  del endpoint (PASO 2) y `in_memory.py` no figura en §6.
+- **Orden donde V0 no lo define:** `requirement_ids` de HU, `user_story_ids` de RF y
+  `unassigned_requirement_ids` salen de V0 sin `ORDER BY`; la función los ordena por código. El
+  banco debe comparar esas tres listas como conjuntos; el resto, con orden exacto.
+
+**Verificación local** (PGlite, PostgreSQL 19 embebido, con `schema.sql` completo; no se tocó
+Supabase ni se midió V0, así que no sustituye al banco):
+
+- Datos sintéticos sembrados con las RPC `persist_*`, tamaños S, M y L: salida idéntica, en
+  campos, nulos y orden, a un cálculo independiente hecho desde las filas de las tablas.
+- `generation_id` inexistente → `null`; generación sin artefactos → cuatro claves vacías.
+- `anon` y `authenticated` → `permission denied`; `service_role` la ejecuta. En la
+  Supabase del proyecto lo comprobó el responsable al aplicarla (2026-12-28).
+- Método RPC con el cliente `supabase` real contra un servidor HTTP local: 1 petición por
+  exportación, `null` → `None`, y la salida S valida contra los esquemas de `schemas/results.py`.
+- `pytest` (suite por defecto): 981 pasan y 8 fallan, todos en `tests/test_llm_clients.py`. Los
+  mismos 8 fallan en `main` (`58ab92d`) en ese entorno, que tiene `anthropic` 0.125.0 en vez
+  del `>=2.23.0` de `requirements.txt`.
+
+**Tramo (b), 2026-12-28, commit `b74fd91`:** `backend/scripts/bench_results_export.py` contra la
+Supabase del proyecto (sin fallback local), desde un equipo local. Comando, en `backend/`:
+
+```bash
+venv/Scripts/python.exe scripts/bench_results_export.py --allow-shared-project \
+  --variants v0,v3 --sizes S,M,L,batch10
+```
+
+**Tabla del banco** (2 rondas de calentamiento + 15 repeticiones, variantes intercaladas):
+
+| Variante | Tamaño | Peticiones SPA→backend | Llamadas PostgREST | Bytes Supabase→backend | Bytes backend→cliente | Total p50 / p95 (ms) | Suma de servicio p50 / p95 (ms) | Correctitud vs V0 |
+|---|---|---|---|---|---|---|---|---|
+| V0 | S | 38 | 185 | 210,068 | 89,372 | 6316 / 6676 | 33379 / 34776 | referencia |
+| V3 | S | 1 | 1 | 81,448 | 77,367 | 357 / 449 | 356 / 448 | idéntica (17/17 rondas) |
+| V0 | M | 157 | 775 | 892,397 | 387,816 | 24961 / 27035 | 141054 / 150490 | referencia |
+| V3 | M | 1 | 1 | 353,566 | 335,801 | 564 / 737 | 564 / 737 | idéntica (17/17 rondas) |
+| V0 | L | 363 | 1,795 | 2,175,477 | 973,192 | 56048 / 58979 | 330926 / 344719 | referencia |
+| V3 | L | 1 | 1 | 895,666 | 851,526 | 1287 / 2427 | 1285 / 2387 | idéntica (17/17 rondas) |
+| V0 | batch10 | 380 | 1,850 | 2,100,458 | 892,665 | 56090 / 58799 | 333624 / 349227 | referencia |
+| V3 | batch10 | 10 | 10 | 814,471 | 773,356 | 1132 / 1351 | 3850 / 4436 | idéntica (17/17 rondas) |
+
+Cómo leerla:
+
+- **Total** es el tiempo de pared de la exportación. **Suma de servicio** acumula lo que tarda
+  cada petición, aunque se solapen.
+- V0 se midió con 6 peticiones a la vez, como un navegador; V3 en el lote, con el pool de 4 de
+  D-6. Con V0 en serie, el total se acercaría a la suma de servicio.
+- V0 usa el `ResultsService` real. V3 usa el método RPC, los esquemas actuales por artefacto y la
+  serialización JSON. Ninguna incluye auth ni el salto HTTP navegador→backend. Los bytes al
+  cliente de V3 pueden variar un poco con el contrato final (O-2).
+- Tamaños: S 28 HU/41 RF/34 CP/5 clústeres; M 120/180/150/15; L 300/500/350/30; lote, 10
+  generaciones S.
+- **Correctitud:** en cada ronda se compara todo el contenido con orden exacto, salvo las tres
+  listas que V0 no ordena, que se comparan como conjuntos.
+
+Lectura (no decide): V3 baja de 185 a 1 llamada en S y de 1,795 a 1 en L; el total p50 baja unas
+18 veces en S, 44 en M y L, y 50 en el lote. V3 es viable.
+
+**Limpieza (conteo 0):**
+
+```text
+limpieza bench-export-7a4fff6d-ab54-4386-a737-746b9521d73e: 1 generaciones borradas, filas restantes = 0
+limpieza bench-export-945311de-51d9-4c9a-ac1c-7892b4bcc5c6: 1 generaciones borradas, filas restantes = 0
+limpieza bench-export-cca72e3d-b10c-4adf-9233-9f7143c8361f: 1 generaciones borradas, filas restantes = 0
+limpieza bench-export-926e36f8-e993-48ef-bd88-3ee7ed0e628e: 10 generaciones borradas, filas restantes = 0
+Filas del banco restantes: 0; documentos bench-export-*: 0
+```
+
+- Consulta aparte al terminar: 0 documentos `bench-export-*` y 0 generaciones con
+  `config_snapshot.source = "bench-export-"`.
+- `--fail-after-seed` (fallo forzado tras sembrar): 1 generación borrada, 0 filas restantes.
+- Sin `--allow-shared-project` el script se niega a ejecutarse (código 2).
+- Incidencia: en una prueba previa la limpieza falló porque reutilizaba la conexión rota y quedó
+  una generación del banco; se borró con `--cleanup-only` (0 restantes). Desde entonces la
+  limpieza abre un cliente nuevo y reintenta.
+
+**Hallazgo para el PASO 2 (HTTP/2 y concurrencia):** el cliente Supabase de la aplicación usa una
+sola sesión HTTP/2, compartida entre hilos por `asyncio.to_thread`. Con llamadas simultáneas falla
+de forma intermitente: V0 con 6 a la vez abortó con `LocalProtocolError`, y con 4 hilos llamando a
+la RPC hubo 6 `RemoteProtocolError` de 40 en una de tres tandas (en serie, ninguno). Las RPC son
+`POST` y postgrest-py no las reintenta. El banco usa HTTP/1.1 en ambas variantes y no falló. El
+pool de 4 de D-6 puede provocarlo en el backend; conviene decidir junto con la D-5 si el PASO 2
+cambia ese cliente a HTTP/1.1 (`clients/supabase.py`, fuera de §6).
 
 ### 13.3 Decisión D-5 (responsable, tras la parada 1)
 
@@ -842,3 +934,85 @@ está por detrás) y sigue con el PASO 2 completo (backend y frontend) según §
 Sin cambios en `schema.sql`: la función ya está aplicada en la Supabase del proyecto. La
 casilla de D-5 en §10 queda cumplida y se marcará junto con el resto de la lista al cerrar el
 PASO 2.
+
+### 13.4 PASO 2 — implementación (2026-12-28)
+
+**Backend (commit `88eabcf`)**
+
+- `GET /api/v1/generations/{generation_id}/results-bundle` → `ResultsBundle`, con una sola
+  llamada al repositorio. `null` → 404 con código `GENERATION_NOT_FOUND`: es el del
+  `GET /generations/{id}`, como pide §5.1, y el que usan los demás GET (D-5 lo abrevia como
+  `NOT_FOUND`).
+- `clients/supabase.py`: la sesión PostgREST pasa a HTTP/1.1 (D-7). `bench_client()` del banco
+  queda redundante, pero sigue funcionando; no se tocó.
+- `InMemoryResultsRepository.export_generation_results`, `openapi.yaml` y tests.
+- `schema.sql` sin cambios.
+
+**Frontend**
+
+- `ResultsDownloadDialog` (sustituye a `ConfirmDownloadDialog`), `exportPool.ts` (pool de 4, tope
+  6), `resultsExport.ts` (JSON, manifiesto, ZIP) y `useDownloadExecutions` (progreso, abort,
+  doble clic). Con una sola fila también se abre el modal. Se retiró el mock.
+- **Formato (O-3, O-4):** los cuatro JSON llevan el contenido de la API sin cambios (snake_case;
+  los CP incluyen también `steps_count` y `requirement_ids`). El manifiesto va en camelCase:
+  `id`, `documentName`, `status`, `exportedAt`, `counts` (`userStories`, `requirements`,
+  `testCases`, `clusters`, `unassignedRequirements`; `null` si ese artefacto no se eligió),
+  `files` y `source`.
+- **Fallo parcial (O-5):** no se guarda nada y el error sale en el modal.
+- Se mantiene la espera de 3 s entre descargas (`DOWNLOAD_COOLDOWN_MS`), que ya existía; solo se
+  retiraron los 600 ms simulados.
+
+**Diferencias con §5.5/§6, consultadas y aprobadas por el responsable (2026-12-28)**
+
+1. **ZIP sin Web Worker (ajusta D-6).** La variante asíncrona de fflate crea workers desde
+   `blob:` para archivos de 160 kB o más. La CSP de `vercel.json` (`script-src 'self'`, sin
+   `worker-src`) los bloquea y fflate no captura ese error: el modal quedaría esperando para
+   siempre. En su lugar se comprime archivo a archivo y se cede el hilo principal cada 30 ms, con
+   cualquier tamaño de lote. `vercel.json` no se toca.
+2. **Tres archivos fuera de §6:** `features/generation/index.ts` exporta `documentSlug`,
+   `tests/test_auth.py` suma la operación 18 al inventario protegido y `history/constants.ts`
+   pierde el comentario sobre la descarga simulada.
+3. **`GenerationDownloadDialog.tsx`, que está en «No se toca» (aprobado tras abrir la PR #201).**
+   SonarCloud rechazó el frontend por duplicación (3.6 %, máximo 3 %): 37 líneas del modal nuevo
+   repetían el encabezado y la lista de generaciones de ese archivo. Ambos modales usan ahora
+   `shared/components/DownloadDialogParts.tsx`, sin cambios visibles ni de comportamiento. Tras el
+   cambio pasan de nuevo los 866 tests, lint, build y `perf:check` (carga inicial 224.2 kB).
+
+**Pruebas**
+
+| Comprobación | Resultado |
+|---|---|
+| `pytest`, suite por defecto | 998 pasan (Python 3.12 con `requirements-ci.txt`) |
+| `npm run lint` | sin errores |
+| `npm run test:coverage` (incluye toda la suite de `npm run test`) | archivos: 87 passed (87); tests: 866 passed (866); 98.84 % sentencias, 96.84 % ramas |
+| `npm run build` | correcto |
+| `npm run perf:check` | dentro del presupuesto |
+
+- **Entornos:** el frontend se probó con Node 24.24.0 portátil (la CI usa 24); con el Node 22.12
+  del equipo vitest no arranca. El backend, en un entorno temporal: el `venv` local tiene
+  `anthropic` 0.125.0 y por eso fallaban 8 tests en el PASO 1.
+- **Chunks (gzip):** carga inicial 224.2 kB, igual que `main`; presupuesto 250. fflate sigue en su
+  chunk dinámico (`browser-*.js`), que pasa de 6.2 a 7.4 kB por las clases de ZIP por partes.
+- **Supabase real, solo lectura:** 5 generaciones leídas 5 veces, 4 a la vez, con el cliente de la
+  aplicación: 25 de 25 correctas en 2.8 s. En la de más casos (30 HU, 30 RF, 61 CP, 7 clústeres),
+  los clústeres y los 5 primeros CP coinciden con sus GET. Un id inexistente da
+  `GENERATION_NOT_FOUND`.
+
+**Checklist §7.2**, con el build de producción en Chrome, las cabeceras de `vercel.json` (CSP
+incluida) y el backend real sobre repositorios en memoria con datos sintéticos:
+
+- 1, 3 y 5: una generación de tamaño L (JSON mayor, 570 kB): 1 petición, 5 archivos; HU, RF y
+  clústeres iguales a la API, y también los 20 primeros CP.
+- 4, 6, 8 y 10: «Descargar todo» con 100 generaciones y doble clic: 100 peticiones, pico de 4 en
+  vuelo, 100 carpetas en el orden de selección y 1.6 MB. La generación sin resultados y la que no
+  tiene clústeres exportan listas vacías. La tarea más larga del hilo principal duró 67 ms.
+- 7: con un 404 en el lote, el error sale en el modal, sin archivo; 4 peticiones, 3 abortadas.
+- 2 y 8: sin casillas marcadas no deja confirmar; al salir de la vista se abortan las 4
+  peticiones en vuelo.
+- 9 y 11: textos sin «documentos», consola limpia y sin restos del mock. Ver resultados, eliminar
+  y la selección quedan cubiertos por los tests de componentes.
+- La caída de red (7) y Escape (7) se comprobaron en tests, no a mano.
+
+**Pendiente:** probarlo desplegado (Render y Vercel). `shared/utils/delay.ts` quedó sin uso en la
+aplicación (solo lo importan tests) y la tabla de endpoints de `backend/README.md` no incluye el
+nuevo; ninguno está en §6.

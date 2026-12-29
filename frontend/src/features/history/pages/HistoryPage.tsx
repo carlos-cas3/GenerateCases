@@ -7,9 +7,9 @@ import Typography from "@mui/material/Typography";
 import { isApiError } from "@/shared/api";
 import { useIdSelection } from "@/shared/hooks/useIdSelection";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
-import { ConfirmDownloadDialog } from "../components/ConfirmDownloadDialog";
 import { ExecutionFiltersCard } from "../components/ExecutionFiltersCard";
 import { ExecutionHistoryTableCard } from "../components/ExecutionHistoryTableCard";
+import { ResultsDownloadDialog } from "../components/ResultsDownloadDialog";
 import { useDownloadExecutions } from "../hooks/useDownloadExecutions";
 import { useExecutions } from "../hooks/useExecutions";
 import type { RemoveFailure } from "../hooks/useExecutions";
@@ -69,39 +69,11 @@ export function HistoryPage({ onView }: HistoryPageProps) {
         [],
     );
     const [downloadOpen, setDownloadOpen] = useState(false);
-    const [notice, setNotice] = useState<{
-        severity: "success" | "error";
-        message: string;
-    } | null>(null);
-
-    const runDownload = async (targets: ExecutionRecord[]) => {
-        const result = await downloads.download(targets);
-        if (result.ok)
-            setNotice({
-                severity: "success",
-                message: `Descarga iniciada: ${result.fileName}`,
-            });
-        else if (result.reason === "error") {
-            setNotice({
-                severity: "error",
-                message:
-                    "No se pudo completar la descarga. Inténtalo nuevamente.",
-            });
-        }
-    };
+    const [notice, setNotice] = useState<string | null>(null);
 
     const requestDownload = (targets: ExecutionRecord[]) => {
-        if (targets.length === 1) {
-            void runDownload(targets); // un solo documento: descarga automática
-            return;
-        }
-        setDownloadTargets(targets); // 2 o más: primero se confirma en un modal
+        setDownloadTargets(targets);
         setDownloadOpen(true);
-    };
-
-    const confirmDownload = async () => {
-        await runDownload(downloadTargets);
-        setDownloadOpen(false);
     };
 
     const requestDelete = (targets: ExecutionRecord[]) => {
@@ -208,12 +180,16 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                 onConfirm={confirmDelete}
             />
 
-            <ConfirmDownloadDialog
+            <ResultsDownloadDialog
                 open={downloadOpen}
                 items={downloadTargets}
-                isDownloading={downloads.isDownloading}
-                onCancel={() => setDownloadOpen(false)}
-                onConfirm={confirmDownload}
+                download={downloads.download}
+                progress={downloads.progress}
+                onClose={() => setDownloadOpen(false)}
+                onDownloaded={(fileName) => {
+                    setDownloadOpen(false);
+                    setNotice(`Descarga iniciada: ${fileName}`);
+                }}
             />
 
             {notice && (
@@ -226,11 +202,11 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
                 >
                     <Alert
-                        severity={notice.severity}
+                        severity="success"
                         variant="filled"
                         onClose={() => setNotice(null)}
                     >
-                        {notice.message}
+                        {notice}
                     </Alert>
                 </Snackbar>
             )}

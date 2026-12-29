@@ -11,6 +11,7 @@ from ai_service.schemas.results import (
     ClusterList,
     RelationStatus,
     RequirementList,
+    ResultsBundle,
     TestCase,
     TestCaseList,
     TraceabilityList,
@@ -123,3 +124,15 @@ async def get_traceability(
     return await service.get_traceability(
         generation_id, limit=limit, offset=offset, covered=covered, relation_status=relation_status
     )
+
+
+@router.get(
+    "/{generation_id}/results-bundle",
+    response_model=ResultsBundle,
+    operation_id="getResultsBundle",
+    tags=["Results"],
+    responses={**_ERRORS, **_NOT_FOUND},
+)
+async def get_results_bundle(generation_id: UUID, service: Service) -> ResultsBundle:
+    """HU, RF, CP completos y clústeres en una sola respuesta sin paginar, para exportar."""
+    return await service.get_results_bundle(generation_id)

@@ -2,13 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 import type { Generation } from '@/features/generation/types'
 
-const { listGenerationsMock, deleteGenerationMock, delayMock, buildMockDownloadMock } =
-    vi.hoisted(() => ({
-        listGenerationsMock: vi.fn(),
-        deleteGenerationMock: vi.fn(),
-        delayMock: vi.fn(),
-        buildMockDownloadMock: vi.fn(),
-    }))
+const { listGenerationsMock, deleteGenerationMock, requestMock } = vi.hoisted(() => ({
+    listGenerationsMock: vi.fn(),
+    deleteGenerationMock: vi.fn(),
+    requestMock: vi.fn(),
+}))
 
 vi.mock('@/features/generation', () => ({
     generationService: {
@@ -16,8 +14,10 @@ vi.mock('@/features/generation', () => ({
         deleteGeneration: deleteGenerationMock,
     },
 }))
-vi.mock('@/shared/utils/delay', () => ({ delay: delayMock }))
-vi.mock('../mocks/downloadMocks', () => ({ buildMockDownload: buildMockDownloadMock }))
+vi.mock('@/shared/api', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/shared/api')>()),
+    request: requestMock,
+}))
 
 import { historyService } from './historyService'
 
@@ -43,9 +43,7 @@ describe('historyService', () => {
     beforeEach(() => {
         listGenerationsMock.mockReset()
         deleteGenerationMock.mockReset()
-        delayMock.mockReset()
-        buildMockDownloadMock.mockReset()
-        delayMock.mockResolvedValue(undefined)
+        requestMock.mockReset()
     })
 
     it('listExecutions pide 100 generaciones y las mapea a registros con el total', async () => {
@@ -89,23 +87,12 @@ describe('historyService', () => {
         })
     })
 
-    it('downloadExecutions espera la latencia simulada y arma el archivo con los ids pedidos', async () => {
-        listGenerationsMock.mockResolvedValue({ items: [generation('g1'), generation('g2')], total: 2 })
-        const downloaded = { blob: new Blob(['x']), fileName: 'g2.zip' }
-        buildMockDownloadMock.mockReturnValue(downloaded)
-        const result = await historyService.downloadExecutions(['g2', 'no-existe'])
-        expect(delayMock).toHaveBeenCalledWith(600)
-        expect(buildMockDownloadMock).toHaveBeenCalledTimes(1)
-        const [records] = buildMockDownloadMock.mock.calls[0]
-        expect(records.map((r: { id: string }) => r.id)).toEqual(['g2'])
-        expect(result).toBe(downloaded)
-    })
-
-    it('downloadExecutions falla si no encuentra ninguna generación', async () => {
-        listGenerationsMock.mockResolvedValue({ items: [generation('g1')], total: 1 })
-        await expect(historyService.downloadExecutions(['otra'])).rejects.toThrow(
-            'No se encontraron generaciones para descargar.',
-        )
-        expect(buildMockDownloadMock).not.toHaveBeenCalled()
+    it('getResultsBundle hace una sola petición al paquete de la generación', async () => {
+        const bundle = { generation_id: 'g/1' }
+        requestMock.mockResolvedValue(bundle)
+        const { signal } = new AbortController()
+        await expect(historyService.getResultsBundle('g/1', signal)).resolves.toBe(bundle)
+        expect(requestMock).toHaveBeenCalledTimes(1)
+        expect(requestMock).toHaveBeenCalledWith('/generations/g%2F1/results-bundle', { signal })
     })
 })

@@ -191,3 +191,11 @@ class ResultsRepository(Protocol):
     ) -> tuple[list[TraceabilityRow], int]:
         """Una fila por RF (por `code`) con sus HU y CP; filtros combinados con AND."""
         ...
+
+    async def export_generation_results(self, generation_id: UUID) -> dict[str, Any] | None:
+        """Paquete completo sin paginar (d-13), o `None` si la generación no existe.
+
+        Claves: `user_stories`, `requirements`, `test_cases` (completos) y `clusters`
+        (`items`, `unassigned_requirement_ids`), con los campos y el orden de los demás métodos.
+        """
+        ...
