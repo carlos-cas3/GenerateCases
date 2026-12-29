@@ -97,7 +97,6 @@ describe('GenerationPage', () => {
         const { container } = render(<GenerationPage onOpenExecution={vi.fn()} />)
 
         expect(screen.getByRole('heading', { name: 'Generación de casos de prueba' })).toBeInTheDocument()
-        expect(screen.getByText(/La nueva generación aparecerá en/)).toBeInTheDocument()
         expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(3)
         expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
     })

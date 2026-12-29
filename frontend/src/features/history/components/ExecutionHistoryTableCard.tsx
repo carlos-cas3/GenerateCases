@@ -267,7 +267,6 @@ export function ExecutionHistoryTableCard({
     return (
         <BaseCard
             title="Generaciones"
-            description="Consulta los resultados de tus generaciones y adminístralas."
             headerAction={
                 <BulkActions
                     selectedCount={selected.length}

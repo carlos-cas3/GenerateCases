@@ -261,7 +261,6 @@ export function DocumentsTableCard({
     return (
         <BaseCard
             title="Documentos subidos"
-            description="Archivos originales que se usaron para generar casos de prueba."
             headerAction={
                 <BulkActions
                     selectedCount={selected.length}

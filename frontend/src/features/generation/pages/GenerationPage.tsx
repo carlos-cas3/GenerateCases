@@ -60,10 +60,6 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
         <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
           Generación de casos de prueba
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Carga un documento y configura la generación. La nueva generación aparecerá en
-          «Generaciones recientes»; abre su detalle desde ahí.
-        </Typography>
       </Box>
 
       {runningExecution && (

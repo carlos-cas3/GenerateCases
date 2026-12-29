@@ -1,6 +1,6 @@
 # Issue d-27 — Vistas y tarjetas: retirar los textos de descripción redundantes
 
-> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Estado:** 🟡 implementado en la rama `issue_d-27` (2026-12-28; pendiente de revisión del responsable).
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-27` nueva
@@ -378,15 +378,15 @@ los `h1` de las 5 vistas (D-5).
 
 ## 10. Criterios de cierre
 
-- [ ] Los 10 textos de §5.1 ya no aparecen en el DOM de sus vistas (y no quedan literales en
+- [x] Los 10 textos de §5.1 ya no aparecen en el DOM de sus vistas (y no quedan literales en
       `frontend/src`).
-- [ ] Títulos (`h1`/`h2`), ayudas de controles, estados vacíos, errores y metadatos quedan
+- [x] Títulos (`h1`/`h2`), ayudas de controles, estados vacíos, errores y metadatos quedan
       intactos (§5.2); los `h1` de las 5 vistas siguen visibles (D-5).
-- [ ] Los 7 tests de §5.3 ajustados; el resto de la suite pasa.
-- [ ] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
+- [x] Los 7 tests de §5.3 ajustados; el resto de la suite pasa.
+- [x] `npm run lint`, `npm run build`, `npm run test`, `npm run test:coverage` y
       `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); `BaseCard`/`CardHeader` sin tocar.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Solo archivos de §6 (`git show --stat` acotado); `BaseCard`/`CardHeader` sin tocar.
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -416,6 +416,44 @@ los `h1` de las 5 vistas (D-5).
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Decisiones D-1 a D-5 cerradas con el responsable en chat el
-2026-12-28 (§5.4). Quien implementa actualiza este bloque: §13.1 contraste de §2 con el árbol
-vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-27`; pendiente de revisión.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2 (`frontend/src` no cambió entre `58ab92d` y `20b3a0d`, base de la rama). Sin
+desviaciones respecto a §5.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: con la 22.12 instalada en el equipo `jsdom` no arranca, tampoco en `main`. Por falta de
+RAM, las dos suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers) unidos con
+`--merge-reports`, y en parte de ellos con `--testTimeout=20000`: con el equipo cargado, algunos tests pasaban
+por poco de los 5 s por defecto. Los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 85 passed (85) · Tests 848 passed (848)
+npm run test:coverage   Test Files 85 passed (85) · Tests 848 passed (848)
+                        Statements 98.81 % · Branches 96.76 % · Functions 98.92 % · Lines 99.27 %
+npm run perf:check      inicial 224.1 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×850 y 390×850, con las
+respuestas de la API simuladas. No se probó contra un backend real.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Sin subtítulo ni descripciones; la ayuda de «Agrupación semántica» sigue |
+| 2 | ✔ Queda el `h1` y, en la tabla, «Generaciones» con sus acciones |
+| 3 | ✔ `h1` «Resultados» y tarjeta «Generaciones» sin descripción |
+| 4 | ✔ `h1` «Documentos» y tarjeta «Documentos subidos» sin descripción |
+| 5 | ✔ `h1` «Ajustes» sin subtítulo; la descripción del interruptor de atajos sigue |
+| 6 | ✔ A 390 px, las cinco vistas sin desborde y con su `h1`. Consola sin errores |
+
+### 13.4 Cierre
+
+Pendiente: el responsable revisa y pasa la cabecera a ✅.

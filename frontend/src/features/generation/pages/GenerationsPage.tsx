@@ -197,9 +197,6 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
                     Historial de generaciones
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    Busca una generación por su documento, abre su pipeline, descárgala, cancélala o elimínala.
-                </Typography>
             </Box>
 
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
