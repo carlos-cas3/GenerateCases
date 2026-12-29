@@ -1,14 +1,13 @@
 # Issue d-23 — Resultados: la generación en curso arriba como «En ejecución» y sus conteos subiendo (#97)
 
-> **Estado:** 🔲 redactado (2026-12-27; actualizado 2026-12-29: refresco manual con el botón
-> compartido, sin sondeo; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_d-23`, evidencia en
+> §13).
 > **Rama:** el `.md` original se mergeó a `main` (PR #179). Esta actualización y el issue d-30 se
 > redactan en la rama de docs `docs/d-23-d-30-refresco-compartido` (base `origin/main`
 > `4bfa331`, 2026-12-29), empujada a `origin` con una PR solo de documentación (PR #209) →
-> `main`; se mergea antes de implementar. La implementación de d-23 va en una rama `issue_d-23`
-> nueva creada desde `issue_f12-03` (apilada), con `main` mergeado para traer d-30 ya
-> implementado en `main`; ver §7.3. La rama local `issue_d-23` que existe es la de docs ya
-> mergeada y no se usa.
+> `main`; se mergea antes de implementar. La implementación va en la rama `issue_d-23`, creada
+> desde `origin/main` `bfdab57` y **sin apilar**: F12-03 (PR #212) y d-30 (PR #213) ya estaban
+> mergeados, así que el flujo apilado de §7.3 no hizo falta (indicación del responsable).
 > **Numeración:** d-23. **NO consume** d-30 (🔲 redactado en esta misma rama de docs: es la base
 > compartida que este issue consume; el siguiente libre es d-31), ni d-24..d-29 (ya redactados
 > en `main`).
@@ -616,24 +615,25 @@ Sin decisiones abiertas: D-1..D-7 están fijadas en §5.7.
 
 ## 10. Criterios de cierre
 
-- [ ] En Resultados, una generación activa aparece en las primeras filas de la tabla (antes de
+- [x] En Resultados, una generación activa aparece en las primeras filas de la tabla (antes de
       paginar), con su chip, aunque haya 5+ terminadas y con cualquier orden elegido.
-- [ ] Resultados tiene el botón «Actualizar» con el componente compartido de d-30 y el mismo
+- [x] Resultados tiene el botón «Actualizar» con el componente compartido de d-30 y el mismo
       comportamiento que en Historial: 1 GET de la lista por clic, «Actualizando…»
       deshabilitado, icono girando + barra indeterminada, mínimo 400 ms, filas visibles
       atenuadas y `aria-busy`; conserva filtros, orden, página y selección.
-- [ ] Sin pulsar «Actualizar» no hay peticiones extra (0 durante 30 s, con o sin activas) y la
+- [x] Sin pulsar «Actualizar» no hay peticiones extra (0 durante 30 s, con o sin activas) y la
       tabla no cambia; al refrescar, la fila activa trae estado y conteos del `summary` de
       F12-03 (D-3) y al terminar pasa a su estado final con fecha de término y conteos; nada
       se calcula desde las etapas en el frontend.
-- [ ] Verificación de estados §5.6 corrida y anotada en §13.1.
-- [ ] D-5, D-6 y D-7 cubiertas por sus tests (lote, refresco manual y acciones por fila —
+- [x] Verificación de estados §5.6 corrida y anotada en §13.1.
+- [x] D-5, D-6 y D-7 cubiertas por sus tests (lote, refresco manual y acciones por fila —
       cancelar, eliminar bloqueado, ver habilitado) y comprobadas en la checklist manual.
-- [ ] Tests de §7.1 actualizados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
+- [x] Tests de §7.1 actualizados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); rama
-      `issue_d-23` empujada desde `issue_f12-03` con `main`/d-30 mergeado; el responsable
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas.
+      Excepción: una línea en el dato de prueba de seis tests (§13.4, desvío 1).
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); rama
+      `issue_d-23` empujada, creada desde `main` con F12-03 y d-30 ya mergeados; el responsable
       revisa y cierra ✅.
 
 ## 11. Referencias
@@ -673,6 +673,123 @@ El siguiente número libre tras esta tanda (d-23 actualizada y d-30) es d-31.
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
-con el árbol vivo y con la corrida local (incluida la verificación de estados de §5.6), §13.2
-output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+🟡 Implementado el 2026-12-29 en la rama `issue_d-23`, creada desde `origin/main` `bfdab57` (F12-03 y
+d-30 ya mergeados). Pendiente de la revisión del responsable.
+
+### 13.1 Contraste de §2 y verificación de estados (§5.6)
+
+**Entorno.** Backend de `main` (código real de API, servicios, orquestador y `summary` por etapa) con
+los repositorios en memoria del repo, para no escribir en el Supabase real de `backend/.env`. Las
+etapas son los stubs; como no persisten filas, el arnés añade 3 HU en P1, 7 RF en P2, 2 clústeres en
+P4 y 11 CP en P6, y libera cada etapa a mano. SPA: build de producción servido con `vite preview`,
+en Chrome headless. No se probó con LLM ni Supabase reales.
+
+Antes de tocar código, sobre el build de `main`, con 6 terminadas y una activa:
+
+| §5.6 | Resultado |
+|---|---|
+| 1 | ✅ `POST` → `queued`; el `GET` siguiente → `running` (39 ms entre ambos) |
+| 2 | ✅ «Generar casos de prueba» deshabilitado; su tooltip: «Hay una generación en curso («doc-6.txt»). Podrás iniciar otra cuando termine.» |
+| 3 | ✅ En «Generaciones recientes» sale «En ejecución»; «En espera» no aparece |
+| 4 | ✅ En el Historial, tras «Actualizar», primera y «En ejecución». El filtro «En espera» no devuelve filas |
+| 5 | ✅ En Resultados la activa era la última, en la página 2 y con «—» en los conteos; no había botón «Actualizar» |
+| 6 | ✅ «En ejecución» + «Cancelando…»; al refrescar, «Cancelada» |
+| 7 | ✅ Fallo en P2 → «Fallida» con 3 HU, 0 RF y 0 CP (F12-03) |
+| 8 | Sin discrepancias de estados, etiquetas ni filtros |
+| 9 | ✅ Resultados: «Ver», «Descargar» y «Eliminar» habilitados (el `DELETE` daba «La generación sigue en curso y no se puede eliminar.»). Historial: «Cancelar» habilitado y «Eliminar» deshabilitado |
+
+La parte «después» de los puntos 5, 6 y 9 está en §13.3. §2 coincide con el árbol vivo salvo lo
+que ya trajeron las dos dependencias: `summary` ya se publica por etapa y en `failed` (§2.2), y
+`useManualRefresh` y el botón ya están en `shared/` (§2.5).
+
+Matiz para la revisión: desde el cierre de P1, RF y CP de una activa muestran `0`, no «—». Es el
+`summary` de F12-03 tal cual (D-3); «—» queda solo para antes de P1.
+
+### 13.2 Output real de los comandos
+
+Node 24.24.0 portable, fuera del repo: el Node 22.12.0 de la máquina no arranca vitest (d-30 §13.2).
+
+```text
+npm run lint            → sin avisos, exit 0
+npm run build           → exit 0
+npm run test -- --maxWorkers=6            → exit 0
+  Test Files  89 passed (89)
+       Tests  917 passed (917)
+npm run test:coverage -- --maxWorkers=6   → exit 0
+       Tests  917 passed (917)
+  Statements   : 98.86% ( 3482/3522 )
+  Branches     : 96.83% ( 2477/2558 )
+  Functions    : 98.97% ( 1060/1071 )
+  Lines        : 99.3% ( 3019/3040 )
+npm run perf:check      → Dentro del presupuesto, exit 0
+  TOTAL inicial: 6 archivos JS, 716.5 kB crudo / 224.2 kB gzip / 190.8 kB brotli
+```
+
+- 28 tests nuevos (`main`: 889). Carga inicial igual que en `main` (224.2 kB gzip).
+- **Hubo corridas en rojo antes de esta.** Con la máquina más cargada, `test` dio 10 fallos y
+  `test:coverage` 13: timeouts de 5 s y `useDownloadExecutions.test.ts`. Con `--testTimeout=20000`
+  solo quedaron los 4 de ese archivo. Son las mismas pruebas, sin cambios de código entre medias.
+- **`useDownloadExecutions.test.ts` (d-13) es inestable en máquinas lentas, también en `main`.** Su
+  primer test congela `setTimeout`, y `buildResultsZip` lo usa para ceder el hilo si un tramo pasa de
+  30 ms: entonces se cuelga y arrastra a los otros tres. En `main`, forzando un tramo lento, fallan
+  los mismos 4. No se corrigió aquí (fuera de §6).
+
+### 13.3 Checklist manual (§7.2)
+
+Automatizada en Chrome headless con el entorno de §13.1. Falta la revisión visual del responsable.
+
+| # | Resultado |
+|---|---|
+| 1 | ✅ La activa es la primera de 7, «En ejecución», con término, duración y conteos en «—» |
+| 2 | ✅ Tras cerrar P1, 30 s sin pulsar y la fila no cambió. Al pulsar: «Actualizando…», deshabilitado, icono girando, barra, `aria-busy`, opacidad 0.6 y las 5 filas visibles; volvió a los 451 ms. Conserva selección y filtro. HU/RF/CP por etapa: 3/0/0 (P1) → 3/7/0 (P2) → 3/7/11 (P6) → «Completada» |
+| 3 | ✅ 1 GET al entrar; 0 peticiones en 30 s con una activa y 0 en 5 s sin activas; 1 GET de la lista por clic y ninguno por fila |
+| 4 | ✅ Por «Documento» y «Duración», en ambos sentidos, la activa sigue primera y el resto respeta el orden. «En ejecución» deja solo la activa. Sin «En espera» en las dos listas |
+| 5 | ✅ «Cancelar» y «Ver resultados» habilitados (la ficha avisa); «Eliminar» deshabilitado con motivo. Lote de 1 activa + 2 terminadas: borra 2 y avisa «2 generaciones eliminadas. 1 en curso no se eliminó.». Solo activas: deshabilitado, «Todas las generaciones están en curso» |
+| 6 | ✅ Diálogo con el documento, aviso y 1 GET; «Cancelando…» con «Cancelar» deshabilitado; al actualizar, «Cancelada». Una fallida en P2 muestra 3/0/0 |
+| 7 | ✅ Al volver se ve la lista en caché mientras revalida, con el botón deshabilitado y sin barra; pulsarlo no lanza otra petición. El orden y los filtros se reinician al volver a entrar, como antes |
+| 8 | ✅ Comandos en verde (§13.2); sin errores ni avisos en consola |
+
+La pérdida de foco al deshabilitarse «Actualizar» (d-30 §13.3) se deja como está, por indicación del
+responsable.
+
+### 13.4 Cierre y desvíos
+
+1. **Seis tests fuera de §6**, con una línea cada uno (`cancelledAt: null`): el campo es obligatorio
+   en `ExecutionRecord` y sin él no compilan o no coinciden. Son `ConfirmDeleteDialog`,
+   `ResultsDownloadDialog`, `useDownloadExecutions`, `useHistoryQuery`, `historyMisc` y
+   `resultsExport`.
+2. **Ancho mínimo de «Documento», de 240 a 208 px.** Con la cuarta acción la tabla pedía 1197 px y a
+   1280 px solo hay 1182: aparecía scroll horizontal. Ahora pide 1165 y cabe. Este ajuste se hizo
+   después de la checklist; tras él se repitieron los comandos de §13.2 y la medida de anchos, no el
+   resto de la checklist.
+3. **«Eliminar todo» avisa solo si omitió activas.** Sin omitidas sigue sin aviso, como antes.
+
+```text
+50f802b feat(frontend): d-23, muestra la generación en curso arriba en Resultados y permite actualizar y cancelar (#97)
+
+ .../components/ConfirmCancelGenerationDialog.tsx   |   4 +-
+ frontend/src/features/generation/index.ts          |   4 +-
+ .../generation/pages/GenerationsPage.test.tsx      |  22 ++++
+ .../components/ConfirmDeleteDialog.test.tsx        |   1 +
+ .../components/ExecutionFiltersCard.test.tsx       |  18 +++
+ .../components/ExecutionHistoryTableCard.test.tsx  | 142 +++++++++++++++++++-
+ .../components/ExecutionHistoryTableCard.tsx       | 124 ++++++++++++++++--
+ .../components/ResultsDownloadDialog.test.tsx      |   1 +
+ .../history/hooks/useDownloadExecutions.test.ts    |   1 +
+ .../features/history/hooks/useExecutions.test.ts   |  43 +++++++
+ .../src/features/history/hooks/useExecutions.ts    |   4 +-
+ .../features/history/hooks/useHistoryQuery.test.ts |   1 +
+ .../features/history/pages/HistoryPage.test.tsx    | 143 ++++++++++++++++++++-
+ .../src/features/history/pages/HistoryPage.tsx     |  63 +++++++--
+ frontend/src/features/history/types.ts             |   2 +
+ .../features/history/utils/executionDetail.test.ts |   6 +
+ .../src/features/history/utils/executionDetail.ts  |   1 +
+ .../src/features/history/utils/historyMisc.test.ts |   1 +
+ .../features/history/utils/historyQuery.test.ts    |  50 +++++++
+ .../src/features/history/utils/historyQuery.ts     |  10 +-
+ .../features/history/utils/resultsExport.test.ts   |   1 +
+ frontend/src/shared/components/statusConfig.ts     |   6 +-
+ 22 files changed, 621 insertions(+), 27 deletions(-)
+```
+
+El commit de documentación toca solo este `.md`.
