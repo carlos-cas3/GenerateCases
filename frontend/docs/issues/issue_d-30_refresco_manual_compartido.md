@@ -1,6 +1,7 @@
 # Issue d-30 — Refresco manual compartido: `useManualRefresh` y el botón «Actualizar» en `shared/`
 
-> **Estado:** 🔲 redactado (2026-12-29; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_d-30`, evidencia en
+> §13).
 > **Rama:** este `.md` (junto a la actualización de d-23) vive en la rama de docs
 > `docs/d-23-d-30-refresco-compartido` (base `origin/main` `4bfa331`, 2026-12-29), empujada a
 > `origin` con una PR solo de documentación (PR #209) → `main`; se mergea antes de implementar.
@@ -362,20 +363,22 @@ Sin decisiones abiertas: D-1..D-5 están fijadas en §5.4.
 
 ## 10. Criterios de cierre
 
-- [ ] `frontend/src/shared/hooks/useManualRefresh.ts` exporta `useManualRefresh` y
+- [x] `frontend/src/shared/hooks/useManualRefresh.ts` exporta `useManualRefresh` y
       `MIN_REFRESH_MS` con el mismo comportamiento actual (400 ms, fin de petición, recargas
       no manuales sin animación, limpieza al desmontar).
-- [ ] `frontend/src/shared/components/RefreshButton.tsx` renderiza el botón idéntico al actual
+- [x] `frontend/src/shared/components/RefreshButton.tsx` renderiza el botón idéntico al actual
       («Actualizar» / «Actualizando…», icono girando, `prefers-reduced-motion`,
       `disabled={isFetching || isRefreshing}`, `sx` de 42 px).
-- [ ] `GenerationsPage.tsx` y `GenerationListCard.tsx` consumen `shared/`; el DOM del Historial
+- [x] `GenerationsPage.tsx` y `GenerationListCard.tsx` consumen `shared/`; el DOM del Historial
       es idéntico y los 40 tests existentes (18 + 22) pasan sin cambiar expectativas.
-- [ ] Tests nuevos de hook y botón en verde; `npm run lint`, `npm run build`, `npm run test`,
-      `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas,
+- [x] Tests nuevos de hook y botón en verde; `npm run lint`, `npm run build`, `npm run test`,
+      `npm run test:coverage` y `npm run perf:check` en verde con output real en §13
+      (`test` y `test:coverage` con Node 24 y `--maxWorkers=6`, ver §13.2).
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin backend, sin dependencias nuevas,
       sin cambios de configuración.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); rama
-      `issue_d-30` empujada desde `main`; el responsable revisa y cierra ✅.
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); rama
+      `issue_d-30` empujada desde `main`; el responsable revisa y cierra ✅
+      (revisión pendiente).
 
 ## 11. Referencias
 
@@ -401,5 +404,76 @@ El siguiente número libre tras esta tanda (d-23 actualizada y d-30) es d-31.
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
-con el árbol vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+🟡 Implementado el 2026-12-29 en la rama `issue_d-30`, creada desde `origin/main` `13f3d7f` (con la
+PR #209 ya mergeada). Pendiente de la revisión del responsable.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+- `frontend/src` no cambió entre `4bfa331` y `13f3d7f`: §2 coincide, también en las líneas.
+- Los 18 y 22 tests de §2.1 son bloques `it`/`it.each`; vitest ejecuta 20 y 24 casos porque cada
+  archivo tiene un `it.each`. Ninguno de los dos archivos se editó.
+- El hook y el botón se movieron literalmente; solo se añadió `export`, la interfaz
+  `RefreshButtonProps` y un comentario.
+
+### 13.2 Output real de los comandos
+
+**Entorno.** El Node de la máquina (22.12.0) no arranca vitest: `jsdom 31.3.0` pide `^22.22.2 ||
+^24.15.0 || >=26` y los 87 archivos fallan al cargar, también en `main`. Se usó un Node 24.24.0
+portable, fuera del repo (la CI usa Node 24). No se tocó la instalación ni la configuración.
+
+```text
+npm run lint            → sin avisos, exit 0
+npm run build           → exit 0
+npm run test -- --maxWorkers=6
+  Test Files  89 passed (89)
+       Tests  889 passed (889)
+npm run test:coverage -- --maxWorkers=6
+       Tests  889 passed (889)
+  Statements   : 98.84% ( 3438/3478 )
+  Branches     : 96.78% ( 2436/2517 )
+  Functions    : 98.95% ( 1045/1056 )
+  Lines        : 99.3% ( 2982/3003 )
+npm run perf:check      → Dentro del presupuesto, exit 0
+  TOTAL inicial: 6 archivos JS, 716.5 kB crudo / 224.2 kB gzip / 190.8 kB brotli
+```
+
+- `useManualRefresh.test.ts`: 6 tests; `RefreshButton.test.tsx`: 3. Ambos archivos nuevos, al 100 %
+  de líneas, ramas y funciones.
+- Carga inicial igual que en `main` (224.2 kB gzip); las piezas nuevas van en `GenerationsRoute`.
+- **`npm run test:coverage` sin `--maxWorkers` falla en esta máquina, con y sin este cambio**, por
+  timeouts de 5 s con la CPU saturada: 3 tests en la rama y 6 en `main`. `GenerationsPage.test.tsx`
+  a solas tarda lo mismo en ambas (16.1 s y 15.9 s sumando sus tests).
+
+### 13.3 Checklist manual (§7.2)
+
+Se hizo automatizado: Chrome headless sobre los builds de `main` y de la rama, con una API
+simulada de 12 generaciones. Falta la revisión visual del responsable.
+
+| # | Resultado |
+|---|---|
+| 1 | ✅ El icono gira, «Actualizando…», deshabilitado, barra y `aria-busy`; vuelve a «Actualizar» a los 437 ms (430 en `main`). Se conservan filas y selección; filtros y página no se probaron aquí |
+| 2 | ✅ Con respuesta de 1500 ms (en vez de «Slow 4G») dura 1576 ms; el segundo clic no lanza otra petición |
+| 3 | ✅ Con `prefers-reduced-motion: reduce` el icono no gira; el texto cambia y el botón se deshabilita |
+| 4 | ⚠️ Enter y Espacio lo activan, pero **el foco no queda en el botón**: se pierde al deshabilitarse. Pasa igual en `main`; no se corrige aquí porque D-2/D-3 exigen comportamiento idéntico |
+| 5 | ✅ Resultados, Documentos, Ajustes y Generación: DOM idéntico al de `main`, sin botón nuevo; 390 px sin desbordamiento |
+| 6 | ✅ Sin avisos ni errores en consola |
+
+El HTML de `<main>` en el Historial es idéntico al de `main` (salvo ids autogenerados de React) en
+reposo, durante el refresco, después de él y a 390 px.
+
+### 13.4 Cierre
+
+```text
+e5a9da1 refactor(frontend): d-30, comparte useManualRefresh y el botón «Actualizar» en shared/ (#97)
+
+ .../generation/components/GenerationListCard.tsx   | 23 +-----
+ .../features/generation/pages/GenerationsPage.tsx  | 28 +------
+ .../src/shared/components/RefreshButton.test.tsx   | 44 ++++++++++
+ frontend/src/shared/components/RefreshButton.tsx   | 36 ++++++++
+ frontend/src/shared/hooks/useManualRefresh.test.ts | 96 ++++++++++++++++++++++
+ frontend/src/shared/hooks/useManualRefresh.ts      | 26 ++++++
+ 6 files changed, 206 insertions(+), 47 deletions(-)
+```
+
+El commit de documentación toca solo este `.md`. Para decidir en la revisión: si se quiere conservar
+el foco tras «Actualizar» (fila 4), conviene un issue propio, porque d-23 heredará el mismo botón.
