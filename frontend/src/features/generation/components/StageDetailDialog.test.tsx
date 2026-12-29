@@ -70,8 +70,8 @@ describe('StageDetailDialog', () => {
 
         expect(screen.getByRole('heading', { name: '1. Segmentación' })).toBeInTheDocument()
         expect(screen.getByText('Agrupa historias de usuario')).toBeInTheDocument()
-        expect(screen.getAllByText('Completada')).toHaveLength(2)
-        expect(screen.getByText('Estado')).toBeInTheDocument()
+        expect(screen.getAllByText('Completada')).toHaveLength(1)
+        expect(screen.queryByText('Estado')).not.toBeInTheDocument()
         expect(screen.getByText('Duración')).toBeInTheDocument()
         expect(screen.getByText('5 min')).toBeInTheDocument()
         expect(screen.getByText('Inicio')).toBeInTheDocument()

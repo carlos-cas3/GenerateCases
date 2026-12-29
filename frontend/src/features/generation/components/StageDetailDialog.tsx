@@ -301,7 +301,6 @@ function SummaryBlock({ stage }: { stage: ExecutionStage }) {
     return (
         <MetricGrid
             items={[
-                { key: "status", label: "Estado", value: <StatusChip status={stage.status} /> },
                 { key: "duration", label: "Duración", value: stage.durationLabel ?? "—" },
                 { key: "start", label: "Inicio", value: date(stage.startedAt) },
                 { key: "end", label: "Fin", value: date(stage.completedAt) },

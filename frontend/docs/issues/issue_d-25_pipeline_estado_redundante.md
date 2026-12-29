@@ -1,6 +1,6 @@
 # Issue d-25 — Pipeline: quitar el estado duplicado en la tarjeta de etapa y en el detalle
 
-> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Estado:** 🟡 implementado en la rama `issue_d-25` (2026-12-28; pendiente de revisión del responsable).
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-25` nueva
@@ -350,18 +350,18 @@ paréntesis junto a `PX`, y en el diálogo quitar solo la métrica «Estado».
 
 ## 10. Criterios de cierre
 
-- [ ] Ninguna tarjeta de etapa renderiza `StatusChip` ni la fila de estado (`:144-151`);
+- [x] Ninguna tarjeta de etapa renderiza `StatusChip` ni la fila de estado (`:144-151`);
       cada tarjeta conserva icono, título, duración y conteos.
-- [ ] La duración se muestra en la cabecera de la tarjeta entre paréntesis tras el código
+- [x] La duración se muestra en la cabecera de la tarjeta entre paréntesis tras el código
       `PX` (`P1 (12 s)`) y en ningún otro sitio de la tarjeta.
-- [ ] Cada tarjeta expone su estado como descripción accesible y conserva su nombre accesible
+- [x] Cada tarjeta expone su estado como descripción accesible y conserva su nombre accesible
       actual.
-- [ ] El bloque «Resumen» del diálogo ya no muestra la métrica «Estado»; el chip de la
+- [x] El bloque «Resumen» del diálogo ya no muestra la métrica «Estado»; el chip de la
       cabecera sigue y el resto del diálogo no cambia.
-- [ ] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
+- [x] Tests de §7.1 actualizados/nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar compartidos ni dependencias.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin tocar compartidos ni dependencias.
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -388,5 +388,45 @@ paréntesis junto a `PX`, y en el diálogo quitar solo la métrica «Estado».
 
 ## 13. Estado de implementación
 
-Pendiente de implementar (🔲). Quien implementa actualiza este bloque: §13.1 contraste de §2
-con el árbol vivo, §13.2 output real de los comandos, §13.3 checklist manual y §13.4 cierre.
+**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-25`; pendiente de revisión.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2 (`frontend/src` no cambió entre `58ab92d` y `20b3a0d`, base de la rama). Sin
+desviaciones respecto a §5. `visuallyHidden` se copia como constante local de `StageRail.tsx`, sin tocar
+`DataTable`. No hizo falta `flexWrap` en la cabecera (§9).
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0: con la 22.12 instalada en el equipo `jsdom` no arranca, tampoco en `main`. Por falta de
+RAM, las dos suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers) unidos con
+`--merge-reports`, y en parte de ellos con `--testTimeout=20000`: con el equipo cargado, algunos tests pasaban
+por poco de los 5 s por defecto. Los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 85 passed (85) · Tests 848 passed (848)
+npm run test:coverage   Test Files 85 passed (85) · Tests 848 passed (848)
+                        Statements 98.81 % · Branches 96.84 % · Functions 98.92 % · Lines 99.27 %
+npm run perf:check      inicial 224.2 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×850 y 390×850, con las
+respuestas de la API simuladas. No se probó contra un backend real.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Icono + `PX (duración)` + título + conteos; ningún chip en el carril |
+| 2 | ✔ Completada, en ejecución, omitida, fallida y cancelada se distinguen por icono; el borde de activa y fallida sigue |
+| 3 | ✔ «Resumen» con Duración, Inicio y Fin, sin «Estado»; una sola «Completada», la de la cabecera |
+| 4 | ✔ Por inspección: cada botón referencia con `aria-describedby` el texto de su estado. No se probó con un lector de pantalla real |
+| 5 | ✔ A 390 px la cabecera cabe, también con `P6 (1 min 38 s)` y advertencias; sin desborde |
+| 6 | ✔ Comandos en §13.2. Consola sin errores |
+
+### 13.4 Cierre
+
+Pendiente: el responsable revisa y pasa la cabecera a ✅.
