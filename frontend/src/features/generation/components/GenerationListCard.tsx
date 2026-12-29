@@ -231,9 +231,6 @@ function ListHeader({
                 <Typography variant="h6" component="h2">
                     Generaciones
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    Se muestran hasta 100 generaciones, de la más reciente a la más antigua.
-                </Typography>
             </Box>
             <BulkActions
                 selectedCount={selected.length}

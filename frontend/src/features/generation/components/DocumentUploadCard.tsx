@@ -186,11 +186,7 @@ export function DocumentUploadCard({
   );
 
   return (
-    <BaseCard
-      title="Nueva generación"
-      description="Sube un documento con historias de usuario y genera casos de prueba funcionales con un modelo de lenguaje."
-      sx={sx}
-    >
+    <BaseCard title="Nueva generación" sx={sx}>
       <Box
         ref={contentRef}
         tabIndex={-1}

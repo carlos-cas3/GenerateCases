@@ -116,11 +116,6 @@ describe('HistoryPage', () => {
         const header = screen.getByRole('banner')
         expect(within(header).getByRole('heading', { name: 'Resultados' })).toBeInTheDocument()
         expect(
-            within(header).getByText(
-                'Consulta los resultados de tus generaciones y adminístralas.',
-            ),
-        ).toBeInTheDocument()
-        expect(
             screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }),
         ).toBeInTheDocument()
 

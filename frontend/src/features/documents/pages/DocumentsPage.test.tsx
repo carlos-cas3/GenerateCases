@@ -82,11 +82,6 @@ describe('DocumentsPage', () => {
         setup({ documents: [docA], isLoading: true })
 
         expect(screen.getByRole('heading', { name: 'Documentos' })).toBeInTheDocument()
-        expect(
-            screen.getByText(
-                'Consulta, descarga o elimina los documentos que se subieron para generar casos de prueba.',
-            ),
-        ).toBeInTheDocument()
         expect(document.querySelectorAll('tbody tr[aria-busy="true"]')).toHaveLength(5)
         expect(screen.queryByText('Aún no hay documentos subidos.')).not.toBeInTheDocument()
     })

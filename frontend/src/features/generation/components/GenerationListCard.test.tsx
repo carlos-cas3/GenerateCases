@@ -68,9 +68,6 @@ describe('GenerationListCard: estados de la lista', () => {
         })
 
         expect(screen.getByRole('heading', { name: 'Generaciones' })).toBeInTheDocument()
-        expect(
-            screen.getByText('Se muestran hasta 100 generaciones, de la más reciente a la más antigua.'),
-        ).toBeInTheDocument()
         expect(screen.getByRole('table', { name: 'Generaciones' })).toHaveAttribute('aria-busy', 'true')
         expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(35)
         expect(screen.queryByText('Filas por página')).not.toBeInTheDocument()

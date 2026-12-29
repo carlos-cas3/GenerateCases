@@ -178,9 +178,6 @@ export function DocumentsPage() {
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
                     Documentos
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    Consulta, descarga o elimina los documentos que se subieron para generar casos de prueba.
-                </Typography>
             </Box>
 
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>

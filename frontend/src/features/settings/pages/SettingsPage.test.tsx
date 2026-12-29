@@ -28,7 +28,6 @@ describe('SettingsPage', () => {
         )
 
         expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
-        expect(screen.getByText('Acceso a la API y preferencias de este navegador.')).toBeInTheDocument()
         expect(
             screen.getByText('El acceso con clave está desactivado en este entorno.'),
         ).toBeInTheDocument()
