@@ -50,7 +50,7 @@ export interface ExecutionHistoryTableCardProps {
     onView: (record: ExecutionRecord) => void;
     /** Pide confirmar la eliminación de las ejecuciones indicadas (la fila o toda la selección). */
     onDeleteRequest: (targets: ExecutionRecord[]) => void;
-    /** Pide descargar las ejecuciones indicadas (la fila o toda la selección). */
+    /** Pide descargar los resultados de las ejecuciones indicadas (la fila o toda la selección). */
     onDownloadRequest: (targets: ExecutionRecord[]) => void;
     /** Hay una descarga en curso o en espera: los iconos de descarga se bloquean. */
     isDownloadBusy?: boolean;
@@ -211,11 +211,11 @@ export function ExecutionHistoryTableCard({
                     onClick={() => onView(record)}
                 />
                 <RowActionButton
-                    label={isBatch ? `Descargar ${actionTargets.length} seleccionados` : "Descargar"}
+                    label={isBatch ? `Descargar resultados de ${actionTargets.length} generaciones` : "Descargar resultados"}
                     ariaLabel={
                         isBatch
-                            ? `Descargar los ${actionTargets.length} documentos seleccionados`
-                            : `Descargar ${rowLabel}`
+                            ? `Descargar resultados de las ${actionTargets.length} generaciones seleccionadas`
+                            : `Descargar resultados de ${rowLabel}`
                     }
                     icon={<FileDownloadOutlinedIcon fontSize="small" />}
                     color="primary"

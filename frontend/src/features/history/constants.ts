@@ -1,6 +1,6 @@
 import type { HistoryFilters, SortDirection, SortKey, SortState } from './types';
 
-/** Alias de las etiquetas compartidas: lo consume la descarga simulada. */
+/** Alias de las etiquetas compartidas (forma parte de la API pública de la feature). */
 export { STATUS_LABEL as HISTORY_STATUS_LABEL } from '@/shared/components/statusConfig';
 
 /** Título de la ficha de resultados (`/results/:id`): se renombra solo aquí. */

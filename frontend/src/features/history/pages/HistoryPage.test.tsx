@@ -77,9 +77,12 @@ const makeQuery = (records: ExecutionRecord[]) => ({
 
 const makeDownloads = () => ({
     download: vi.fn().mockResolvedValue({ ok: true, fileName: 'resultados.zip' }),
+    progress: null,
     isDownloading: false,
     isBusy: false,
 })
+
+const ALL = ['userStories', 'requirements', 'testCases', 'clusters']
 
 const setup = (
     custom: {
@@ -239,18 +242,22 @@ describe('HistoryPage', () => {
         expect(screen.queryByRole('button', { name: 'Limpiar selección' })).not.toBeInTheDocument()
     })
 
-    it('descarga una sola fila directamente y muestra el aviso de éxito', async () => {
+    it('con una sola fila abre el modal, descarga y muestra el aviso de éxito', async () => {
         const user = userEvent.setup()
         const { downloads } = setup()
         render(<HistoryPage />)
 
         await user.click(
-            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+            screen.getByRole('button', { name: 'Descargar resultados de uno.pdf (con clustering)' }),
         )
+        expect(screen.getByRole('dialog', { name: 'Descargar resultados' })).toBeInTheDocument()
+        expect(downloads.download).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
 
-        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1]))
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1], ALL))
         expect(await screen.findByText('Descarga iniciada: resultados.zip')).toBeInTheDocument()
 
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
         const alert = screen.getByRole('alert')
         await user.click(within(alert).getByRole('button'))
         await waitFor(() =>
@@ -265,8 +272,9 @@ describe('HistoryPage', () => {
             render(<HistoryPage />)
 
             fireEvent.click(
-                screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+                screen.getByRole('button', { name: 'Descargar resultados de uno.pdf (con clustering)' }),
             )
+            fireEvent.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
             await act(async () => {
                 await Promise.resolve()
             })
@@ -283,49 +291,27 @@ describe('HistoryPage', () => {
         }
     })
 
-    it('muestra el aviso de error cuando la descarga falla', async () => {
+    it('si la descarga falla, el error se ve en el modal y no hay aviso', async () => {
         const user = userEvent.setup()
-        const { downloads } = setup({
+        setup({
             downloads: {
-                download: vi.fn().mockResolvedValue({ ok: false, reason: 'error' }),
+                download: vi.fn().mockResolvedValue({ ok: false, reason: 'error', error: new Error('x') }),
             },
         })
         render(<HistoryPage />)
 
         await user.click(
-            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+            screen.getByRole('button', { name: 'Descargar resultados de uno.pdf (con clustering)' }),
         )
-        expect(
-            await screen.findByText(
-                'No se pudo completar la descarga. Inténtalo nuevamente.',
-            ),
-        ).toBeInTheDocument()
-        expect(downloads.download).toHaveBeenCalledWith([r1])
+        await user.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
+        const dialog = screen.getByRole('dialog')
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent('No se pudo preparar la descarga')
+        expect(screen.queryByText(/Descarga iniciada/)).not.toBeInTheDocument()
     })
 
-    it('cuando la descarga está ocupada no muestra ningún aviso', async () => {
+    it('con varias filas seleccionadas descarga la selección desde el modal', async () => {
         const user = userEvent.setup()
-        const { downloads } = setup({
-            downloads: {
-                download: vi.fn().mockResolvedValue({ ok: false, reason: 'busy' }),
-            },
-        })
-        render(<HistoryPage />)
-
-        await user.click(
-            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
-        )
-        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1]))
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    })
-
-    it('con varias filas seleccionadas confirma la descarga desde el diálogo', async () => {
-        const user = userEvent.setup()
-        const { downloads } = setup({
-            downloads: {
-                download: vi.fn().mockResolvedValue({ ok: true, fileName: 'varios.zip' }),
-            },
-        })
+        const { downloads } = setup()
         render(<HistoryPage />)
 
         await user.click(
@@ -334,33 +320,24 @@ describe('HistoryPage', () => {
         await user.click(
             screen.getByRole('checkbox', { name: 'Seleccionar dos.pdf, sin clustering' }),
         )
-        const bulkDownloadButtons = screen.getAllByRole('button', {
-            name: 'Descargar los 2 documentos seleccionados',
-        })
-        expect(bulkDownloadButtons).toHaveLength(2)
-        await user.click(bulkDownloadButtons[0])
-
-        expect(screen.getByText('Descargar documentos')).toBeInTheDocument()
-        expect(screen.getByText('2 documentos')).toBeInTheDocument()
-
+        const openDialog = async () =>
+            user.click(
+                screen.getAllByRole('button', {
+                    name: 'Descargar resultados de las 2 generaciones seleccionadas',
+                })[0],
+            )
+        await openDialog()
+        expect(
+            screen.getByRole('dialog', { name: 'Descargar resultados de 2 generaciones' }),
+        ).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Cancelar' }))
-        await waitFor(() =>
-            expect(screen.queryByText('Descargar documentos')).not.toBeInTheDocument(),
-        )
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
         expect(downloads.download).not.toHaveBeenCalled()
 
-        await user.click(
-            screen.getAllByRole('button', {
-                name: 'Descargar los 2 documentos seleccionados',
-            })[0],
-        )
-        await user.click(screen.getByRole('button', { name: 'Descargar (2)' }))
-
-        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2]))
-        expect(await screen.findByText('Descarga iniciada: varios.zip')).toBeInTheDocument()
-        await waitFor(() =>
-            expect(screen.queryByText('Descargar documentos')).not.toBeInTheDocument(),
-        )
+        await openDialog()
+        await user.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2], ALL))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
 
     it('con filtros activos limpia filtros, ordena y pagina a través del query', async () => {
@@ -416,8 +393,8 @@ describe('HistoryPage: seleccionar, descargar y eliminar todo', () => {
 
         fireEvent.click(header())
         await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
-        await user.click(screen.getByRole('button', { name: 'Descargar (3)' }))
-        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2, r3]))
+        await user.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
+        await waitFor(() => expect(downloads.download).toHaveBeenCalledWith([r1, r2, r3], ALL))
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
         await user.click(screen.getByRole('button', { name: 'Limpiar selección' }))
@@ -427,10 +404,9 @@ describe('HistoryPage: seleccionar, descargar y eliminar todo', () => {
         expect(screen.getByRole('button', { name: 'Limpiar selección' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Descargar todo/ })).not.toBeInTheDocument()
         await user.click(
-            screen.getByRole('button', { name: 'Descargar uno.pdf (con clustering)' }),
+            screen.getByRole('button', { name: 'Descargar resultados de uno.pdf (con clustering)' }),
         )
-        await waitFor(() => expect(downloads.download).toHaveBeenLastCalledWith([r1]))
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.getByRole('dialog', { name: 'Descargar resultados' })).toBeInTheDocument()
     })
 
     it('«Eliminar todo» con fallo parcial informa, conserva las fallidas y permite reintentar', async () => {
