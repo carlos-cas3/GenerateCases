@@ -68,7 +68,7 @@ sólo pueden cambiar al cerrar P1, P2, P4 y P6 (D-F7-7 y D-F7-2 intactos).
   (`backend/ai_service/repositories/supabase_generations.py:300-323`), un UPDATE directo sin
   `summary`.
 - La docstring del schema (`backend/ai_service/schemas/generations.py:115-121`) y la
-  descripción del contrato (`backend/docs/openapi.yaml:1315-1321`) dicen que se escribe «al
+  descripción del contrato (`backend/docs/openapi.yaml:1342-1348`) dicen que se escribe «al
   completar o cancelar el pipeline» y que en `failed` es `null`.
 - `to_generation` (`backend/ai_service/services/generations.py:46-82`, `summary` en `:76`)
   devuelve `summary` tal cual; si es `null`, `GET /generations` y `GET /generations/{id}` lo
@@ -108,7 +108,7 @@ sólo pueden cambiar al cerrar P1, P2, P4 y P6 (D-F7-7 y D-F7-2 intactos).
   resumen sale «—» (`d-03` §5.2: «Si summary es null, se muestra «—» y la nota…»).
 - En `cancelled`: `summary` parcial correcto (lo escribe `PipelineCancelled`). Si la
   cancelación se cierra por reinicio del servicio, `summary` queda `null` (lo dice la
-  descripción actual de `openapi.yaml:1318-1320`).
+  descripción actual de `openapi.yaml:1345-1347`).
 
 ### 1.4 Restricciones del repo que la implementación debe respetar
 
@@ -155,8 +155,8 @@ sólo pueden cambiar al cerrar P1, P2, P4 y P6 (D-F7-7 y D-F7-2 intactos).
   constante de etapas que persisten; docstring de la tabla de transiciones (`:1-18`).
 - `backend/ai_service/schemas/generations.py`: docstring de `GenerationSummary` (`:115-121`).
 - `backend/ai_service/services/generations.py`: docstring de `to_generation` (`:47`).
-- `backend/docs/openapi.yaml`: descripción de `GenerationSummary` (`:1315-1321`) y de
-  `Generation.summary` (`:1347-1350`).
+- `backend/docs/openapi.yaml`: descripción de `GenerationSummary` (`:1342-1348`) y de
+  `Generation.summary` (`:1374-1377`).
 - `backend/tests/test_pipeline.py`, `backend/tests/test_recovery.py`,
   `backend/tests/test_generations_api.py`: casos nuevos y ajustes de expectativas (§6.2).
 - Actualización en sitio de este `.md` y de la fila F12-03 de `fase12.md` (§3 y §7).
@@ -244,12 +244,12 @@ for generation_id in interrupted:
 
 ### 4.6 Documentación y contrato
 
-- `backend/docs/openapi.yaml:1315-1321` (`GenerationSummary.description`) → texto nuevo:
+- `backend/docs/openapi.yaml:1342-1348` (`GenerationSummary.description`) → texto nuevo:
   «Conteos de la generación calculados desde las filas persistidas (D-F7-8). Se publican al
   cerrar cada etapa que persiste (P1, P2, P4 y P6) y se refrescan en todo cierre (`completed`,
   `cancelled`, `failed` o interrupción por reinicio); `null` sólo antes de la primera etapa
   que persiste. `test_cases_failed_units` es `0` hasta que P6 produce su salida.»
-- `backend/docs/openapi.yaml:1347-1350` (`Generation.summary`): añadir una línea con la misma
+- `backend/docs/openapi.yaml:1374-1377` (`Generation.summary`): añadir una línea con la misma
   idea. Mantener `oneOf` con `null` y `required` como están.
 - `backend/ai_service/schemas/generations.py:115-121` (docstring de `GenerationSummary`) y
   `backend/ai_service/services/generations.py:47` (docstring de `to_generation`): la misma
@@ -265,7 +265,7 @@ for generation_id in interrupted:
 | 1 | `backend/ai_service/services/pipeline_runs.py` | `_PERSISTING_STAGES` y `_write_summary()` tras `StageCompleted` de P1/P2/P4/P6 (`:79-84`); `_write_summary()` en `PipelineFailed` antes del estado final (`:116-120`); summary en `_fail_safely` (`:181-201`) y en `recover_interrupted_generations` (`:204-214`); docstring `:1-18` |
 | 2 | `backend/ai_service/schemas/generations.py` | Docstring de `GenerationSummary` (`:115-121`) con la nueva semántica |
 | 3 | `backend/ai_service/services/generations.py` | Docstring de `to_generation` (`:47`): deja de decir «`null` hasta que el pipeline completa o se cancela» |
-| 4 | `backend/docs/openapi.yaml` | Descripción de `GenerationSummary` (`:1315-1321`) y de `Generation.summary` (`:1347-1350`) |
+| 4 | `backend/docs/openapi.yaml` | Descripción de `GenerationSummary` (`:1342-1348`) y de `Generation.summary` (`:1374-1377`) |
 | 5 | `backend/tests/test_pipeline.py` | Casos nuevos de §6.2 (escritura por etapa, fallo con summary y orden); ajustar cualquier expectativa que cuente `update_summary` |
 | 6 | `backend/tests/test_recovery.py` | Comprobar summary tras recuperación de arranque (`:12-48,51-77`) |
 | 7 | `backend/tests/test_generations_api.py` | Añadir `summary` no nulo en `test_injected_failure_at_p4` (`:130-149`); el resto sigue igual |
@@ -435,7 +435,7 @@ Sin decisiones abiertas.
 | Servicio de lectura | `backend/ai_service/services/generations.py:46-82,100-143,173-188` |
 | Resultados parciales | `backend/ai_service/services/results.py:22-35` |
 | Repositorios | `repositories/generations.py:92-101`; `repositories/supabase_generations.py:234-262,300-323`; `repositories/in_memory.py:268-282` |
-| Contrato | `backend/docs/openapi.yaml:1315-1321,1347-1350,387,458-462,533-538` |
+| Contrato | `backend/docs/openapi.yaml:1342-1348,1374-1377,387,458-462,533-538` |
 | Tests | `backend/tests/test_pipeline.py:73-87,245-261,315-326,328-344,370-387`; `test_generations_api.py:39-92,130-149`; `test_recovery.py:12-77`; `test_contract.py:39-108` |
 | Issue de frontend dependiente | `frontend/docs/issues/issue_d-23_resultados_generacion_en_curso.md` (misma rama de docs) |
 

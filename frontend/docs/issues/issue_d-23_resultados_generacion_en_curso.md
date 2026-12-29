@@ -121,7 +121,7 @@ ni la ficha de Trazabilidad (`/results/:id` sigue sin abrir generaciones activas
 - `summary` es `null` mientras la generación corre y también en `failed`
   (`backend/ai_service/schemas/generations.py:115-121`;
   `backend/ai_service/services/pipeline_runs.py:109-120`), como documenta el YAML
-  (`backend/docs/openapi.yaml:1318-1320`) y fija d-03 §5.2.
+  (`backend/docs/openapi.yaml:1345-1347`) y fija d-03 §5.2.
 - El issue F12-03 (backend, misma tanda) cambia eso: `summary` pasa a publicarse al cerrar
   cada etapa que persiste (P1, P2, P4, P6) y en todo cierre; este issue es su consumidor. Sin
   F12-03 no hay nada que «suba».
@@ -650,7 +650,7 @@ Sin decisiones abiertas: D-1..D-7 están fijadas en §5.7.
 | Historial de generaciones (patrón/precedente) | `generation/pages/GenerationsPage.tsx:155-158,227-242,290` · `generation/components/GenerationListCard.tsx:89-132,162-174,244-247,252-268,335,383-384` · `generation/utils/generationListQuery.ts:20-36` |
 | Cancelación reutilizable (D-7) | `generation/components/ConfirmCancelGenerationDialog.tsx:22-30,55-71,111-144` · `generation/pages/GenerationsPage.tsx:136-139,279-316` · `generation/pages/ExecutionPage.tsx:27-28,491` · `history/types.ts:3-19` · `history/utils/executionDetail.ts:5-18` |
 | Ficha de Trazabilidad (no se toca) | `frontend/src/features/history/pages/TraceabilityPage.tsx:41-42,102-106,108-121` |
-| Backend (solo lectura) | `services/pipeline_runs.py:102-130,164-179,204-214` · `services/generations.py:46-82,173-188` · `services/results.py:22-35` · `repositories/supabase_generations.py:106-141` · `repositories/in_memory.py:153` · `docs/openapi.yaml:1318-1320,1347-1350` |
+| Backend (solo lectura) | `services/pipeline_runs.py:102-130,164-179,204-214` · `services/generations.py:46-82,173-188` · `services/results.py:22-35` · `repositories/supabase_generations.py:106-141` · `repositories/in_memory.py:153` · `docs/openapi.yaml:1345-1347,1374-1377` |
 | Tests de la vista | `history/utils/historyQuery.test.ts:94-110` · `history/hooks/useExecutions.test.ts:32-97` · `history/components/ExecutionHistoryTableCard.test.tsx:124-160,213-310` · `history/pages/HistoryPage.test.tsx:106-466` · `history/components/ExecutionFiltersCard.test.tsx:37-84` · `generation/pages/GenerationsPage.test.tsx:70-165` |
 | Componentes compartidos | `shared/components/BulkActions.tsx:9-26,76-77,95-124` · `RowActionButton.tsx:7-19,22-38` |
 | Tests y CI | `frontend/vitest.config.ts:10-29` · `.github/workflows/frontend-ci.yml:52-65` · `frontend/scripts/perf-budget.mjs:31-34` |
