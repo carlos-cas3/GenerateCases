@@ -6,18 +6,17 @@ import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { keyframes } from "@mui/material/styles";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
+import { RefreshButton } from "@/shared/components/RefreshButton";
 import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
@@ -73,8 +72,6 @@ export interface GenerationListCardProps {
 
 /** Con 2 o más marcadas, las acciones de a una (ver pipeline, cancelar) se bloquean, como en Resultados. */
 const SINGLE_ONLY_REASON = "Disponible solo con una generación a la vez";
-
-const spin = keyframes({ to: { transform: "rotate(360deg)" } });
 
 const progressColor = (status: Generation["status"]) => {
     if (status === "failed") return "error";
@@ -249,23 +246,7 @@ function ListHeader({
                 // (alineados a la derecha) en vez de desbordarla en anchos estrechos.
                 sx={{ flex: "0 1 auto", minWidth: 0, ml: "auto" }}
             >
-                <Button
-                    size="medium"
-                    variant="outlined"
-                    startIcon={
-                        <RefreshRoundedIcon
-                            sx={{
-                                animation: isRefreshing ? `${spin} 0.8s linear infinite` : undefined,
-                                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-                            }}
-                        />
-                    }
-                    onClick={onRefresh}
-                    disabled={isFetching || isRefreshing}
-                    sx={{ minHeight: 42, px: 2.5 }}
-                >
-                    {isRefreshing ? "Actualizando…" : "Actualizar"}
-                </Button>
+                <RefreshButton isFetching={isFetching} isRefreshing={isRefreshing} onRefresh={onRefresh} />
             </BulkActions>
         </Box>
     );
