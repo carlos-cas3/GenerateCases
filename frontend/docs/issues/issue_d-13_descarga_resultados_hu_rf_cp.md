@@ -512,8 +512,9 @@ hace pull y recién implementa.
 | D-2 | Banco contra la **Supabase actual** con generación efímera, flag explícito y limpieza verificada. Fallback solo si falla: Supabase local en Docker (Postgres + PostgREST); Postgres pelado no sirve para métricas HTTP. | Cerrada (responsable, 2026-12-15) |
 | D-3 | **Revisada (2026-12-27).** Se permite tocar `schema.sql` para añadir la **función SQL de lectura** `public.export_generation_results(uuid) returns jsonb` (V3) y sus grants a `service_role`, con el patrón de las RPC existentes; es la lectura elegida para exportar. Sin tablas, índices, RLS ni desnormalización. V1a/V1b/V2 quedan descartadas; si V3 fallara en el banco, el responsable decidirá el fallback (parada 1). | Cerrada (responsable) |
 | D-4 | Flujo en dos pasos: el implementador ejecuta el banco V0 vs V3, pega la tabla en §13 y hace push; el responsable hace pull; el agente revisa y el responsable confirma V3 y el contrato (D-5). Recién con la decisión se actualiza este issue y el implementador hace pull e implementa. El implementador no implementa endpoint ni frontend antes de la parada 1 (solo la función SQL y el método RPC que necesita el banco). | Cerrada (responsable, 2026-12-15; matizada 2026-12-27) |
-| D-5 | Confirmación de V3 como variante definitiva y del contrato final del PASO 2 (ruta y esquema, O-2) tras ver la tabla. | **Pendiente (parada 1; decide el responsable con la tabla)** |
+| D-5 | **Confirmada (responsable, 2026-12-28) con la tabla de §13.2.** V3 es la variante definitiva: 1 petición SPA→backend y 1 llamada PostgREST por generación, salida idéntica a V0 en S/M/L/lote. Contrato final: `GET /api/v1/generations/{generation_id}/results-bundle` (router `results.py`, prefijo `/generations`) y esquema `ResultsBundle` (`generation_id`, `user_stories`, `requirements`, `test_cases`, `clusters`), con los nombres recomendados en O-2; §5.5 no cambia. `null` de la función → 404 `NOT_FOUND`; generación sin artefactos → las cuatro claves con listas vacías. | Cerrada (responsable, 2026-12-28) |
 | D-6 | **Descarga en el frontend (2026-12-27).** 1 petición por generación contra el endpoint bundle (respaldado por la función SQL); pool de **4 peticiones en vuelo** (máximo 6) con ventana deslizante y cola implícita `min(4, N)`, sin bloques por rangos; orden de selección preservado; progreso visible; guarda de doble clic y abort; se retira el retardo fijo de 600 ms. Peso: no cambia el pool (el orden «pesados primero» es opcional); el ZIP usa fflate dinámico y la variante asíncrona (worker) si el lote supera ~10 generaciones. | Cerrada (responsable) |
+| D-7 | **Sesión PostgREST en HTTP/1.1 (2026-12-28), junto con la D-5.** En `clients/supabase.py` la sesión del cliente PostgREST se crea con `http2=False` (igual que hace el banco), porque la sesión HTTP/2 que crea postgrest-py no admite varios hilos a la vez: con llamadas simultáneas falla con `LocalProtocolError`/`RemoteProtocolError` (§13.2). Con HTTP/1.1 cada llamada en vuelo toma su conexión del pool; es requisito del pool de 4 de D-6. Sin cambios en tablas, índices ni RLS. | Cerrada (responsable, 2026-12-28) |
 
 ## 6. Archivos que cambian
 
@@ -538,6 +539,8 @@ hace pull y recién implementa.
 | 17 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | PASO 2 | Solo etiquetas/aria-labels de la acción («Descargar resultados»; nada de «documentos») |
 | 18 | `frontend/src/features/history/hooks/useDownloadExecutions.test.ts`, `services/historyService.test.ts`, nuevos `utils/exportPool.test.ts`, `utils/resultsExport.test.ts`, `components/ResultsDownloadDialog.test.tsx` | PASO 2 | Ajustar los del mock y cubrir pool (tope 4, ventana, orden), exportación, error/abort y modal |
 | 19 | `frontend/docs/issues/issue_d-13_descarga_resultados_hu_rf_cp.md` | Ambas | Este issue: tabla §13 de la parada 1 y estado de implementación |
+| 20 | `backend/ai_service/clients/supabase.py` | PASO 2 | Sesión del cliente PostgREST con `http2=False` (D-7), para que las llamadas concurrentes del pool no fallen |
+| 21 | `backend/ai_service/repositories/in_memory.py` | PASO 2 | Implementar `export_generation_results` en el fake `InMemoryResultsRepository` para los tests del endpoint, como anota §13.2 |
 
 **No se toca**
 
@@ -818,5 +821,24 @@ Pegar también el comando y la verificación de limpieza (conteo 0). -->
 
 ### 13.3 Decisión D-5 (responsable, tras la parada 1)
 
-<!-- Confirmación de V3 y del contrato final (ruta/esquema); actualizar §5.6 y §5.5/O-2 si
-aplica. -->
+**Cerrada el 2026-12-28 por el responsable, con la tabla de §13.2 a la vista.** Se confirma V3
+(función `export_generation_results`) como variante definitiva y se adopta el contrato
+recomendado en O-2, sin cambios en §5.5:
+
+- `GET /api/v1/generations/{generation_id}/results-bundle` (router `results.py`, prefijo
+  `/generations`).
+- Esquema `ResultsBundle`: `generation_id`, `user_stories`, `requirements`, `test_cases`,
+  `clusters`.
+- `null` de la función → 404 `NOT_FOUND`; generación sin artefactos → las cuatro claves con
+  listas vacías; `clusters` conserva `items` y `unassigned_requirement_ids` (`ClusterList`).
+
+Se cierra además la D-7 (§5.6): `clients/supabase.py` crea la sesión PostgREST con
+`http2=False`, lo que responde al hallazgo de §13.2 (sesión HTTP/2 compartida entre hilos) y es
+requisito del pool de 4 de D-6. Ambas decisiones añaden a §6 los archivos
+`clients/supabase.py` e `in_memory.py`.
+
+Con esto se levanta la parada 1: el implementador hace pull de `main` (la rama `issue_d-13`
+está por detrás) y sigue con el PASO 2 completo (backend y frontend) según §5.5, §6 y §7.2.
+Sin cambios en `schema.sql`: la función ya está aplicada en la Supabase del proyecto. La
+casilla de D-5 en §10 queda cumplida y se marcará junto con el resto de la lista al cerrar el
+PASO 2.
