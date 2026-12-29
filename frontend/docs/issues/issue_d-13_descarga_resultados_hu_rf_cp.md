@@ -972,6 +972,11 @@ PASO 2.
 2. **Tres archivos fuera de §6:** `features/generation/index.ts` exporta `documentSlug`,
    `tests/test_auth.py` suma la operación 18 al inventario protegido y `history/constants.ts`
    pierde el comentario sobre la descarga simulada.
+3. **`GenerationDownloadDialog.tsx`, que está en «No se toca» (aprobado tras abrir la PR #201).**
+   SonarCloud rechazó el frontend por duplicación (3.6 %, máximo 3 %): 37 líneas del modal nuevo
+   repetían el encabezado y la lista de generaciones de ese archivo. Ambos modales usan ahora
+   `shared/components/DownloadDialogParts.tsx`, sin cambios visibles ni de comportamiento. Tras el
+   cambio pasan de nuevo los 866 tests, lint, build y `perf:check` (carga inicial 224.2 kB).
 
 **Pruebas**
 

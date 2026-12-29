@@ -7,18 +7,15 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Typography from "@mui/material/Typography";
-import { alpha } from "@mui/material/styles";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { isApiError } from "@/shared/api";
 import { DIALOG_BACKDROP_SX, DIALOG_PAPER_SX } from "@/shared/components/dialogStyles";
+import { DownloadDialogTitle, DownloadTargetList } from "@/shared/components/DownloadDialogParts";
 import type { DownloadProgress, DownloadResult } from "../hooks/useDownloadExecutions";
 import type { ExecutionRecord, ResultArtifact } from "../types";
 import { RESULT_ARTIFACTS } from "../utils/resultsExport";
 
-const MAX_LISTED = 5;
 const ALL_ARTIFACTS = RESULT_ARTIFACTS.map(({ id }) => id);
 
 export interface ResultsDownloadDialogProps {
@@ -53,7 +50,6 @@ function DownloadForm({
     const [artifacts, setArtifacts] = useState<ResultArtifact[]>(ALL_ARTIFACTS);
     const [error, setError] = useState<string>();
     const isDownloading = progress !== null;
-    const hidden = items.length - MAX_LISTED;
 
     const toggle = (id: ResultArtifact) =>
         setArtifacts((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
@@ -67,38 +63,17 @@ function DownloadForm({
 
     return (
         <>
-            <DialogTitle id={titleId} sx={{ display: "flex", alignItems: "center", gap: 1.5, pb: 1 }}>
-                <Box
-                    aria-hidden
-                    sx={(theme) => ({
-                        display: "grid",
-                        placeItems: "center",
-                        width: 40,
-                        height: 40,
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        color: "primary.main",
-                        bgcolor: alpha(theme.palette.primary.main, 0.1),
-                    })}
-                >
-                    <FileDownloadOutlinedIcon />
-                </Box>
+            <DownloadDialogTitle id={titleId}>
                 {items.length === 1 ? "Descargar resultados" : `Descargar resultados de ${items.length} generaciones`}
-            </DialogTitle>
+            </DownloadDialogTitle>
 
             <DialogContent>
-                <Box component="ul" aria-label="Generaciones a descargar" sx={{ mt: 0, mb: 2, pl: 2.5 }}>
-                    {items.slice(0, MAX_LISTED).map(({ id, documentName, clustering }) => (
-                        <Typography key={id} component="li" variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                            {documentName} ({clustering ? "con" : "sin"} clustering)
-                        </Typography>
-                    ))}
-                    {hidden > 0 && (
-                        <Typography component="li" variant="body2">
-                            y {hidden} más…
-                        </Typography>
-                    )}
-                </Box>
+                <DownloadTargetList
+                    items={items}
+                    renderItem={({ documentName, clustering }) =>
+                        `${documentName} (${clustering ? "con" : "sin"} clustering)`
+                    }
+                />
 
                 <Box
                     component="fieldset"
@@ -161,7 +136,7 @@ function DownloadForm({
 }
 
 /** Elige qué resultados descargar de una o varias generaciones. */
-export function ResultsDownloadDialog({ open, onClose, progress, ...form }: ResultsDownloadDialogProps) {
+export function ResultsDownloadDialog({ open, onClose, progress, ...form }: Readonly<ResultsDownloadDialogProps>) {
     const titleId = useId();
     return (
         <Dialog
