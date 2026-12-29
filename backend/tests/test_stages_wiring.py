@@ -386,7 +386,14 @@ def test_all_p6_units_failing_with_zero_threshold_fails_generation(real_client_f
     assert stages["p6"]["status"] == "failed"
     assert stages["p6"]["error_code"] == "GENERATION_THRESHOLD_EXCEEDED"
     assert stages["p7"]["status"] == "pending"
-    assert body["summary"] is None
+    # F12-03: conteos de lo persistido; sin `P6Output`, las unidades fallidas quedan en 0.
+    assert body["summary"] == {
+        "user_stories_count": 1,
+        "requirements_count": 1,
+        "clusters_count": 0,
+        "test_cases_count": 0,
+        "test_cases_failed_units": 0,
+    }
     assert store.test_cases == {}
 
 

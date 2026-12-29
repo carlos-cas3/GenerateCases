@@ -113,11 +113,14 @@ class GenerationStage(BaseModel):
 
 
 class GenerationSummary(BaseModel):
-    """Conteos de la generación (D-F7-8). Se escribe al completar o cancelar el pipeline; `null` hasta entonces.
+    """Conteos de lo persistido por la generación (D-F7-8, F12-03).
+
+    Se publica al cerrar cada etapa que persiste (P1, P2, P4 y P6) y en todo cierre (`completed`,
+    `cancelled`, `failed` o interrupción por reinicio); `null` solo antes de la primera de ellas.
 
     - `user_stories_count`, `requirements_count`, `clusters_count`, `test_cases_count`: filas
       persistidas de la generación (`clusters_count` es 0 con `by_user_story`).
-    - `test_cases_failed_units`: unidades de P6 en `P6Output.failed_units`.
+    - `test_cases_failed_units`: unidades de P6 en `P6Output.failed_units`; 0 si P6 no produjo salida.
 
     Los conteos de relaciones validadas y las métricas quedan para P7 (Fase 8).
     """

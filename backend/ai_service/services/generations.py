@@ -44,7 +44,11 @@ class TaskScheduler(Protocol):
 
 
 def to_generation(record: GenerationRecord) -> Generation:
-    """Construye la respuesta pública. `summary` es `null` hasta que el pipeline completa o se cancela (D-F7-8)."""
+    """Construye la respuesta pública.
+
+    `summary` trae los conteos de lo persistido hasta el momento, en cualquier estado; es `null`
+    solo si aún no cerró ninguna etapa que persiste ni la generación (D-F7-8, F12-03).
+    """
     stages = []
     for stage in record.stages:
         definition = get_stage_definition(stage.stage_key)

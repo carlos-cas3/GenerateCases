@@ -3,10 +3,14 @@
 from uuid import uuid4
 
 from ai_service.repositories.supabase_generations import SupabaseGenerationsRepository
-from ai_service.schemas.generations import GenerationStatus, StageKey, StageStatus
+from ai_service.schemas.generations import GenerationStatus, GenerationSummary, StageKey, StageStatus
 from ai_service.services.pipeline_runs import INTERRUPTED_MESSAGE
 from tests.conftest import DOCUMENT_ID, ClientFactory
 from tests.factories import BASE_TIME, add_generation
+
+
+def _counts(**values: int) -> dict[str, int]:
+    return dict.fromkeys(GenerationSummary.model_fields, 0) | values
 
 
 def test_startup_marks_active_generations_failed(client_factory: ClientFactory, store) -> None:
@@ -23,6 +27,8 @@ def test_startup_marks_active_generations_failed(client_factory: ClientFactory, 
         status=GenerationStatus.COMPLETED,
         stage_statuses={key: StageStatus.COMPLETED for key in StageKey},
     )
+    store.user_stories[running] = {"HU-001": {}, "HU-002": {}}
+    store.user_stories[completed] = {"HU-001": {}}  # su summary no debe recalcularse
 
     client = client_factory()  # el lifespan ejecuta la recuperación
 
@@ -30,6 +36,7 @@ def test_startup_marks_active_generations_failed(client_factory: ClientFactory, 
     assert body["status"] == "failed"
     assert body["error_message"] == INTERRUPTED_MESSAGE
     assert body["completed_at"] is not None
+    assert body["summary"] == _counts(user_stories_count=2)
     stages = {s["key"]: s for s in body["stages"]}
     assert stages["p1"]["status"] == "completed"
     assert stages["p2"]["status"] == "failed"
@@ -41,8 +48,11 @@ def test_startup_marks_active_generations_failed(client_factory: ClientFactory, 
     assert body["status"] == "failed"
     assert body["error_message"] == INTERRUPTED_MESSAGE
     assert all(s["status"] == "pending" for s in body["stages"])
+    assert body["summary"] == _counts()
 
-    assert client.get(f"/api/v1/generations/{completed}").json()["status"] == "completed"
+    body = client.get(f"/api/v1/generations/{completed}").json()
+    assert body["status"] == "completed"
+    assert body["summary"] is None  # la recuperación no toca las ya cerradas
 
     # Tras la recuperación, la generación ya es final y puede eliminarse.
     assert client.delete(f"/api/v1/generations/{running}").status_code == 204
@@ -56,6 +66,7 @@ def test_startup_closes_generations_with_pending_cancellation_as_cancelled(clien
         stage_statuses={StageKey.P1: StageStatus.COMPLETED, StageKey.P2: StageStatus.RUNNING},
     )
     store.generations[cancelled].cancelled_at = BASE_TIME
+    store.user_stories[cancelled] = {"HU-001": {}}
     interrupted = add_generation(
         store, document_id=DOCUMENT_ID, status=GenerationStatus.RUNNING, stage_statuses={StageKey.P1: StageStatus.RUNNING}
     )
@@ -70,11 +81,30 @@ def test_startup_closes_generations_with_pending_cancellation_as_cancelled(clien
     assert stages["p2"]["status"] == "cancelled"
     assert stages["p2"]["error_code"] is None and stages["p2"]["completed_at"] is not None
     assert stages["p3"]["status"] == "pending"
+    assert body["summary"] == _counts(user_stories_count=1)
 
     body = client.get(f"/api/v1/generations/{interrupted}").json()
     assert body["status"] == "failed"
     assert body["stages"][0]["status"] == "failed"
     assert body["stages"][0]["error_code"] == "INTERRUPTED"
+    assert body["summary"] == _counts()
+
+
+def test_startup_keeps_the_failed_units_published_by_p6(client_factory: ClientFactory, store) -> None:
+    """Reinicio durante P7: el `P6Output` ya no existe, pero su conteo estaba publicado."""
+    generation_id = add_generation(
+        store,
+        document_id=DOCUMENT_ID,
+        status=GenerationStatus.RUNNING,
+        stage_statuses={key: StageStatus.COMPLETED for key in StageKey} | {StageKey.P7: StageStatus.RUNNING},
+    )
+    store.test_cases[generation_id] = {"CP-001": {}}
+    store.generations[generation_id].summary = _counts(test_cases_count=1, test_cases_failed_units=2)
+
+    body = client_factory().get(f"/api/v1/generations/{generation_id}").json()
+
+    assert body["status"] == "failed"
+    assert body["summary"] == _counts(test_cases_count=1, test_cases_failed_units=2)
 
 
 class _Query:

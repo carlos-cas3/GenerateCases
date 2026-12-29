@@ -1342,9 +1342,11 @@ components:
     GenerationSummary:
       type: object
       description: >-
-        Conteos de la generación (D-F7-8). Se escribe al completar o cancelar el pipeline
-        (conteos parciales); mientras tanto, y en generaciones `failed`, `summary` es `null`. También puede
-        serlo en una `cancelled` cerrada por un reinicio del servicio. Las relaciones validadas y las métricas quedan para P7.
+        Conteos de la generación calculados desde las filas persistidas (D-F7-8). Se publican al
+        cerrar cada etapa que persiste (P1, P2, P4 y P6) y se refrescan en todo cierre (`completed`,
+        `cancelled`, `failed` o interrupción por reinicio); `null` sólo antes de la primera etapa
+        que persiste. `test_cases_failed_units` es `0` hasta que P6 produce su salida.
+        Las relaciones validadas y las métricas quedan para P7.
       required: [user_stories_count, requirements_count, clusters_count, test_cases_count, test_cases_failed_units]
       properties:
         user_stories_count:
@@ -1357,7 +1359,10 @@ components:
         test_cases_failed_units:
           type: integer
           minimum: 0
-          description: Unidades de P6 que no produjeron casos (`P6Output.failed_units`).
+          description: >-
+            Unidades de P6 que no produjeron casos (`P6Output.failed_units`). Es `0` si P6 no llegó a
+            producir su salida, también cuando falla por superar el umbral de unidades fallidas (el
+            detalle queda en el error de la etapa).
     Generation:
       type: object
       description: Tabla `generations` + `generation_stages`.
@@ -1372,6 +1377,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/GenerationStage" }
         summary:
+          description: >-
+            Conteos de lo persistido hasta el momento, también con la generación en curso o `failed`.
+            `null` sólo antes de que cierre la primera etapa que persiste (P1).
           oneOf:
             - $ref: "#/components/schemas/GenerationSummary"
             - type: "null"
