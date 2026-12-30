@@ -150,16 +150,12 @@ const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
     {
         key: "status",
         header: "Estado",
-        cell: (record) => (
-            <>
+        cell: (record) =>
+            isCancelling(record) ? (
+                <StatusChip status="cancelled" label="Cancelando…" />
+            ) : (
                 <StatusChip status={record.status} />
-                {isCancelling(record) && (
-                    <Typography variant="caption" component="p" color="text.secondary" sx={{ m: 0, mt: 0.5 }}>
-                        Cancelando…
-                    </Typography>
-                )}
-            </>
-        ),
+            ),
     },
     {
         key: "hu",

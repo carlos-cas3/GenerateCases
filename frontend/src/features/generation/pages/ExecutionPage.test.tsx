@@ -469,6 +469,7 @@ describe('ExecutionPage', () => {
 
         const header = screen.getByRole('banner')
         expect(within(header).getByText('Cancelada')).toBeInTheDocument()
+        expect(within(header).queryByText('Cancelando…')).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Ver resultados' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
         unmount()
@@ -487,6 +488,12 @@ describe('ExecutionPage', () => {
         )
         renderPage()
 
+        // El botón de la cabecera lleva el mismo texto: aquí se mira solo el chip.
+        const cancellingHeader = screen.getByRole('banner')
+        expect(
+            within(cancellingHeader).getByText('Cancelando…', { selector: '.MuiChip-label' }),
+        ).toBeInTheDocument()
+        expect(within(cancellingHeader).queryByText('En ejecución')).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Cancelando…' })).toBeDisabled()
         expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
     })

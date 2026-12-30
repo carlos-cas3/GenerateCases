@@ -224,8 +224,12 @@ describe('mapGeneration y ejecuciones recientes', () => {
 
     it('mapRecentExecutions proyecta la lista', () => {
         const list: GenerationListDto = {
-            items: [generationDto(), generationDto({ id: 'gen-2', status: 'queued' })],
-            pagination: { limit: 100, offset: 0, total: 2 },
+            items: [
+                generationDto(),
+                generationDto({ id: 'gen-2', status: 'queued' }),
+                generationDto({ id: 'gen-3', status: 'running', cancelled_at: '2026-01-01T10:00:05Z' }),
+            ],
+            pagination: { limit: 100, offset: 0, total: 3 },
         }
         expect(mapRecentExecution(list.items[1])).toEqual({
             id: 'gen-2',
@@ -233,9 +237,12 @@ describe('mapGeneration y ejecuciones recientes', () => {
             createdAt: '2026-01-01T10:00:00Z',
             status: 'pending',
         })
+        expect(mapRecentExecution(list.items[1]).cancelledAt).toBeUndefined()
+        expect(mapRecentExecution(list.items[2]).cancelledAt).toBe('2026-01-01T10:00:05Z')
         expect(mapRecentExecutions(list)).toEqual([
             expect.objectContaining({ id: 'gen-1', status: 'completed' }),
             expect.objectContaining({ id: 'gen-2', status: 'pending' }),
+            expect.objectContaining({ id: 'gen-3', status: 'in_progress' }),
         ])
     })
 

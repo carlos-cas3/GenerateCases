@@ -330,7 +330,11 @@ function ExecutionHeader({
                             Duración total {duration}
                         </Typography>
                     )}
-                    <StatusChip status={generation.status} />
+                    {isCancelling(generation) ? (
+                        <StatusChip status="cancelled" label="Cancelando…" />
+                    ) : (
+                        <StatusChip status={generation.status} />
+                    )}
                 </Box>
             )}
             {generation && (

@@ -55,6 +55,8 @@ export interface RecentExecution {
   /** ISO string o Date. */
   createdAt: string | Date;
   status: ExecutionStatus;
+  /** Cuándo se pidió cancelar. Con estado activo, la cancelación sigue en curso. */
+  cancelledAt?: string;
 }
 
 /** Conteos de la generación (presentes al completar; parciales si se canceló). */

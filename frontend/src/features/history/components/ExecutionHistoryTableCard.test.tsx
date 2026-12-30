@@ -469,8 +469,8 @@ describe('ExecutionHistoryTableCard: generaciones en curso', () => {
         const user = userEvent.setup()
         render(<ExecutionHistoryTableCard {...makeProps({ rows: [cancelling], totalCount: 1 })} />)
 
-        expect(screen.getByText('En ejecución')).toBeInTheDocument()
         expect(screen.getByText('Cancelando…')).toBeInTheDocument()
+        expect(screen.queryByText('En ejecución')).not.toBeInTheDocument()
         await expectReason(user, button('Cancelando la generación de cancelando.pdf (con clustering)'), 'Cancelando…')
         expect(button('Eliminar cancelando.pdf (con clustering)')).toBeDisabled()
     })
