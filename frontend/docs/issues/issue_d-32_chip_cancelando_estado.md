@@ -2,9 +2,9 @@
 
 > **Estado:** 🔲 redactado (2026-12-30; pendiente de implementar).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-32` (base `origin/main` `1eb9817`,
-> 2026-12-30), empujada al remoto con una PR solo de documentación → `main`; se mergea antes de
-> implementar. La implementación va en una rama `issue_d-32` nueva creada desde `main` tras ese
-> merge (el nombre queda libre al borrarse la rama del PR).
+> 2026-12-30), empujada al remoto con una PR solo de documentación (PR #217) → `main`; se mergea
+> antes de implementar. La implementación va en una rama `issue_d-32` nueva creada desde `main`
+> tras ese merge (el nombre queda libre al borrarse la rama del PR).
 > **Numeración:** d-32. **NO consume** d-28 (🔲 redactado en `main`, atajos de teclado: ramas
 > separadas); d-31 quedó en `main` con la PR #216 (`1eb9817`, 2026-12-30). Comprobado el
 > 2026-12-30 en todas las ramas remotas y locales y en GitHub: no existía d-32.
