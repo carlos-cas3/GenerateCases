@@ -25,7 +25,7 @@ describe('RecentExecutionsCard', () => {
             />,
         )
         expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
-        expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(3)
+        expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(4)
         expect(screen.queryByText('r1.pdf')).not.toBeInTheDocument()
     })
 

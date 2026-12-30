@@ -6,6 +6,7 @@ import type { ReuseOffer } from '../utils/reuseCandidate'
 
 const mocks = vi.hoisted(() => ({
     reloadRecent: vi.fn(),
+    recentLimit: 0,
     start: vi.fn(),
     cancel: vi.fn(),
     dismissNotice: vi.fn(),
@@ -30,12 +31,15 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../hooks/useRecentExecutions', () => ({
-    useRecentExecutions: () => ({
-        executions: mocks.recent.executions,
-        isLoading: mocks.recent.isLoading,
-        error: mocks.recent.error,
-        reload: mocks.reloadRecent,
-    }),
+    useRecentExecutions: (limit: number) => {
+        mocks.recentLimit = limit
+        return {
+            executions: mocks.recent.executions,
+            isLoading: mocks.recent.isLoading,
+            error: mocks.recent.error,
+            reload: mocks.reloadRecent,
+        }
+    },
 }))
 
 vi.mock('../hooks/useStartGeneration', () => ({
@@ -97,8 +101,23 @@ describe('GenerationPage', () => {
         const { container } = render(<GenerationPage onOpenExecution={vi.fn()} />)
 
         expect(screen.getByRole('heading', { name: 'Generación de casos de prueba' })).toBeInTheDocument()
-        expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(3)
+        expect(container.querySelectorAll('.MuiSkeleton-root')).toHaveLength(4)
         expect(screen.getByRole('button', { name: 'Generar casos de prueba' })).toBeDisabled()
+    })
+
+    it('pide y muestra hasta 4 generaciones recientes', () => {
+        mocks.recent.executions = [
+            makeRecent('r1'),
+            makeRecent('r2'),
+            makeRecent('r3'),
+            makeRecent('r4'),
+            makeRecent('r5'),
+        ]
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        expect(mocks.recentLimit).toBe(4)
+        expect(screen.getByText('r4.pdf')).toBeInTheDocument()
+        expect(screen.queryByText('r5.pdf')).not.toBeInTheDocument()
     })
 
     it('muestra las generaciones recientes y abre su detalle', async () => {
