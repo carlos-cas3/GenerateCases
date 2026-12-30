@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -32,6 +32,9 @@ import {
     queryGenerations,
 } from "../utils/generationListQuery";
 import type { GenerationListFilters, GenerationStatusFilter } from "../utils/generationListQuery";
+import { createTableContext, HIGHLIGHT_MS, pageOfRow } from "../utils/generationTableContext";
+import type { GenerationTableContext } from "../utils/generationTableContext";
+import { clearTableReturn, peekTableReturn } from "../utils/generationTableReturn";
 
 /** Motivo legible de un `DELETE` fallido (el 404 no llega aquí: cuenta como ya eliminada). */
 function deleteFailureReason(error: unknown): string {
@@ -80,19 +83,37 @@ function deletedMessage(deletedCount: number, skippedActive: number): string {
 }
 
 export interface GenerationsPageProps {
-    /** Abre el pipeline de una generación (la app decide la ruta). */
-    onOpenExecution: (executionId: string) => void;
+    /** Abre el pipeline de una generación con la foto de la tabla (la app decide la ruta). */
+    onOpenExecution: (executionId: string, context: GenerationTableContext) => void;
 }
 
 /** «Historial de generaciones»: buscar, abrir el pipeline, descargar y eliminar (una o varias) y cancelar. */
 export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const { generations, total, isLoading, isFetching, error, reload } = useGenerationList();
     const { refresh, isRefreshing } = useManualRefresh(isFetching, reload);
-    const [filters, setFilters] = useState<GenerationListFilters>(DEFAULT_LIST_FILTERS);
-    const [requestedPage, setRequestedPage] = useState(0);
-    const [pageSize, setPageSize] = useState<number>(LIST_PAGE_SIZES[0]);
+
+    // Vuelta desde un pipeline: se lee sin borrar (StrictMode repite el inicializador) y se consume al montar.
+    const [tableReturn] = useState(peekTableReturn);
+    useEffect(clearTableReturn, []);
+    const [filters, setFilters] = useState<GenerationListFilters>(tableReturn?.filters ?? DEFAULT_LIST_FILTERS);
+    const [requestedPage, setRequestedPage] = useState(tableReturn?.page ?? 0);
+    const [pageSize, setPageSize] = useState<number>(tableReturn?.pageSize ?? LIST_PAGE_SIZES[0]);
+    const [highlightId, setHighlightId] = useState(tableReturn?.highlightId);
 
     const results = useMemo(() => queryGenerations(generations, filters), [generations, filters]);
+
+    // Con datos, la página es la de la fila resaltada; si ya no está en el resultado, la de respaldo.
+    if (highlightId !== undefined && !isLoading) {
+        const highlightPage = pageOfRow(results, highlightId, pageSize, -1);
+        if (highlightPage < 0) setHighlightId(undefined);
+        else if (highlightPage !== requestedPage) setRequestedPage(highlightPage);
+    }
+    useEffect(() => {
+        if (highlightId === undefined || isLoading) return;
+        const timer = setTimeout(() => setHighlightId(undefined), HIGHLIGHT_MS);
+        return () => clearTimeout(timer);
+    }, [highlightId, isLoading]);
+
     const { page, rows } = paginateGenerations(results, requestedPage, pageSize);
     const hasActiveFilters = hasActiveListFilters(filters);
 
@@ -161,9 +182,14 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
         );
     };
 
+    /** Cambio de página pedido por el usuario: quita el resalte, que fija la página de su fila. */
+    const changePage = (next: number) => {
+        setHighlightId(undefined);
+        setRequestedPage(next);
+    };
     const changeFilters = (next: GenerationListFilters) => {
         setFilters(next);
-        setRequestedPage(0);
+        changePage(0);
     };
     const clearFilters = () => changeFilters(DEFAULT_LIST_FILTERS);
 
@@ -236,10 +262,10 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     serverTotal={total}
                     page={page}
                     pageSize={pageSize}
-                    onPageChange={setRequestedPage}
+                    onPageChange={changePage}
                     onPageSizeChange={(size) => {
                         setPageSize(size);
-                        setRequestedPage(0);
+                        changePage(0);
                     }}
                     hasActiveFilters={hasActiveFilters}
                     onClearFilters={clearFilters}
@@ -247,7 +273,10 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     onToggleSelect={selection.toggle}
                     onToggleAll={toggleAll}
                     onClearSelection={selection.clear}
-                    onOpen={onOpenExecution}
+                    onOpen={(id) =>
+                        onOpenExecution(id, createTableContext(results, id, { filters, pageSize, page }))
+                    }
+                    highlightId={highlightId}
                     onDownload={(targets) => {
                         setDownloadTargets(targets);
                         setDownloadOpen(true);

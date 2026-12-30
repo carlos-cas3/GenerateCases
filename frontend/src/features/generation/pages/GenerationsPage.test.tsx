@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 import { formatDateTime } from '@/shared/utils/formatDateTime'
 import type { Generation } from '../types'
@@ -42,6 +42,8 @@ vi.mock('../services/generationService', () => ({
     },
 }))
 
+import { HIGHLIGHT_MS } from '../utils/generationTableContext'
+import { TABLE_RETURN_KEY } from '../utils/generationTableReturn'
 import { GenerationsPage } from './GenerationsPage'
 
 const makeGeneration = (id: string, overrides: Partial<Generation> = {}): Generation => ({
@@ -69,6 +71,146 @@ const closeSnackbar = async (user: ReturnType<typeof userEvent.setup>, message: 
     await user.click(within(alert).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
 }
+
+describe('GenerationsPage: abrir un pipeline y volver a la misma vista', () => {
+    const scroll = vi.fn()
+    const row = (id: string) => document.querySelector(`[data-row-id="${id}"]`) as HTMLElement
+    const isHighlighted = (id: string) => getComputedStyle(row(id)).animation.includes(`${HIGHLIGHT_MS / 1000}s`)
+    const saveReturn = (value: object) =>
+        sessionStorage.setItem(
+            TABLE_RETURN_KEY,
+            JSON.stringify({ filters: { query: '', status: 'all' }, pageSize: 5, page: 0, ...value }),
+        )
+    const search = () => screen.getByLabelText('Buscar por nombre del documento')
+
+    beforeEach(() => {
+        sessionStorage.clear()
+        scroll.mockReset()
+        Element.prototype.scrollIntoView = scroll
+        mocks.list.generations = makeMany(12)
+        mocks.list.isLoading = false
+        mocks.list.isFetching = false
+        mocks.list.error = undefined
+        mocks.list.total = undefined
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('la foto lleva solo lo filtrado, en el orden de la tabla y con la página de la fila', async () => {
+        const user = userEvent.setup()
+        const onOpenExecution = vi.fn()
+        // Fechas crecientes: la tabla las ordena de la más reciente (a7) a la más antigua (a1).
+        const matching = Array.from({ length: 7 }, (_, index) =>
+            makeGeneration(`a${index + 1}`, { createdAt: `2026-01-0${index + 1}T10:00:00Z` }),
+        )
+        mocks.list.generations = [makeGeneration('otro'), ...matching]
+        render(<GenerationsPage onOpenExecution={onOpenExecution} />)
+
+        await user.type(search(), 'a')
+        await user.click(screen.getByRole('button', { name: 'Ir a la página siguiente' }))
+        await user.click(screen.getByRole('button', { name: `Ver pipeline de ${rowLabel(matching[1])}` }))
+
+        const [id, context] = onOpenExecution.mock.calls[0]
+        expect(id).toBe('a2')
+        expect(context).toMatchObject({ filters: { query: 'a', status: 'all' }, pageSize: 5, page: 1 })
+        expect(context.rows.map((item: { id: string }) => item.id)).toEqual([
+            'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1',
+        ])
+    })
+
+    it('restaura filtros, tamaño y página, resalta la fila y consume la vuelta', () => {
+        saveReturn({ filters: { query: 'gen', status: 'completed' }, pageSize: 10, highlightId: 'gen-11' })
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(search()).toHaveValue('gen')
+        expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveTextContent('Completadas')
+        // La página guardada era la 0: con los datos vivos, la fila está en la segunda.
+        expect(screen.getByText('11–12 de 12')).toBeInTheDocument()
+        expect(isHighlighted('gen-11')).toBe(true)
+        expect(isHighlighted('gen-12')).toBe(false)
+        expect(scroll).toHaveBeenCalledTimes(1)
+        expect(sessionStorage.getItem(TABLE_RETURN_KEY)).toBeNull()
+    })
+
+    it('espera a que carguen los datos para resaltar', () => {
+        vi.useFakeTimers()
+        saveReturn({ page: 1, highlightId: 'gen-7' })
+        mocks.list.isLoading = true
+        mocks.list.generations = []
+        const { rerender } = render(<GenerationsPage onOpenExecution={vi.fn()} />)
+        act(() => vi.advanceTimersByTime(HIGHLIGHT_MS * 2))
+        expect(scroll).not.toHaveBeenCalled()
+
+        mocks.list.isLoading = false
+        mocks.list.generations = makeMany(12)
+        rerender(<GenerationsPage onOpenExecution={vi.fn()} />)
+        expect(isHighlighted('gen-7')).toBe(true)
+        expect(scroll).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['ya no existe', { page: 1, highlightId: 'borrada' }, '6–10 de 12'],
+        ['no cumple el filtro', { filters: { query: 'gen-1', status: 'all' }, highlightId: 'gen-2' }, '1–4 de 4'],
+        ['dejó la página de respaldo fuera de rango', { page: 9, highlightId: 'borrada' }, '11–12 de 12'],
+    ])('si la fila %s, queda la página de respaldo sin resalte', (_name, value, range) => {
+        saveReturn(value)
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(screen.getByText(range)).toBeInTheDocument()
+        expect(document.querySelectorAll('[data-row-id]').length).toBeGreaterThan(0)
+        for (const { dataset } of document.querySelectorAll<HTMLElement>('[data-row-id]')) {
+            expect(isHighlighted(dataset.rowId as string)).toBe(false)
+        }
+        expect(scroll).not.toHaveBeenCalled()
+    })
+
+    it('el resalte desaparece solo y la página se mantiene', () => {
+        vi.useFakeTimers()
+        saveReturn({ highlightId: 'gen-7' })
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        act(() => vi.advanceTimersByTime(HIGHLIGHT_MS - 1))
+        expect(isHighlighted('gen-7')).toBe(true)
+        act(() => vi.advanceTimersByTime(1))
+        expect(isHighlighted('gen-7')).toBe(false)
+        expect(screen.getByText('6–10 de 12')).toBeInTheDocument()
+    })
+
+    it('cambiar búsqueda, página o tamaño quita el resalte de inmediato', () => {
+        const actions: [() => void, string][] = [
+            [() => fireEvent.change(search(), { target: { value: 'gen-7' } }), '1–1 de 1'],
+            [() => fireEvent.click(screen.getByRole('button', { name: 'Ir a la página anterior' })), '1–5 de 12'],
+            [
+                () => {
+                    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Filas por página/ }))
+                    fireEvent.click(screen.getByRole('option', { name: '10' }))
+                },
+                '1–10 de 12',
+            ],
+        ]
+        for (const [action, range] of actions) {
+            saveReturn({ highlightId: 'gen-7' })
+            const { unmount } = render(<GenerationsPage onOpenExecution={vi.fn()} />)
+            expect(isHighlighted('gen-7')).toBe(true)
+            action()
+            expect(screen.getByText(range)).toBeInTheDocument()
+            if (row('gen-7')) expect(isHighlighted('gen-7')).toBe(false)
+            unmount()
+        }
+    })
+
+    it('sin vuelta pendiente abre por defecto', () => {
+        render(<GenerationsPage onOpenExecution={vi.fn()} />)
+
+        expect(search()).toHaveValue('')
+        expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveTextContent('Todas')
+        expect(screen.getByText('1–5 de 12')).toBeInTheDocument()
+        expect(isHighlighted('gen-1')).toBe(false)
+        expect(scroll).not.toHaveBeenCalled()
+    })
+})
 
 describe('GenerationsPage: carga y filtros', () => {
     beforeEach(() => {
@@ -118,7 +260,15 @@ describe('GenerationsPage: carga y filtros', () => {
         expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeDisabled()
 
         await user.click(screen.getByRole('button', { name: `Ver pipeline de ${rowLabel(first)}` }))
-        expect(onOpenExecution).toHaveBeenCalledWith('g1')
+        expect(onOpenExecution).toHaveBeenCalledWith('g1', {
+            rows: [
+                { id: 'g1', documentName: 'informe.pdf', createdAt: '2026-01-15T10:30:00Z' },
+                { id: 'g2', documentName: 'reservas.docx', createdAt: '2026-01-15T10:30:00Z' },
+            ],
+            filters: { query: '', status: 'all' },
+            pageSize: 5,
+            page: 0,
+        })
     })
 
     it('muestra el esqueleto de carga y deshabilita Actualizar mientras consulta', () => {

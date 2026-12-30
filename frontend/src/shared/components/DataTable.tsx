@@ -91,6 +91,8 @@ export interface DataTableProps<T extends { id: string }, K extends string = str
     /** Sin prop, no se pinta la paginación (la vista decide cuándo pasarla). */
     pagination?: DataTablePagination;
     ariaBusy?: boolean;
+    /** Estilo extra por fila de datos (p. ej. resaltar una); `undefined` la deja como está. */
+    rowSx?: (row: T) => SxProps<Theme> | undefined;
     containerSx?: SxProps<Theme>;
     sx?: SxProps<Theme>;
 }
@@ -209,6 +211,7 @@ export function DataTable<T extends { id: string }, K extends string = string>({
     sort,
     pagination,
     ariaBusy,
+    rowSx,
     containerSx,
     sx,
 }: DataTableProps<T, K>): ReactNode {
@@ -261,7 +264,13 @@ export function DataTable<T extends { id: string }, K extends string = string>({
                             rows.map((row) => {
                                 const isSelected = selection?.selected.some(({ id }) => id === row.id) ?? false;
                                 return (
-                                    <TableRow key={row.id} hover selected={isSelected}>
+                                    <TableRow
+                                        key={row.id}
+                                        data-row-id={row.id}
+                                        hover
+                                        selected={isSelected}
+                                        sx={rowSx?.(row)}
+                                    >
                                         {selection && (
                                             <TableCell padding="checkbox">
                                                 <Checkbox

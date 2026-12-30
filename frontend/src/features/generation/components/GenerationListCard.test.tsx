@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '@/shared/utils/formatDateTime'
 import type { ExecutionStage, Generation, StageStatus } from '../types'
 import type { GenerationListCardProps } from './GenerationListCard'
@@ -189,6 +189,44 @@ describe('GenerationListCard: estados de la lista', () => {
             screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(completed)}` }),
         )
         expect(props.onToggleSelect).toHaveBeenCalledWith('g1')
+    })
+})
+
+describe('GenerationListCard: fila resaltada', () => {
+    const rows = [makeGeneration('g1'), makeGeneration('g2')]
+    const animationOf = (id: string) =>
+        getComputedStyle(document.querySelector(`[data-row-id="${id}"]`) as HTMLElement).animation
+    const scrolledIds: (string | undefined)[] = []
+    // jsdom no implementa scrollIntoView.
+    const mockScroll = () => {
+        scrolledIds.length = 0
+        const scroll = vi.fn(function (this: HTMLElement) {
+            scrolledIds.push(this.dataset.rowId)
+        })
+        Element.prototype.scrollIntoView = scroll
+        return scroll
+    }
+    afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('resalta solo la fila indicada y la centra en la vista', () => {
+        const scroll = mockScroll()
+        renderCard({ rows, totalCount: 2, highlightId: 'g1' })
+
+        expect(animationOf('g1')).toContain('2s')
+        expect(animationOf('g2')).not.toContain('2s')
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
+        expect(scrolledIds).toEqual(['g1'])
+    })
+
+    it('no resalta ni desplaza nada si la fila no está en la página', () => {
+        const scroll = mockScroll()
+        renderCard({ rows, totalCount: 2, highlightId: 'g9' })
+
+        expect(animationOf('g1')).not.toContain('2s')
+        expect(animationOf('g2')).not.toContain('2s')
+        expect(scroll).not.toHaveBeenCalled()
     })
 })
 

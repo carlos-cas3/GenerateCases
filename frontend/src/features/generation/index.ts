@@ -21,4 +21,9 @@ export {
   toFields,
 } from './utils/stageDetail';
 export { documentSlug } from './utils/generationExport';
+
+// Foto de la tabla del Historial: navegación entre sus filas y vuelta a la misma vista.
+export { asGenerationTableContext, tableNeighbors } from './utils/generationTableContext';
+export type { GenerationTableContext, GenerationTableRow } from './utils/generationTableContext';
+export { clearTableReturn, saveTableReturn } from './utils/generationTableReturn';
 export type { DetailField, FieldGroup, ResultSection } from './utils/stageDetail';

@@ -27,6 +27,8 @@ import { formatDateTime } from "@/shared/utils/formatDateTime";
 import { ConfirmCancelGenerationDialog } from "../components/ConfirmCancelGenerationDialog";
 import type { CancelOutcome } from "../components/ConfirmCancelGenerationDialog";
 import { GenerationDownloadDialog } from "../components/GenerationDownloadDialog";
+import { GenerationNavigation } from "../components/GenerationNavigation";
+import type { GenerationNavigationProps } from "../components/GenerationNavigation";
 import { StageDetailDialog } from "../components/StageDetailDialog";
 import { StageRail } from "../components/StageRail";
 import { useExecutionProgress } from "../hooks/useExecutionProgress";
@@ -38,6 +40,8 @@ import { stageProgress } from "../utils/stageProgress";
 export interface ExecutionPageProps {
     /** Identificador de la generación (viene de la ruta `/generations/:executionId`). */
     executionId: string;
+    /** Navegación entre las filas del Historial; ausente si se abrió sin tabla. */
+    tableNavigation?: GenerationNavigationProps;
     /** Vuelve al «Historial de generaciones». */
     onBack: () => void;
     /** Abre la ficha de resultados de esta ejecución (la app decide la ruta). */
@@ -345,18 +349,20 @@ function ExecutionHeader({
     );
 }
 
-/** Banda de avance y carril de etapas, o su esqueleto durante la primera carga. */
+/** Banda de avance, carril de etapas y paso a otra generación, o el esqueleto en la primera carga. */
 function ProgressSection({
     generation,
     stages,
     isFirstLoad,
     failedStage,
+    tableNavigation,
     onOpenStage,
 }: Readonly<{
     generation: Generation | null;
     stages: ExecutionStage[];
     isFirstLoad: boolean;
     failedStage?: ExecutionStage;
+    tableNavigation?: GenerationNavigationProps;
     onOpenStage: (stageId: string, initialTab?: StageBlockId) => void;
 }>) {
     return (
@@ -369,6 +375,7 @@ function ProgressSection({
             {(generation || isFirstLoad) && (
                 <StageRail stages={stages} isLoading={isFirstLoad} onSelectStage={(stageId) => onOpenStage(stageId)} />
             )}
+            {generation && tableNavigation && <GenerationNavigation {...tableNavigation} />}
         </Box>
     );
 }
@@ -377,7 +384,7 @@ function ProgressSection({
  * Seguimiento en vivo de una generación: cabecera, banda de avance, carril horizontal p1→pN y
  * detalle por etapa en un diálogo (el carril nunca crece en alto: sin scroll vertical en escritorio).
  */
-export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionPageProps) {
+export function ExecutionPage({ executionId, tableNavigation, onBack, onViewResults }: ExecutionPageProps) {
     const [goneMessage, setGoneMessage] = useState<string>();
     const [selectedStageId, setSelectedStageId] = useState<string>();
     const [initialTab, setInitialTab] = useState<StageBlockId>();
@@ -465,6 +472,7 @@ export function ExecutionPage({ executionId, onBack, onViewResults }: ExecutionP
                 stages={stages}
                 isFirstLoad={isFirstLoad}
                 failedStage={failedStage}
+                tableNavigation={tableNavigation}
                 onOpenStage={openStage}
             />
 

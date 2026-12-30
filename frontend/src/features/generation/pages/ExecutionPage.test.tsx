@@ -82,6 +82,55 @@ const renderPage = (overrides: Partial<ExecutionPageProps> = {}) => {
     return { onBack, onViewResults, ...renderWithTheme(<ExecutionPage {...props} />) }
 }
 
+const queryNavigation = () => screen.queryByRole('navigation', { name: 'Navegación entre generaciones' })
+const tableNavigation = {
+    previous: { id: 'g0', documentName: 'arriba.pdf', createdAt: '2026-01-02T00:00:00Z' },
+    next: { id: 'g2', documentName: 'abajo.pdf', createdAt: '2025-12-31T00:00:00Z' },
+    onNavigate: vi.fn(),
+}
+
+describe('ExecutionPage: navegación entre las filas del Historial', () => {
+    beforeEach(() => {
+        tableNavigation.onNavigate.mockReset()
+        const loaded = generation({ stages: [stage({ id: 'p1' })] })
+        mocks.useExecutionProgress.mockReturnValue(progress({ generation: loaded, stages: loaded.stages }))
+    })
+
+    it('debajo del carril, abre la fila de arriba o la de abajo', async () => {
+        const user = userEvent.setup()
+        renderPage({ tableNavigation })
+
+        const navigation = queryNavigation() as HTMLElement
+        const rail = screen.getByRole('list', { name: 'Etapas del pipeline' })
+        expect(rail.compareDocumentPosition(navigation)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        const { previous, next, onNavigate } = tableNavigation
+        await user.click(
+            screen.getByRole('button', {
+                name: `Generación anterior: arriba.pdf, ${formatDateTime(previous.createdAt)}`,
+            }),
+        )
+        expect(onNavigate).toHaveBeenLastCalledWith('g0')
+        await user.click(
+            screen.getByRole('button', {
+                name: `Generación siguiente: abajo.pdf, ${formatDateTime(next.createdAt)}`,
+            }),
+        )
+        expect(onNavigate).toHaveBeenLastCalledWith('g2')
+    })
+
+    it('sin vecinos deja los dos botones deshabilitados', () => {
+        renderPage({ tableNavigation: { onNavigate: vi.fn() } })
+        expect(screen.getByRole('button', { name: 'Generación anterior' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Generación siguiente' })).toBeDisabled()
+    })
+
+    it('no aparece si el pipeline se abrió sin tabla', () => {
+        renderPage()
+        expect(screen.getByRole('list', { name: 'Etapas del pipeline' })).toBeInTheDocument()
+        expect(queryNavigation()).not.toBeInTheDocument()
+    })
+})
+
 describe('ExecutionPage', () => {
     beforeEach(() => {
         mocks.useExecutionProgress.mockReset()
@@ -96,7 +145,8 @@ describe('ExecutionPage', () => {
             progress({ isLoading: true, isReconnecting: true }),
         )
 
-        const { onBack } = renderPage()
+        const { onBack } = renderPage({ tableNavigation })
+        expect(queryNavigation()).not.toBeInTheDocument()
 
         expect(mocks.useExecutionProgress).toHaveBeenCalledWith('g1', expect.any(Function))
         const rail = screen.getByRole('list', { name: 'Etapas del pipeline' })
@@ -124,7 +174,8 @@ describe('ExecutionPage', () => {
             progress({ error: 'No se pudo consultar el progreso de la generación.' }),
         )
 
-        const { onBack } = renderPage()
+        const { onBack } = renderPage({ tableNavigation })
+        expect(queryNavigation()).not.toBeInTheDocument()
 
         expect(
             screen.getByRole('heading', { name: 'No se pudo cargar la generación' }),
@@ -144,7 +195,7 @@ describe('ExecutionPage', () => {
         const user = userEvent.setup()
         mocks.useExecutionProgress.mockReturnValue(progress({ isLoading: true }))
 
-        const { onBack } = renderPage()
+        const { onBack } = renderPage({ tableNavigation })
 
         const onGone = mocks.useExecutionProgress.mock.calls[0][1] as (message: string) => void
         act(() => onGone('La generación ya no existe.'))
@@ -153,6 +204,7 @@ describe('ExecutionPage', () => {
             screen.getByRole('heading', { name: 'Generación no disponible' }),
         ).toBeInTheDocument()
         expect(screen.getByText('La generación ya no existe.')).toBeInTheDocument()
+        expect(queryNavigation()).not.toBeInTheDocument()
 
         await user.click(screen.getByRole('button', { name: 'Volver al historial de generaciones' }))
         expect(onBack).toHaveBeenCalledTimes(1)
