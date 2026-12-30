@@ -2,9 +2,9 @@
 
 > **Estado:** 🔲 redactado (2026-12-30; pendiente de implementar).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-33` (base `origin/main` `555bcc3`,
-> 2026-12-30), empujada al remoto con una PR solo de documentación → `main`; se mergea antes de
-> implementar. La implementación va en una rama `issue_d-33` nueva creada desde `main` tras ese
-> merge (el nombre queda libre al borrarse la rama del PR).
+> 2026-12-30), empujada al remoto con una PR solo de documentación (PR #218) → `main`; se mergea
+> antes de implementar. La implementación va en una rama `issue_d-33` nueva creada desde `main`
+> tras ese merge (el nombre queda libre al borrarse la rama del PR).
 > **Numeración:** d-33. **NO consume** d-28 (🔲 redactado en `main`, en implementación en la
 > rama `issue_d-28` con la PR #199 abierta: atajos de teclado, ramas separadas); d-32 quedó en
 > `main` con la PR #217 (`555bcc3`, 2026-12-30). Comprobado el 2026-12-30 en todas las ramas
