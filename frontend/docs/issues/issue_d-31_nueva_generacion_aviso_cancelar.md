@@ -19,8 +19,11 @@
 > **Interpretación de #208 (2026-12-30):** el aviso que sale al cancelar es el `Alert` superior
 > de `GenerationPage`, alimentado por `generation.notice` (`GenerationPage.tsx:67-76`), que
 > `useStartGeneration` emite con los textos neutros «Carga cancelada.» y «Cancelada. No se
-> guardó nada.» (`useStartGeneration.ts:30-34`). Se retiran los dos avisos neutros: cancelar en
-> el camino normal deja de mostrar cualquier `Alert`. Se conservan las tres **advertencias**
+> guardó nada.» (`useStartGeneration.ts:30-34`). El responsable confirmó en chat el 2026-12-30
+> que el que vio es literalmente «Cancelada. No se guardó nada.», al pulsar «Cancelar» en la
+> tarjeta «Nueva generación» de la vista «Nueva generación» (es `NOTICE_NOTHING_SAVED`,
+> `useStartGeneration.ts:31-34`). Se retiran los dos avisos neutros: cancelar en el camino
+> normal deja de mostrar cualquier `Alert`. Se conservan las tres **advertencias**
 > (`severity="warning"`), que solo salen si la cancelación deja un efecto que la vista no
 > muestra por sí sola (generación ya registrada en el servidor, documento que no se pudo
 > limpiar, registro sin confirmar); la alternativa de quitarlas también queda como O-1 (§8).
