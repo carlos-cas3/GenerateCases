@@ -1,7 +1,8 @@
 # Issue F12-03 — `summary` publicado por etapa y en todo cierre (conteos parciales reales)
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_f12-03`, evidencia
-> en §11). Redactado el 2026-12-27.
+> **Estado:** ✅ revisado y cerrado (2026-12-30): revisión de cierre del agente en sesión +
+> confirmación del responsable en chat; implementación mergeada en `main` con la PR #212
+> (`e2ef4c7`, 2026-12-29) — ver §11 y «Revisión y cierre». Redactado el 2026-12-27.
 > **Fase:** 12 — «Lectura de resultados y calibración de P5/P6» (`fase12.md` §3, fila F12-03).
 > **Prioridad:** media-alta — desbloquea el frontend d-23 (GitHub #97: la generación en curso en
 > Resultados con sus conteos subiendo) y quita el `summary` en `null` de las generaciones
@@ -415,16 +416,17 @@ Sin decisiones abiertas.
 - [x] `openapi.yaml` (descripciones de `GenerationSummary` y `Generation.summary`) y las
       docstrings (`schemas/generations.py:115-121`, `services/generations.py:47`,
       `pipeline_runs.py:1-18`) actualizadas; `test_contract.py` verde.
-- [ ] Tests nuevos/ajustados según §6.2; `pytest` de los archivos de §6.1 y suite completa
-      verdes (§6.1 verde; en la suite completa quedan 8 fallos previos y ajenos, ver §11.3); output real pegado en §11.
+- [x] Tests nuevos/ajustados según §6.2; `pytest` de los archivos de §6.1 y suite completa
+      verdes (§6.1 verde también en la revisión de cierre: 91 passed; en la suite completa
+      quedan 8 fallos previos y ajenos, ver §11.3); output real pegado en §11.
 - [x] `git diff --stat` acotado a §5: sin cambios en `schema.sql`, RPC, etapas ni frontend
       (con un archivo de test añadido, ver §11.2).
 - [x] Este `.md` actualizado en sitio (cabecera 🟡, §11 con evidencia real) y la fila F12-03
       de `fase12.md` a 🟡; rama `issue_f12-03` empujada y dejada para revisión.
-- [ ] Continuación encadenada: `issue_d-23` creada desde `issue_f12-03`, implementada contra el
+- [x] Continuación encadenada: `issue_d-23` creada desde `issue_f12-03`, implementada contra el
       backend de esa rama y dejada también para revisión sin esperar el merge de F12-03.
-      **En pausa** por indicación del responsable (2026-12-29): d-23 no se empieza hasta que
-      avise de que d-30 está en `main`.
+      Reanudada tras el merge de d-30 en `main`: d-23 se implementó en su rama (PR #214,
+      `942fe4a`) y se cerró en ✅ (PR #211, 2026-12-29).
 
 ## 10. Referencias
 
@@ -445,8 +447,9 @@ Sin decisiones abiertas.
 
 ## 11. Estado de implementación
 
-🟡 Implementado el 2026-12-29 en la rama `issue_f12-03` (base `origin/main` `13f3d7f`), pendiente
-de revisión.
+**2026-12-29 — implementado; ✅ revisado y cerrado el 2026-12-30** (rama `issue_f12-03` desde
+`origin/main` `13f3d7f`, mergeada en `main` con la PR #212 `e2ef4c7`; revisión de cierre del
+agente en sesión + confirmación del responsable en chat).
 
 ### 11.1 Contraste de §1 con el árbol vivo
 
@@ -517,3 +520,26 @@ memoria sembrado (`test_summary_is_published_after_each_persisting_stage`), como
 ```
 
 El commit de documentación toca solo este `.md` y `fase12.md`.
+
+### Revisión y cierre (2026-12-30)
+
+Revisión de cierre del agente en sesión sobre `origin/main` (merge `e2ef4c7`, PR #212) y
+confirmación del responsable en chat (2026-12-30). Evidencia:
+
+- Automático, desde `backend/` con el venv: `venv/Scripts/python.exe -m pytest` de los cuatro
+  archivos de §6.1 → **91 passed in 2.08s** (mismo conteo declarado en §11.3).
+- `git show --stat e2ef4c7`: 10 archivos —los 8 de §5/§11.2 y la actualización en sitio de este
+  `.md` y de `fase12.md`—; nada de `schema.sql`, RPC, `pipeline/**`, repositorios, rutas de la
+  API, `results` ni frontend (el «No se toca» de §5).
+- Conducta cotejada en `main` (`backend/ai_service/services/pipeline_runs.py`): `_write_summary()`
+  tras `StageCompleted` solo si la etapa está en `_PERSISTING_STAGES` (P1, P2, P4, P6);
+  `PipelineFailed` escribe `summary` antes del estado `failed`; `_fail_safely` publica `summary`
+  con el `P6Output` del contexto; `recover_interrupted_generations` conserva el
+  `test_cases_failed_units` ya publicado.
+- Desvíos de §11.2 aceptados en la revisión (conservar `failed_units` en `_fail_safely` y en la
+  recuperación; expectativa de `test_stages_wiring.py`).
+- Límite: la suite completa no se re-corrió en la revisión; se coteja el output de §11.3
+  (998 pasan y 8 fallan, previos y ajenos, `test_anthropic_*` por la versión del venv).
+- Consumidor: d-23 quedó implementado en su rama (PR #214, `942fe4a`) y cerrado en ✅ (PR #211).
+- Citas históricas de `openapi.yaml` (§1, §2, §4.6, §5 y §10): tras la PR #212 el archivo tiene
+  `GenerationSummary` en `:1342-1349` y `Generation.summary` en `:1379-1382`; no se reescriben.
