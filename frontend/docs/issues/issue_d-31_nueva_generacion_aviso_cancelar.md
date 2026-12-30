@@ -10,8 +10,8 @@
 > locales y en GitHub: no existía d-31.
 > **Prioridad:** baja · **Depende de:** nada funcional (independiente de d-28 🔲: toca
 > `DocumentUploadCard` y no el aviso de `GenerationPage`) · **Tipo:** frontend (dejar de emitir
-> los avisos neutros de cancelación en `useStartGeneration`; tests); sin backend, sin contrato,
-> sin dependencias nuevas
+> los avisos neutros de cancelación en `useStartGeneration`; pasar las advertencias a `Snackbar`
+> en `GenerationPage`; tests); sin backend, sin contrato, sin dependencias nuevas
 > **Relacionado en GitHub:** **#208** (OPEN, «Cuando se cancela una generación sale una alert en
 > la vista de 'Nueva generación' eliminar»): al cancelar el arranque de una generación en
 > «Nueva generación» sale arriba un `Alert` con el aviso de la cancelación y se pide quitarlo
@@ -23,18 +23,22 @@
 > que el que vio es literalmente «Cancelada. No se guardó nada.», al pulsar «Cancelar» en la
 > tarjeta «Nueva generación» de la vista «Nueva generación» (es `NOTICE_NOTHING_SAVED`,
 > `useStartGeneration.ts:31-34`). Se retiran los dos avisos neutros: cancelar en el camino
-> normal deja de mostrar cualquier `Alert`. Se conservan las tres **advertencias**
+> normal deja de mostrar ningún aviso. Se conservan las tres **advertencias**
 > (`severity="warning"`), que solo salen si la cancelación deja un efecto que la vista no
 > muestra por sí sola (generación ya registrada en el servidor, documento que no se pudo
-> limpiar, registro sin confirmar); la alternativa de quitarlas también queda como O-1 (§8).
+> limpiar, registro sin confirmar); por decisión del responsable (chat 2026-12-30) dejan de
+> pintarse como `Alert` inline arriba y pasan a mostrarse como aviso flotante (`Snackbar` +
+> `Alert variant="filled"`, como el de la descarga), el patrón que ya usan las demás vistas. La
+> alternativa de quitarlas también queda como O-1 (§8).
 > **Nota de uso:** §2 y §5 son la recolección verificada sobre `origin/main` `a3b0798` el
 > 2026-12-30. Quien implementa contrasta §2 con el árbol vivo antes de tocar; si algo no
 > coincide, lo anota en §13 y lo consulta, no lo corrige en silencio. Sin sistema de fases
 > (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
 > **Decisiones:** D-1 fijada por #208 (quitar el aviso al cancelar el arranque); D-2..D-4
-> propuestas de redacción (2026-12-30; confirmar al revisar el `.md`): el cambio va en el hook
-> (deja de emitir los avisos neutros), `GenerationPage` no cambia de código, y se conservan las
-> advertencias y la limpieza. O-1 abierta en §8 con recomendación.
+> propuestas de redacción (2026-12-30; confirmar al revisar el `.md`): el hook deja de emitir
+> los avisos neutros, las tres advertencias pasan a `Snackbar` con `Alert` filled (se quita el
+> `Alert` inline de `GenerationPage`) y la limpieza no cambia. O-1 abierta en §8 con
+> recomendación.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -51,10 +55,12 @@ casos de prueba», «Cancelar» desaparece y el archivo sigue elegido, así que 
 sobra.
 
 Se dejan de emitir los dos avisos neutros en `useStartGeneration` (`NOTICE_CANCELLED` y
-`NOTICE_NOTHING_SAVED`); `GenerationPage` no cambia. Se conservan las tres **advertencias** de
-la cancelación (generación ya registrada en el servidor, documento que no se pudo limpiar,
-registro sin confirmar), que solo aparecen cuando la cancelación tiene un efecto que la vista
-no muestra por sí sola.
+`NOTICE_NOTHING_SAVED`). Se conservan las tres **advertencias** de la cancelación (generación ya
+registrada en el servidor, documento que no se pudo limpiar, registro sin confirmar), que solo
+aparecen cuando la cancelación tiene un efecto que la vista no muestra por sí sola; en
+`GenerationPage` dejan de pintarse como `Alert` inline arriba y pasan a mostrarse con el aviso
+flotante (`Snackbar` abajo-centro + `Alert variant="filled"`) que ya usan Documentos, Historial,
+Resultados y la vista de la generación —el mismo de «Descarga iniciada: …».
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
@@ -138,8 +144,9 @@ Refs verificadas sobre `origin/main` `a3b0798` el 2026-12-30.
 
 ### 2.5 Restricciones del repo que la implementación debe respetar
 
-- `GenerationPage.tsx` no se toca: su `Alert` (`:67-76`) y el import (`:2`) se conservan para
-  las advertencias.
+- `GenerationPage.tsx` cambia solo el bloque del aviso: se quita el `Alert` inline (`:67-76`) y
+  entra el `Snackbar` con `Alert variant="filled"` (§5.2); el import `Alert` (`:2`) se conserva
+  y se añade `Snackbar`. No se toca ningún otro elemento de la página ni sus estilos.
 - Sin dependencias nuevas; `lint`, `build`, `test`, `test:coverage` (umbrales globales
   95/90/95/95 en `frontend/vitest.config.ts:22-27`) y `perf:check` en verde.
 - No queda ninguna constante ni `setNotice` sin uso (lint) ni `StartNotice.severity` con
@@ -153,8 +160,9 @@ Refs verificadas sobre `origin/main` `a3b0798` el 2026-12-30.
    creating con limpieza correcta) no pinta ningún `Alert` en «Nueva generación»: los
    literales «Carga cancelada.» y «Cancelada. No se guardó nada.» no existen en `src/` y
    `notice` queda `undefined` en esos casos.
-2. Las tres advertencias siguen emitiéndose y pintándose en el mismo `Alert` superior cuando
-   ocurren, y su botón de cerrar limpia el aviso (`dismissNotice`).
+2. Las tres advertencias siguen emitiéndose y, cuando ocurren, se pintan como aviso flotante
+   (`Snackbar` abajo-centro + `Alert variant="filled"` en ámbar, 8 s) con su botón de cerrar
+   (`dismissNotice`), igual que el resto de vistas; ya no hay `Alert` inline arriba.
 3. La limpieza del documento y la comprobación de registro tras cancelar se comportan igual
    (mismas llamadas `listByDoc`/`deleteDoc`, mismos `onRegisteredAfterCancel`).
 4. Tests de §7.1 adaptados; comandos de §7.1 en verde con output real en §13.
@@ -169,14 +177,16 @@ Refs verificadas sobre `origin/main` `a3b0798` el 2026-12-30.
   `handleReuseCancelled` (`:159-172`); estrechar `StartNotice.severity` a `"warning"` (`:24-28`).
 - `frontend/src/features/generation/hooks/useStartGeneration.test.ts`: adaptar los casos que
   enumera §7.1.
+- `frontend/src/features/generation/pages/GenerationPage.tsx`: cambiar el `Alert` inline
+  (`:67-76`) por un `<Snackbar>` abajo-centro con `<Alert variant="filled">` (§5.2); añadir el
+  import `Snackbar` y quitar el `sx={{ mb: 3 }}` del `Alert` actual.
 - `frontend/src/features/generation/pages/GenerationPage.test.tsx`: tipo del mock `notice`
-  (`:24`) a `{ severity: 'warning'; message: string } | undefined`; `:184-196` sigue igual.
+  (`:24`) a `{ severity: 'warning'; message: string } | undefined`; `:184-196` pasa a afirmar
+  el `Alert` filled dentro del `Snackbar` y su cierre.
 - Este `.md` (cabecera a 🟡 y §13 al implementar).
 
 **Fuera**
 
-- `frontend/src/features/generation/pages/GenerationPage.tsx` (no cambia: sigue pintando
-  `generation.notice` con su cierre).
 - `frontend/src/features/generation/components/DocumentUploadCard.tsx` y su test (su prop
   `notice` no la usa `GenerationPage`), y el texto/fase del botón «Cancelar»/«Cancelando…».
 - La cancelación de una generación ya en ejecución desde Historial o Resultados
@@ -217,15 +227,55 @@ En `useStartGeneration.ts`:
 - `setNotice(undefined)` al iniciar (`:208`) y el guard `attemptRef` (`:145`, `:163`) se
   conservan tal cual: el aviso de un arranque anterior no pisa el siguiente.
 
-### 5.2 Lo que no cambia (D-3, D-4)
+### 5.2 Las advertencias pasan al aviso flotante de las demás vistas (D-3)
 
-- `GenerationPage.tsx` intacto: `generation.notice` (ya solo `warning`) sigue pintándose en el
-  `Alert` de `:67-76`, con `onClose={generation.dismissNotice}`.
+Hoy `GenerationPage` pinta el aviso como `Alert` inline arriba del contenido (`:67-76`). Las
+demás vistas ya usan el patrón de aviso flotante: `Snackbar` abajo-centro con
+`<Alert variant="filled">` (`frontend/src/features/documents/pages/DocumentsPage.tsx:247-257`,
+`frontend/src/features/generation/pages/GenerationsPage.tsx:303-313`,
+`frontend/src/features/history/pages/HistoryPage.tsx:243-258`,
+`frontend/src/features/generation/pages/ExecutionPage.tsx:503-513`; es el mismo de «Descarga
+iniciada: …»). Las tres advertencias pasan a ese patrón y el `Alert` inline desaparece:
+
+```tsx
+{generation.notice && (
+    <Snackbar
+        open
+        autoHideDuration={8000}
+        onClose={(_, reason) => reason !== 'clickaway' && generation.dismissNotice()}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+    >
+        <Alert
+            severity={generation.notice.severity}
+            variant="filled"
+            onClose={generation.dismissNotice}
+        >
+            {generation.notice.message}
+        </Alert>
+    </Snackbar>
+)}
+```
+
+- Va al final del `Container` (después de `ReuseRequirementsDialog`), como en
+  `DocumentsPage.tsx:247-257`; desaparece el bloque de `:67-76` y su `sx={{ mb: 3 }}`.
+- `autoHideDuration={8000}` (como los avisos no `success` de `DocumentsPage.tsx:249`);
+  `clickaway` no lo cierra, igual que el resto de vistas.
+- `severity` se toma de `generation.notice.severity` (`"warning"` tras §5.1) y
+  `variant="filled"` lo pinta en ámbar; no hay colores nuevos ni cambios de tema.
+- Imports en `GenerationPage.tsx`: se añade `Snackbar` (`@mui/material/Snackbar`); el de `Alert`
+  (`:2`) se conserva.
+- `dismissNotice` no cambia: lo llaman el `onClose` del `Alert` (botón Close) y el del
+  `Snackbar` (timeout o Escape).
+
+### 5.3 Lo que no cambia (D-4)
+
 - La fase `cancelling`, la etiqueta «Cancelando…», el `AbortController`, `cleanupDocument`,
   `checkRegistered`, `onRegisteredAfterCancel` e `isCreating` igual que hoy.
-- `DocumentUploadCard` no cambia.
+- `DocumentUploadCard` y `RecentExecutionsCard` no cambian.
+- Los avisos de las demás vistas (`Snackbar` de Documentos, Historial, Resultados y Ejecución)
+  no se tocan.
 
-### 5.3 Efecto visible por situación
+### 5.4 Efecto visible por situación
 
 | Situación al pulsar «Cancelar» | Antes se veía | Después |
 |---|---|---|
@@ -233,17 +283,17 @@ En `useStartGeneration.ts`:
 | Esperando en el modal de reutilización | `info` «Carga cancelada.» → «Cancelada. No se guardó nada.» | nada |
 | En `uploading` | `info` «Carga cancelada.» | nada |
 | En `creating` y `cleanupDocument` → `deleted` | `info` «Carga cancelada.» → «Cancelada. No se guardó nada.» | nada |
-| En `creating` y `cleanupDocument` → `registered` | «Carga cancelada.» → `warning` «La ejecución ya se había registrado…» | mismo `warning` |
-| En `creating` y `cleanupDocument` → `failed` | «Carga cancelada.» → `warning` «Cancelada, pero no se pudo limpiar…» | mismo `warning` |
-| Tras responder el modal y crear, el registro no se confirma | «Carga cancelada.» → `warning` «…no se pudo confirmar…» | mismo `warning` |
+| En `creating` y `cleanupDocument` → `registered` | «Carga cancelada.» → `warning` «La ejecución ya se había registrado…» | mismo `warning`, ahora en `Snackbar` |
+| En `creating` y `cleanupDocument` → `failed` | «Carga cancelada.» → `warning` «Cancelada, pero no se pudo limpiar…» | mismo `warning`, ahora en `Snackbar` |
+| Tras responder el modal y crear, el registro no se confirma | «Carga cancelada.» → `warning` «…no se pudo confirmar…» | mismo `warning`, ahora en `Snackbar` |
 
-### 5.4 Decisiones
+### 5.5 Decisiones
 
 | D | Decisión | Estado |
 |---|---|---|
 | D-1 | Se quita el aviso superior que «Nueva generación» muestra al cancelar el arranque en el camino normal: los `Alert` info «Carga cancelada.» y «Cancelada. No se guardó nada.» dejan de verse y de emitirse. | Fijada (issue #208) |
 | D-2 | El cambio va en el hook: `useStartGeneration` deja de emitir los avisos neutros (se borran sus dos constantes y sus `setNotice`), en vez de filtrar en la página. | Propuesta de redacción (2026-12-30; confirmar al revisar el `.md`) |
-| D-3 | `StartNotice.severity` se estrecha a `"warning"`; se conservan las tres advertencias y el `Alert` de `GenerationPage` con su `dismissNotice`. `GenerationPage.tsx` no cambia de código. | Propuesta de redacción (2026-12-30; confirmar al revisar el `.md`) |
+| D-3 | `StartNotice.severity` se estrecha a `"warning"`; las tres advertencias se conservan y pasan de `Alert` inline a aviso flotante con el patrón de las demás vistas (`Snackbar` abajo-centro + `Alert variant="filled"`, 8 s, cierre con `dismissNotice`). | Propuesta de redacción (2026-12-30; confirmar al revisar el `.md`) |
 | D-4 | La limpieza best-effort (`cleanupDocument`), la comprobación (`checkRegistered`), `onRegisteredAfterCancel` y la fase de cancelación no cambian. | Propuesta de redacción (2026-12-30; confirmar al revisar el `.md`) |
 
 ## 6. Archivos que cambian
@@ -252,16 +302,17 @@ En `useStartGeneration.ts`:
 |---|---|---|
 | 1 | `frontend/src/features/generation/hooks/useStartGeneration.ts` | Borra `NOTICE_CANCELLED` (`:30`) y `NOTICE_NOTHING_SAVED` (`:31-34`) y sus `setNotice` (`:142`, `:147`, `:161`, `:165`, `:203`); `handleAbort` sin la rama `untouched` (`:201-205`); `StartNotice.severity` a `"warning"` (`:24-28`) |
 | 2 | `frontend/src/features/generation/hooks/useStartGeneration.test.ts` | Adapta las expectativas de §7.1: los casos `info` pasan a `notice === undefined`, las advertencias siguen, `dismissNotice` se comprueba sobre una advertencia |
-| 3 | `frontend/src/features/generation/pages/GenerationPage.test.tsx` | Tipo del mock `notice` (`:24`) a `{ severity: 'warning'; message: string }` o `undefined`; `:184-196` sin cambios |
-| 4 | `frontend/docs/issues/issue_d-31_nueva_generacion_aviso_cancelar.md` | Este issue (cabecera 🟡 y §13 al implementar) |
+| 3 | `frontend/src/features/generation/pages/GenerationPage.tsx` | Cambia el `Alert` inline (`:67-76`) por un `Snackbar` abajo-centro con `Alert variant="filled"` (§5.2); añade el import `Snackbar`; quita `sx={{ mb: 3 }}` |
+| 4 | `frontend/src/features/generation/pages/GenerationPage.test.tsx` | Tipo del mock `notice` (`:24`) a `{ severity: 'warning'; message: string }` o `undefined`; `:184-196` afirma el `Alert` filled dentro del `Snackbar` y su cierre |
+| 5 | `frontend/docs/issues/issue_d-31_nueva_generacion_aviso_cancelar.md` | Este issue (cabecera 🟡 y §13 al implementar) |
 
 **No se toca**
 
-- `frontend/src/features/generation/pages/GenerationPage.tsx` (sin cambios).
 - `frontend/src/features/generation/components/DocumentUploadCard.tsx` y
   `DocumentUploadCard.test.tsx`, `RecentExecutionsCard.tsx`, `ConfirmCancelGenerationDialog.tsx`.
 - `frontend/src/features/generation/hooks/useRecentExecutions.ts`,
   `frontend/src/features/generation/services/generationService.ts` y `documentService.ts`.
+- Las demás vistas y sus avisos (`Snackbar` de Documentos, Historial, Resultados y Ejecución).
 - Backend, `frontend/package.json`/`package-lock.json`, configuración de Vite/Vitest/ESLint.
 - Documentos de otros issues (`frontend/docs/issues/*.md`).
 
@@ -310,27 +361,30 @@ npm run perf:check        # sobre el dist/ recién construido
 `GenerationPage.test.tsx`:
 
 - `:24`: tipo del mock `notice` a `{ severity: 'warning'; message: string } | undefined`.
-- `:184-196`: sin cambios (es una advertencia: el `Alert` y su botón «Close» → `dismissNotice`
-  siguen).
+- `:184-196`: adaptar al patrón nuevo: el texto «Aviso de arranque» sigue dentro de
+  `.MuiAlert-root`, ahora con la clase `MuiAlert-filled` y dentro de `.MuiSnackbar-root` (como
+  `GenerationsPage.test.tsx:66-69`, `closeSnackbar`, y `HistoryPage.test.tsx:554` con
+  `MuiAlert-colorWarning`); el botón «Close» del `Alert` sigue llamando a `dismissNotice`.
+- Nuevo, en el mismo bloque: con `notice` `undefined` no se renderiza `Snackbar` ni `Alert`.
 
-No hacen falta tests nuevos: el caso «sin `notice` no hay `Alert`» ya lo cubre la página al
-no recibir aviso, y las advertencias conservan sus casos. Cobertura: no bajar los umbrales
-globales de `frontend/vitest.config.ts`.
+Cobertura: no bajar los umbrales globales de `frontend/vitest.config.ts`.
 
 ### 7.2 Checklist manual (navegador)
 
 1. Con backend local o mock, elegir un archivo, pulsar «Generar casos de prueba» y cancelar
-   durante «Subiendo documento…» (throttling lento): **no** aparece ningún `Alert`; el
-   formulario se libera, el botón vuelve a «Generar casos de prueba», «Cancelar» desaparece y
-   el archivo sigue elegido.
-2. Cancelar durante «Comprobando documento…» o en el modal de reutilización: sin `Alert`; el
+   durante «Subiendo documento…» (throttling lento): **no** aparece ningún aviso (ni `Alert`
+   ni `Snackbar`); el formulario se libera, el botón vuelve a «Generar casos de prueba»,
+   «Cancelar» desaparece y el archivo sigue elegido.
+2. Cancelar durante «Comprobando documento…» o en el modal de reutilización: sin aviso; el
    modal se cierra y se puede reintentar con el mismo archivo.
 3. Cancelar durante «Creando ejecución…» con la generación ya registrada (red lenta en el
-   `POST /generations`): sigue saliendo la advertencia `warning` y la fila activa en
-   «Generaciones recientes»; el `Alert` se puede cerrar con su botón.
-4. Cancelar tras la subida y esperar: sin `Alert`; en Network siguen viéndose el `GET` de
+   `POST /generations`): sale la advertencia como `Snackbar` abajo-centro en ámbar (`Alert`
+   filled), se puede cerrar con su X y se va sola a los 8 s; la fila activa aparece en
+   «Generaciones recientes».
+4. Cancelar tras la subida y esperar: sin aviso; en Network siguen viéndose el `GET` de
    comprobación y el `DELETE /documents/{id}` de limpieza.
-5. Los errores de arranque y el aviso de error de «Generaciones recientes» siguen igual.
+5. Los errores de arranque y el aviso de error de «Generaciones recientes» siguen igual (esos
+   son `Alert` inline de error, no avisos flotantes).
 6. Consola sin errores; repetir con el mismo archivo funciona.
 
 ### 7.3 Orden de trabajo, commits y handoff
@@ -348,14 +402,15 @@ conservar las advertencias). Al terminar actualiza el issue en sitio (cabecera a
 
 ## 8. Decisiones abiertas
 
-Sin decisiones bloqueantes; D-1..D-4 están en §5.4. Queda una alternativa con recomendación:
+Sin decisiones bloqueantes; D-1..D-4 están en §5.5. Queda una alternativa con recomendación:
 
 - **O-1 — ¿Se quitan también las tres advertencias (`warning`) de la cancelación?**
   Recomendado: **no**. Solo se retiran los avisos neutros que salen en el camino normal (D-1);
   las advertencias informan de efectos que la vista no muestra por sí sola (generación que
   sigue en el servidor, documento que no se pudo borrar, registro sin confirmar) y solo salen
-  en carreras o fallos. Si el responsable prefiere silencio total, se amplía este issue antes
-  de implementar: se borra el `Alert` de `GenerationPage.tsx:67-76` (y su import `:2`),
+  en carreras o fallos; con D-3 pasan a un `Snackbar` discreto. Si el responsable prefiere
+  silencio total, se amplía este issue antes de implementar: se borra el bloque `Snackbar` +
+  `Alert` de §5.2 (y el import `Snackbar`; el import `Alert` de `:2` se iría también),
   `notice` y `dismissNotice` en el hook y los tests de advertencia.
   - Textos que se retiran: «Carga cancelada.» y «Cancelada. No se guardó nada.».
   - Textos que se conservan: «La ejecución ya se había registrado y continúa en el servidor;
@@ -374,6 +429,11 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.4. Queda una alternativa con 
 - **Tests:** los casos de §2.4 que afirman los literales `info` fallan por diseño; se adaptan
   en el mismo commit (lista en §7.1). No tocar los que afirman advertencias ni los de
   `listByDoc`/`deleteDoc`.
+- **Aviso flotante que se va solo:** el `Snackbar` se cierra a los 8 s o con su X, como los de
+  las demás vistas; es informativo y el efecto ya ocurrió (generación que sigue, documento que
+  queda). No cambiar `autoHideDuration`, `anchorOrigin` ni `variant` sin pedirlo.
+- **El `Snackbar` se monta en un portal:** los tests de la página lo encuentran con `screen`
+  (como en `GenerationsPage.test.tsx:66-69`); no usar `within(container)` para buscarlo.
 - **Cobertura:** al borrar dos constantes y sus ramas no se deben bajar los umbrales globales
   (`frontend/vitest.config.ts:22-27`, 95/90/95/95); `dismissNotice` debe seguir teniendo test
   (se comprueba en el caso de limpieza fallida, §7.1).
@@ -385,13 +445,14 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.4. Queda una alternativa con 
 
 - [ ] Ningún `Alert` tras cancelar en el camino normal; los literales «Carga cancelada.» y
       «Cancelada. No se guardó nada.» no existen en `src/`.
-- [ ] Las tres advertencias siguen saliendo en su caso (tests) y el `Alert` conserva su
-      cierre (`dismissNotice`).
+- [ ] Las tres advertencias siguen saliendo en su caso (tests) como `Snackbar` + `Alert`
+      filled (8 s, cierre con `dismissNotice`); ya no hay `Alert` inline de avisos en la
+      página.
 - [ ] La limpieza y la comprobación de registro siguen igual (mismos mocks y asserts).
 - [ ] Tests de §7.1 adaptados; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar `GenerationPage.tsx` ni
-      servicios/dependencias.
+- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar otras vistas, servicios ni
+      dependencias.
 - [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
@@ -399,7 +460,9 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.4. Queda una alternativa con 
 
 | Tema | Referencias verificadas sobre `origin/main` `a3b0798` (2026-12-30) |
 |---|---|
-| Página y `Alert` del aviso | `frontend/src/features/generation/pages/GenerationPage.tsx:2,45,67-76,98-105` |
+| Página y `Alert` inline actual | `frontend/src/features/generation/pages/GenerationPage.tsx:2,45,67-76,98-105` |
+| Patrón de aviso flotante (Snackbar + `Alert` filled) | `frontend/src/features/documents/pages/DocumentsPage.tsx:247-257`, `frontend/src/features/generation/pages/GenerationsPage.tsx:303-313`, `frontend/src/features/history/pages/HistoryPage.tsx:243-258`, `frontend/src/features/generation/pages/ExecutionPage.tsx:503-513` |
+| Tests del patrón flotante | `frontend/src/features/generation/pages/GenerationsPage.test.tsx:66-69`, `frontend/src/features/history/pages/HistoryPage.test.tsx:554` |
 | Tarjeta de subida (fases del botón) | `frontend/src/features/generation/components/DocumentUploadCard.tsx:107-114` |
 | Hook: tipos y textos de aviso | `frontend/src/features/generation/hooks/useStartGeneration.ts:24-47,130` |
 | Hook: cancelación y limpieza | `frontend/src/features/generation/hooks/useStartGeneration.ts:74-97,140-172,201-205,270-296` |
@@ -412,7 +475,8 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.4. Queda una alternativa con 
 ## 12. Pendientes para la serie (d-32+; NO en este issue)
 
 - d-28 (🔲 redactado en `main`): atajos de teclado de vista y tablas; al llegar a «Nueva
-  generación» convive con este cambio (no toca el `Alert` de avisos ni `useStartGeneration`).
+  generación» convive con este cambio (no toca el aviso flotante de `GenerationPage` ni
+  `useStartGeneration`).
 - O-1: si el responsable decide quitar también las advertencias, se amplía este issue antes de
   implementar; no va como issue aparte.
 - El siguiente número libre es d-32.
