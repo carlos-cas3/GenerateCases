@@ -384,7 +384,7 @@ function ProgressSection({
  * Seguimiento en vivo de una generación: cabecera, banda de avance, carril horizontal p1→pN y
  * detalle por etapa en un diálogo (el carril nunca crece en alto: sin scroll vertical en escritorio).
  */
-export function ExecutionPage({ executionId, tableNavigation, onBack, onViewResults }: ExecutionPageProps) {
+export function ExecutionPage({ executionId, tableNavigation, onBack, onViewResults }: Readonly<ExecutionPageProps>) {
     const [goneMessage, setGoneMessage] = useState<string>();
     const [selectedStageId, setSelectedStageId] = useState<string>();
     const [initialTab, setInitialTab] = useState<StageBlockId>();

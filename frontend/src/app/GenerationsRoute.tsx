@@ -10,7 +10,7 @@ export function GenerationsRoute() {
     const navigate = useNavigate();
     const open = (id: string, context: GenerationTableContext) => {
         saveTableReturn(context, id);
-        navigate(executionDetailPath(id), { state: { generationTable: context } });
+        void navigate(executionDetailPath(id), { state: { generationTable: context } });
     };
     return <GenerationsPage onOpenExecution={open} />;
 }

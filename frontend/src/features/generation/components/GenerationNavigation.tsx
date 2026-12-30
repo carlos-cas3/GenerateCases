@@ -17,7 +17,7 @@ const destinationLabel = (label: string, row?: GenerationTableRow) =>
     row ? `${label}: ${row.documentName}, ${formatDateTime(row.createdAt)}` : label;
 
 /** «Anterior» y «Siguiente» entre las filas de la tabla con la que se abrió el pipeline. */
-export function GenerationNavigation({ previous, next, onNavigate }: GenerationNavigationProps) {
+export function GenerationNavigation({ previous, next, onNavigate }: Readonly<GenerationNavigationProps>) {
     return (
         <Box
             component="nav"
