@@ -1,6 +1,6 @@
 # Issue d-34 — Nueva generación: la zona de carga mantiene su alto al subir o quitar el archivo
 
-> **Estado:** 🟡 implementado, pendiente de revisión y merge (2026-12-30; rama `issue_d-34`, evidencia en §13).
+> **Estado:** 🟡 implementado, pendiente de revisión y merge (2026-12-30; rama `issue_d-34`, evidencia en §13; el ajuste D-5 de tooltips está en el árbol de trabajo sin commit).
 > **Rama:** el `.md` y la implementación van juntos en la rama `issue_d-34` (desde `origin/main` `01d7542`,
 > 2026-12-30), en una sola PR: así lo pidió el responsable tras ver la prueba en local. La prueba
 > visual se hizo en la rama de ensayo `fix/altura-card-nueva-generacion`; su commit de código es el
@@ -10,13 +10,14 @@
 > todas las ramas remotas y locales y en GitHub: no existía d-34.
 > **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (geometría de la zona de
 > carga y de la columna de acciones de `DocumentUploadCard`; sin backend, sin contrato, sin
-> dependencias nuevas; sin tests nuevos: los existentes cubren la conducta)
+> dependencias nuevas; 3 tests nuevos de posición de tooltips y los demás sin tocar)
 > **Relacionado en GitHub:** ninguno (pedido en chat el 2026-12-30; no se abrió issue de GitHub).
 > **Interpretación del pedido (2026-12-30):** el responsable reportó en chat que al subir un archivo
 > en la tarjeta «Nueva generación» la tarjeta se achica y al borrarlo vuelve a otro tamaño; pidió
 > mantener el tamaño. Tras ver la primera prueba en local pidió pasar los tres iconos (vista previa,
 > reemplazar, eliminar) de fila horizontal a columna a la derecha, dejando el bloque en dos columnas
-> ~90 % / ~10 %.
+> ~90 % / ~10 %. Tras probar de nuevo en local (2026-12-30) pidió que el tooltip de esos tres
+> iconos aparezca a la derecha y no debajo, porque al estar apilados tapaba los botones inferiores.
 > **Nota de uso:** §2 y §11 están verificados sobre `origin/main` `01d7542` el 2026-12-30. Sin
 > sistema de fases (convención del frontend, 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta
 > cabecera.
@@ -24,7 +25,8 @@
 > alto del área de carga (los dos estados comparten una sola caja), no el de la tarjeta completa;
 > D-2 con archivo, el bloque se reparte en dos columnas ~90/10 (datos / acciones); D-3 las tres
 > acciones van apiladas en vertical a la derecha; D-4 los botones miden 28 px para que la columna
-> (3×28 + 2×2 = 88 px) quepa en los 90 px de contenido sin estirar el bloque.
+> (3×28 + 2×2 = 88 px) quepa en los 90 px de contenido sin estirar el bloque; D-5 los tooltips de
+> las tres acciones se abren a la derecha (`placement="right"`) para no tapar los botones apilados.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -41,8 +43,9 @@ izquierda, icono, nombre y `EXT · tamaño` centrados; a la derecha, los tres bo
 (vista previa, reemplazar, eliminar) apilados en vertical. El alto del bloque y de la tarjeta no
 cambia al subir, reemplazar o quitar el archivo.
 
-No cambia nada más: textos, `aria-label`, roles, tooltips, colores, fases, validaciones y el
-diálogo de vista previa quedan igual.
+No cambia nada más: textos, `aria-label`, roles, textos de los tooltips, colores, fases,
+validaciones y el diálogo de vista previa quedan igual. Los tres tooltips de las acciones se abren
+a la derecha (D-5) para no tapar los botones apilados.
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
@@ -81,12 +84,13 @@ carga**: los dos estados comparten una caja y solo cambia lo que hay dentro.
 - Roles y teclado: la zona vacía es `role="button"` con `tabIndex`, `aria-label`,
   `aria-describedby`, Enter/Espacio y arrastrar/soltar (`DocumentUploadCard.tsx:275-319`); con
   archivo no hay rol de botón y quedan los tres `IconButton` con sus `aria-label` y tooltips
-  (`DocumentUploadCard.tsx:234-272`).
+  (`DocumentUploadCard.tsx:234-272`); sus textos no cambian y ahora se abren a la derecha (D-5).
 - Colores: vista previa `success`, reemplazar `primary`, eliminar `error`; el resto con tokens de
   tema (`divider`, `background.default`, `text.secondary`).
 - Fases y bloqueos (`locked`, `disabled`, `phase`), botón «Cancelar» (`DocumentUploadCard.tsx:362-386`)
   y diálogo de vista previa (`DocumentUploadCard.tsx:322`).
-- Tests actuales: `DocumentUploadCard.test.tsx` (30 casos) y `GenerationPage.test.tsx` (11 casos).
+- Tests actuales: `DocumentUploadCard.test.tsx` (30 casos en `origin/main`; 33 en la rama, 3 de
+  ellos del ajuste D-5) y `GenerationPage.test.tsx` (11 casos).
 
 ## 3. Objetivos medibles
 
@@ -97,25 +101,31 @@ carga**: los dos estados comparten una caja y solo cambia lo que hay dentro.
    acciones apiladas a la derecha (~10 %; 71 px de 748 en escritorio).
 3. Cada botón mide 28 px (icono de 24 px + `sx={{ p: '2px' }}`) para que la columna
    (3×28 + 2×2 = 88 px) quepa en los 90 px del bloque sin estirarlo.
-4. Sin cambios de conducta: los 30 tests de `DocumentUploadCard` y 11 de `GenerationPage` pasan
-   sin tocarse; suite completa 921/921 y cobertura sobre los umbrales (95/90/95/95).
+4. Sin cambios de conducta: los 30 tests previos de `DocumentUploadCard` (más 3 nuevos de
+   posición de tooltips, 33 en total) y 11 de `GenerationPage` pasan; suite completa 924/924 y
+   cobertura sobre los umbrales (95/90/95/95).
 5. Sin test unitario nuevo de geometría: jsdom no calcula layout (`getBoundingClientRect` devuelve
-   0), así que el alto se comprueba en navegador (medición de §13.3) y con el checklist §7.2.
+   0), así que el alto se comprueba en navegador (medición de §13.3) y con el checklist §7.2. El
+   único test nuevo es de posición del tooltip (`data-popper-placement`), que sí se puede afirmar
+   en jsdom.
 
 ## 4. Alcance
 
 **Dentro**
 
 - `DocumentUploadCard.tsx`: una sola caja para la zona de carga y el archivo, con geometría común;
-  con archivo, dos columnas ~90/10 y botones de acción en columna.
+  con archivo, dos columnas ~90/10 y botones de acción en columna; los tres `Tooltip` de las
+  acciones con `placement="right"` (D-5).
+- `DocumentUploadCard.test.tsx`: 3 casos nuevos que afirman la posición a la derecha.
 
 **Fuera**
 
 - Alturas que añade contenido legítimo (`Alert` de error, aviso, «Cancelar»): no se reservan.
 - `BaseCard.tsx`, la rejilla de `GenerationPage.tsx`, `RecentExecutionsCard`, el diálogo de vista
   previa y el resto de vistas.
-- Textos, `aria-label`, roles, tooltips, colores, fases, validaciones, backend y contrato.
-- Tests existentes: no se modifican; no se añaden tests nuevos (ver §3.5).
+- Textos, `aria-label`, roles, textos de los tooltips, colores, fases, validaciones, backend y
+  contrato.
+- Tests existentes: no se modifican; solo se añaden los 3 casos de posición de tooltips (ver §3.5).
 
 ## 5. Diseño
 
@@ -137,18 +147,21 @@ Comunes: `px: 2`, `py: 4`, `gap: 0.75`, `borderRadius: '12px'`, `textAlign: 'cen
 `onDrop`) se aplican solo sin archivo, con un spread condicional
 (`{...(file ? {} : { … })}`).
 
-### 5.2 Estado con archivo en dos columnas ~90/10 (D-2, D-3, D-4)
+### 5.2 Estado con archivo en dos columnas ~90/10 (D-2, D-3, D-4, D-5)
 
 | Columna | Estilo | Contenido |
 |---|---|---|
 | Datos | `flex: '1 1 0'`, `minWidth: 0`, columna centrada, `gap: 0.75` | `DescriptionOutlinedIcon` de 36 px (`color="primary"`), nombre en `subtitle2` con `noWrap` y `title`, `EXT · tamaño` en `caption` |
-| Acciones | `flex: '0 0 10%'`, `minWidth: 36`, columna centrada, `gap: 0.25` | vista previa, reemplazar y eliminar: los mismos `IconButton size="small"` con sus tooltips y `aria-label`, con `sx={{ p: '2px' }}` (28 px) |
+| Acciones | `flex: '0 0 10%'`, `minWidth: 36`, columna centrada, `gap: 0.25` | vista previa, reemplazar y eliminar: los mismos `IconButton size="small"` con sus tooltips (`placement="right"`, D-5) y `aria-label`, con `sx={{ p: '2px' }}` (28 px) |
 
 - Geometría: la columna de datos mide 36 + 6 + 22 + 6 + 20 = 90 px de contenido; la de acciones,
   28×3 + 2×2 = 88 px; la caja suma 64 px de `py` y 3 px de borde → ~157 px, igual que la zona de
   arrastre (medido: 155.9 px).
 - Los `span` que envuelven cada `IconButton` llevan `style={{ display: 'flex' }}` para que la caja
   de línea no añada alto.
+- Cada `Tooltip` de las acciones lleva `placement="right"`: al estar los botones en columna,
+  abrirse debajo tapaba el botón siguiente e impedía pulsarlo. Popper lo voltea a la izquierda si
+  no cabe a la derecha (p. ej. a 390 px).
 - La columna de acciones toma el 10 % del ancho interior del bloque; `minWidth: 36` garantiza que
   el botón quepa en pantallas estrechas.
 - Orden de tabulación: vista previa → reemplazar → eliminar → interruptor → «Generar casos de
@@ -156,7 +169,7 @@ Comunes: `px: 2`, `py: 4`, `gap: 0.75`, `borderRadius: '12px'`, `textAlign: 'cen
 
 ### 5.3 Lo que no cambia
 
-Textos, roles y `aria-label`, tooltips, colores de los iconos, validaciones (`validateFile`),
+Textos, roles y `aria-label`, textos de los tooltips (solo cambia su posición, D-5), colores de los iconos, validaciones (`validateFile`),
 etiquetas de fase, botón «Cancelar», vista previa y comportamiento con `disabled`/`locked`. No se
 toca `BaseCard` ni `GenerationPage`.
 
@@ -168,19 +181,21 @@ toca `BaseCard` ni `GenerationPage`.
 | D-2 | Con archivo, dos columnas ~90/10: datos a la izquierda y acciones a la derecha. | Responsable, chat 2026-12-30 |
 | D-3 | Las tres acciones van apiladas en vertical (antes, en fila horizontal). | Responsable, chat 2026-12-30 |
 | D-4 | Botones de 28 px con `sx={{ p: '2px' }}` para no estirar el bloque. | Implementación, sin objeción del responsable al revisar la rama |
+| D-5 | Los tres tooltips de las acciones se abren a la derecha (`placement="right"`), para no tapar los botones apilados debajo. | Responsable, chat 2026-12-30, tras probar la rama en local |
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
-| 1 | `frontend/src/features/generation/components/DocumentUploadCard.tsx` | Una sola caja para los dos estados (`DocumentUploadCard.tsx:212-348`); con archivo, dos columnas ~90/10 y `IconButton` de 28 px (`sx={{ p: '2px' }}`); spans de los tooltips con `display: flex` |
-| 2 | `frontend/docs/issues/issue_d-34_altura_zona_carga_nueva_generacion.md` | Este issue (cabecera 🟡 y §13 con la evidencia) |
+| 1 | `frontend/src/features/generation/components/DocumentUploadCard.tsx` | Una sola caja para los dos estados (`DocumentUploadCard.tsx:212-348`); con archivo, dos columnas ~90/10 y `IconButton` de 28 px (`sx={{ p: '2px' }}`); spans de los tooltips con `display: flex`; los tres `Tooltip` de acciones con `placement="right"` (D-5) |
+| 2 | `frontend/src/features/generation/components/DocumentUploadCard.test.tsx` | 3 casos nuevos (`it.each` por acción, líneas 74-89) que afirman `data-popper-placement="right"` en los tooltips |
+| 3 | `frontend/docs/issues/issue_d-34_altura_zona_carga_nueva_generacion.md` | Este issue (cabecera 🟡, D-5 y §13 con la evidencia) |
 
 **No se toca**
 
 - `frontend/src/shared/components/BaseCard.tsx` y `frontend/src/features/generation/pages/GenerationPage.tsx`.
-- `frontend/src/features/generation/components/DocumentUploadCard.test.tsx` ni
-  `frontend/src/features/generation/pages/GenerationPage.test.tsx` (se ejecutan sin cambios).
+- `frontend/src/features/generation/pages/GenerationPage.test.tsx` (se ejecuta sin cambios); los
+  demás casos de `DocumentUploadCard.test.tsx` no se tocan.
 - `LocalFilePreviewDialog`, `RecentExecutionsCard`, `useStartGeneration`, el resto de componentes y vistas.
 - Backend, contrato, dependencias y configuración de Vite/Vitest/ESLint.
 
@@ -202,9 +217,11 @@ En este host (OneDrive) `npm run build` falla por el TypeScript 7 nativo de `nod
 (ver los issues anteriores): se usan `npx tsc6 -b --force` y `npx vite build`, y después
 `npm run perf:check`. El build de CI (Ubuntu) sigue cubriendo `npm run build`.
 
-- No hay tests nuevos ni cambios en los tests: el arreglo es geometría y jsdom no calcula layout.
-  Los 30 casos de `DocumentUploadCard.test.tsx` y los 11 de `GenerationPage.test.tsx` deben seguir
-  pasando; la cobertura global no debe bajar de los umbrales de `frontend/vitest.config.ts`.
+- Se añaden 3 casos en `DocumentUploadCard.test.tsx` (un `it.each` por acción) que abren el tooltip
+  con hover y afirman `data-popper-placement="right"` en el popper; los 30 casos previos no se
+  tocan: quedan 33 en `DocumentUploadCard.test.tsx`, 11 en `GenerationPage.test.tsx` y 924 en la
+  suite completa. La geometría sigue sin test unitario (jsdom no calcula layout): se comprueba en
+  navegador. La cobertura global no debe bajar de los umbrales de `frontend/vitest.config.ts`.
 - La prueba real de la geometría es la medición de §13.3 y el checklist manual de §7.2.
 
 ### 7.2 Checklist manual (navegador)
@@ -218,12 +235,15 @@ Backend local (`backend/venv/Scripts/python.exe -m ai_service.main`) y `npm run 
    iconos apilados (ojo verde, reemplazar azul, eliminar rojo).
 3. Pulsar eliminar: vuelve la zona punteada con el mismo alto y el botón no se mueve.
 4. Reemplazar el archivo y abrir la vista previa: siguen funcionando igual.
-5. Intentar subir un formato no permitido: aparece el `Alert` de error debajo del bloque (el alto
+5. Pasar el cursor por cada uno de los tres iconos: el tooltip aparece a la derecha del icono y no
+   tapa los otros dos botones, que se pueden pulsar con el tooltip abierto. En 390 px, si no cabe
+   a la derecha, Popper lo voltea a la izquierda sin cubrir los botones apilados.
+6. Intentar subir un formato no permitido: aparece el `Alert` de error debajo del bloque (el alto
    de la tarjeta crece por ese contenido; es esperado).
-6. Arrancar una generación (`PIPELINE_STAGES=stub` o real): durante las fases, el botón «Cancelar»
+7. Arrancar una generación (`PIPELINE_STAGES=stub` o real): durante las fases, el botón «Cancelar»
    aparece a la derecha del envío sin cambiar el alto.
-7. Repetir 1-3 en ancho estrecho (DevTools, 390 px): mismo comportamiento.
-8. Consola sin errores y la vista de escritorio conserva la rejilla de dos tarjetas.
+8. Repetir 1-3 en ancho estrecho (DevTools, 390 px): mismo comportamiento.
+9. Consola sin errores y la vista de escritorio conserva la rejilla de dos tarjetas.
 
 ### 7.3 Orden de trabajo, commits y handoff
 
@@ -233,7 +253,7 @@ handoff a un tercero.
 
 ## 8. Decisiones abiertas
 
-Ninguna: D-1..D-4 están fijadas en §5.4. Si más adelante se quieren botones más grandes o otra
+Ninguna: D-1..D-5 están fijadas en §5.4. Si más adelante se quieren botones más grandes o otra
 proporción, va en un issue nuevo (ver §12).
 
 ## 9. Riesgos
@@ -249,7 +269,8 @@ proporción, va en un issue nuevo (ver §12).
 - **Alturas legítimas:** los `Alert` de error/aviso y el botón «Cancelar» siguen cambiando el alto
   (es contenido, no el intercambio de estados).
 - **Nombres largos:** `noWrap` con `title` (como antes) evita que el nombre estire el bloque.
-- **Tooltips:** los `span` pasan a `display: flex`; no cambian roles ni `aria-label`.
+- **Tooltips:** los `span` pasan a `display: flex`; no cambian roles ni `aria-label`; los de las
+  acciones se abren a la derecha (D-5) y Popper los voltea si no caben.
 
 ## 10. Criterios de cierre
 
@@ -257,8 +278,11 @@ proporción, va en un issue nuevo (ver §12).
       de la tarjeta ni del bloque ni mueve el botón «Generar casos de prueba».
 - [x] Con archivo, bloque en dos columnas ~90/10 con las tres acciones apiladas a la derecha y
       botones de 28 px.
-- [x] Textos, `aria-label`, tooltips, colores, diálogo, validaciones y fases sin cambios.
-- [x] `lint`, `tsc6`, tests (30 + 11), cobertura y presupuesto en verde, con output real en §13.2.
+- [x] Textos, `aria-label`, textos de los tooltips, colores, diálogo, validaciones y fases sin
+      cambios; los tres tooltips de acciones se abren a la derecha sin tapar los otros botones
+      (D-5).
+- [x] `lint`, `tsc6`, tests (33 + 11, suite 924), cobertura y presupuesto en verde, con output
+      real en §13.2 (histórico) y §13.5 (ajuste D-5).
 - [x] Solo archivos de §6; sin backend, contrato, dependencias ni configuración.
 - [x] Revisión visual del responsable en local (chat 2026-12-30: «para mí me parece correcto») y
       ficha actualizada en sitio; pendiente el squash merge de la PR.
@@ -288,7 +312,8 @@ proporción, va en un issue nuevo (ver §12).
 ## 13. Estado de implementación
 
 **Estado:** 🟡 implementado, pendiente de revisión y merge del responsable (2026-12-30). Rama
-`issue_d-34`, desde `main` `01d7542`; commit de código `6672c28`.
+`issue_d-34`, desde `main` `01d7542`; commit de código `6672c28`; el ajuste D-5 está en el árbol
+ de trabajo sin commit (2026-12-30).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -341,3 +366,51 @@ DocumentUploadCard.tsx | 242 +++++++++++++++++++++++++++++++--------------------
 ```
 
 Más este `.md` en el commit de documentación de la misma rama.
+
+### 13.5 Revisión del agente y ajuste posterior: tooltips a la derecha (D-5, 2026-12-30)
+
+**Pedido del responsable (chat 2026-12-30, tras probar la rama en local):** con los tres botones de
+acción apilados, el tooltip se abría debajo del icono y tapaba los botones de abajo; pidió que en
+esa tarjeta el tooltip aparezca a la derecha.
+
+**Cambio en el árbol de trabajo (sin commit):**
+
+- `DocumentUploadCard.tsx:290,304,318`: `placement="right"` en los tres `Tooltip` (vista previa,
+  reemplazar, eliminar). No cambian textos, `aria-label`, roles ni el resto de la tarjeta; el
+  archivo sigue en 418 líneas.
+- `DocumentUploadCard.test.tsx:74-89`: 3 casos nuevos (`it.each` por acción) que abren el tooltip
+  con hover y afirman `data-popper-placement="right"` en el popper; el archivo pasa de 459 a 476
+  líneas.
+
+**Evidencia (árbol de trabajo exportado con `tar` a una copia fuera de OneDrive, con
+`node_modules` por junction; sin commit):**
+
+```text
+npm run lint                  exit 0, sin avisos
+npm run build                 exit 0 (tsc -b + vite 8.4.4, 876 módulos, built in 258ms)
+npx vitest run DocumentUploadCard.test.tsx
+                              Test Files 1 passed (1) · Tests 33 passed (33)
+npm run test -- --maxWorkers=3
+                              Tests 924 passed (924)
+npm run test:coverage -- --maxWorkers=3 --testTimeout=20000
+                              Statements 98.86 % (3412/3451) · Branches 96.78 % (2499/2582)
+                              Functions 98.88 % (1060/1072) · Lines 99.32 % (2949/2969)
+npm run perf:check            inicial 224.6 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                              Dentro del presupuesto.
+```
+
+Hashes y tamaños de los chunks del build nuevo: `index-BLp1nC-R.js` (47.09 kB, 16.47 kB gzip),
+`generation-x_FW-plx.js` (31.13 kB, 9.94 kB gzip), `vendor-react-CX7guKTK.js` (310.39 kB),
+`vendor-mui-BnviOgoY.js` (373.83 kB); los demás chunks lazy cambian en cascada por el compartido
+(`traceability-DiteOdaj.js`, 147.8 kB gzip).
+
+**Comprobación en navegador (Chromium sobre `dist` y un mock de `/api/v1/generations`):** a
+1440 px, con `sample.txt` cargado, al pasar el cursor por cada icono el popper queda con
+`data-popper-placement="right"`, empieza en el borde derecho del botón y `elementFromPoint` en el
+centro de los otros dos botones devuelve esos botones (no el tooltip): se pueden pulsar con el
+tooltip abierto. A 390 px, si no cabe a la derecha, Popper lo voltea a `left` (180-308 px) y los
+otros dos botones siguen recibiendo el puntero.
+
+Este bloque sustituye, para el estado actual de la rama, los recuentos de §13.2 (30/41/921,
+históricos del commit `6672c28`): ahora son 33/44/924, con el mismo `lint`, cobertura y
+presupuesto.

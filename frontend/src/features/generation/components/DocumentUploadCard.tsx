@@ -287,7 +287,7 @@ export function DocumentUploadCard({
                   gap: 0.25,
                 }}
               >
-                <Tooltip title="Vista previa">
+                <Tooltip title="Vista previa" placement="right">
                   <span style={{ display: 'flex' }}>
                     <IconButton
                       aria-label={`Ver vista previa de ${file.name}`}
@@ -301,7 +301,7 @@ export function DocumentUploadCard({
                     </IconButton>
                   </span>
                 </Tooltip>
-                <Tooltip title="Reemplazar archivo">
+                <Tooltip title="Reemplazar archivo" placement="right">
                   <span style={{ display: 'flex' }}>
                     <IconButton
                       aria-label="Reemplazar archivo"
@@ -315,7 +315,7 @@ export function DocumentUploadCard({
                     </IconButton>
                   </span>
                 </Tooltip>
-                <Tooltip title="Eliminar archivo">
+                <Tooltip title="Eliminar archivo" placement="right">
                   <span style={{ display: 'flex' }}>
                     <IconButton
                       aria-label="Eliminar archivo"
