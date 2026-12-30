@@ -32,10 +32,12 @@ export const STATUS_LABEL: Record<ExecutionStatus, string> = {
   cancelled: STATUS_CONFIG.cancelled.label,
 };
 
-/** Opciones del filtro «Estado» de cualquier lista de ejecuciones (en plural). */
+/**
+ * Opciones del filtro «Estado» de cualquier lista de ejecuciones (en plural). Sin «En espera»: no hay
+ * cola, así que una generación solo pasa por ese estado unos milisegundos al crearse.
+ */
 export const STATUS_FILTER_OPTIONS: { value: ExecutionStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'Todas' },
-  { value: 'pending', label: 'En espera' },
   { value: 'in_progress', label: 'En ejecución' },
   { value: 'completed', label: 'Completadas' },
   { value: 'failed', label: 'Fallidas' },

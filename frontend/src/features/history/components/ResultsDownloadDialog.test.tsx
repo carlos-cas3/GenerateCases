@@ -11,6 +11,7 @@ const record = (id: string, clustering = true): ExecutionRecord => ({
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
     startedAt: null,
+    cancelledAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
