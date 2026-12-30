@@ -122,6 +122,7 @@ export const mapRecentExecution = (dto: GenerationDto): RecentExecution => ({
   documentName: dto.document_name,
   createdAt: dto.created_at,
   status: mapGenerationStatus(dto.status),
+  cancelledAt: dto.cancelled_at ?? undefined,
 });
 
 export const mapRecentExecutions = (list: GenerationListDto): RecentExecution[] =>
@@ -132,5 +133,8 @@ export const isActiveStatus = (status: ExecutionStatus | undefined): boolean =>
   status === 'pending' || status === 'in_progress';
 
 /** Se pidió cancelar y el pipeline aún no cierra («Cancelando…»). Se deriva siempre del backend. */
-export const isCancelling = ({ status, cancelledAt }: Generation): boolean =>
+export const isCancelling = ({
+  status,
+  cancelledAt,
+}: Pick<Generation, 'status' | 'cancelledAt'>): boolean =>
   isActiveStatus(status) && cancelledAt !== undefined;

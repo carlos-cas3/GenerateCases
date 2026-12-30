@@ -158,16 +158,12 @@ const COLUMNS: DataTableColumn<Generation>[] = [
     {
         key: "status",
         header: "Estado",
-        cell: (generation) => (
-            <>
+        cell: (generation) =>
+            isCancelling(generation) ? (
+                <StatusChip status="cancelled" label="Cancelando…" />
+            ) : (
                 <StatusChip status={generation.status} />
-                {isCancelling(generation) && (
-                    <Typography variant="caption" component="p" color="text.secondary" sx={{ m: 0, mt: 0.5 }}>
-                        Cancelando…
-                    </Typography>
-                )}
-            </>
-        ),
+            ),
     },
     {
         key: "progress",

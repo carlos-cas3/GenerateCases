@@ -7,6 +7,7 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import { BaseCard } from '@/shared/components/BaseCard';
+import { isCancelling } from '../services/generationMappers';
 import type { RecentExecution } from '../types';
 import { formatDateTime } from '@/shared/utils/formatDateTime';
 import { placeholderKeys } from '@/shared/utils/listKeys';
@@ -104,7 +105,11 @@ export function RecentExecutionsCard({
                   {formatDateTime(execution.createdAt)}
                 </Typography>
               </Box>
-              <StatusChip status={execution.status} />
+              {isCancelling(execution) ? (
+                <StatusChip status="cancelled" label="Cancelando…" />
+              ) : (
+                <StatusChip status={execution.status} />
+              )}
               <Button
                 size="small"
                 variant="outlined"

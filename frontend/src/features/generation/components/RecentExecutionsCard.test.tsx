@@ -98,4 +98,14 @@ describe('RecentExecutionsCard', () => {
         await user.click(screen.getByRole('button', { name: 'Ver detalles de r2.pdf' }))
         expect(onViewDetails).toHaveBeenCalledWith('r2')
     })
+
+    it('con la cancelación pedida muestra «Cancelando…» en vez de «En ejecución»', () => {
+        const executions = [
+            makeExecution('r5', { status: 'in_progress', cancelledAt: '2026-01-15T10:40:00Z' }),
+        ]
+        render(<RecentExecutionsCard executions={executions} onViewDetails={vi.fn()} />)
+
+        expect(screen.getByText('Cancelando…')).toBeInTheDocument()
+        expect(screen.queryByText('En ejecución')).not.toBeInTheDocument()
+    })
 })

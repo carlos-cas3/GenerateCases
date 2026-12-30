@@ -175,6 +175,7 @@ describe('GenerationListCard: estados de la lista', () => {
         expect(screen.getAllByText('Sí')).toHaveLength(4)
         expect(screen.getAllByText('No')).toHaveLength(1)
         expect(screen.getByText('Cancelando…')).toBeInTheDocument()
+        expect(screen.queryByText('En espera')).not.toBeInTheDocument()
 
         expect(screen.getByRole('progressbar', { name: 'Progreso de g1.pdf' })).toHaveAttribute(
             'aria-valuenow',
@@ -189,6 +190,17 @@ describe('GenerationListCard: estados de la lista', () => {
             screen.getByRole('checkbox', { name: `Seleccionar ${rowLabel(completed)}` }),
         )
         expect(props.onToggleSelect).toHaveBeenCalledWith('g1')
+    })
+
+    it('en ejecución con la cancelación pedida solo muestra el chip «Cancelando…»', () => {
+        const cancelling = makeGeneration('g1', {
+            status: 'in_progress',
+            cancelledAt: '2026-01-15T10:35:00Z',
+        })
+        renderCard({ rows: [cancelling], totalCount: 1 })
+
+        expect(screen.getByText('Cancelando…').closest('.MuiChip-root')).toBeInTheDocument()
+        expect(screen.queryByText('En ejecución')).not.toBeInTheDocument()
     })
 })
 
