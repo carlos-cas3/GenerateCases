@@ -1,6 +1,6 @@
 # Issue d-32 — Chip de estado «Cancelando…» en gris mientras la cancelación está pendiente
 
-> **Estado:** 🔲 redactado (2026-12-30; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-32`, evidencia en §13).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-32` (base `origin/main` `1eb9817`,
 > 2026-12-30), empujada al remoto con una PR solo de documentación (PR #217) → `main`; se mergea
 > antes de implementar. La implementación va en una rama `issue_d-32` nueva creada desde `main`
@@ -467,18 +467,18 @@ del checklist; el chip «Cancelando…» se mantiene igual.
 
 ## 10. Criterios de cierre
 
-- [ ] Chip «Cancelando…» (tono neutro/gris, icono de cancelación) en las cuatro vistas cuando
+- [x] Chip «Cancelando…» (tono neutro/gris, icono de cancelación) en las cuatro vistas cuando
       `isCancelling`; una activa sin cancelación sigue «En ejecución» y una `cancelled` terminada
       sigue «Cancelada».
-- [ ] Sin subtítulo «Cancelando…» bajo el chip en las celdas Estado de Historial de generaciones
+- [x] Sin subtítulo «Cancelando…» bajo el chip en las celdas Estado de Historial de generaciones
       ni Resultados (un solo texto de estado por fila).
-- [ ] «Generaciones recientes» muestra «Cancelando…» cuando el DTO trae `cancelled_at`
+- [x] «Generaciones recientes» muestra «Cancelando…» cuando el DTO trae `cancelled_at`
       (`RecentExecution.cancelledAt` mapeado en `mapRecentExecution`).
-- [ ] Tests de §7.1 adaptados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
+- [x] Tests de §7.1 adaptados y nuevos; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); `StatusChip`/`StatusIcon`/`statusConfig`,
+- [x] Solo archivos de §6 (`git show --stat` acotado); `StatusChip`/`StatusIcon`/`statusConfig`,
       filtros, acciones, backend y contrato sin tocar.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -510,6 +510,61 @@ del checklist; el chip «Cancelando…» se mantiene igual.
 
 ## 13. Estado de implementación
 
-Vacío hasta que se implemente. Quien implementa anota aquí el contraste de §2 con el árbol
-vivo, el output real de los comandos de §7.1, el checklist manual de §7.2 y la evidencia del
-`git show --stat`.
+**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-32`, desde
+`main` `52d243d`.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2. Una diferencia con §7.1, para confirmar en la revisión: en `ExecutionPage.test.tsx`,
+`within(header).getByText('Cancelando…')` no sirve para aislar el chip, porque el botón «Cancelando…» también
+está dentro de la cabecera. Se usa `getByText('Cancelando…', { selector: '.MuiChip-label' })`.
+
+`generationService.test.ts` sigue verde sin cambios (`toEqual` ignora `cancelledAt: undefined`).
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0 portátil: con la 22.12 instalada en el equipo `jsdom` no arranca. Por falta de RAM, las dos
+suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers, `--testTimeout=20000`) unidos con
+`--merge-reports`; los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 89 passed (89) · Tests 920 passed (920)
+npm run test:coverage   Test Files 89 passed (89) · Tests 920 passed (920)
+                        Statements 98.86 % · Branches 96.87 % · Functions 98.97 % · Lines 99.3 %
+npm run perf:check      inicial 224.1 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×700, con la API simulada por
+un servidor local con estado. **No se probó contra un backend real.**
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Historial: un solo chip «Cancelando…», con el mismo color, fondo, borde e icono que «Cancelada»; «Eliminar» deshabilitado. El spinner y el tooltip de la X no se miraron en navegador (sin cambios de código) |
+| 2 | ✔ «Actualizar» antes del cierre sigue «Cancelando…»; después, «Cancelada» y «Eliminar» habilitado |
+| 3 | ✔ Resultados: igual que 1 y 2 |
+| 4 | ✔ Seguimiento: chip y botón «Cancelando…» a la vez, sin «En ejecución»; al cerrar pasa a «Cancelada» por sondeo y «Cancelar» queda deshabilitado |
+| 5 | ✔ Recientes: pasa a «Cancelando…» por sondeo; la otra activa sigue «En ejecución» |
+| 6 | ✔ «En ejecución» conserva la fila que cancela y «Canceladas» solo muestra la terminada, en ambas tablas. Los chips de etapas no se tocaron |
+| 7 | ✔ La `cancelled` con `cancelled_at` muestra «Cancelada» en tablas y Recientes; en seguimiento, tras el cierre. Consola sin errores |
+
+### 13.4 Alcance (`git show --stat` del commit de código)
+
+```text
+.../generation/components/GenerationListCard.test.tsx      | 12 ++++++++++++
+.../features/generation/components/GenerationListCard.tsx  | 14 +++++---------
+.../generation/components/RecentExecutionsCard.test.tsx    | 10 ++++++++++
+.../generation/components/RecentExecutionsCard.tsx         |  7 ++++++-
+.../src/features/generation/pages/ExecutionPage.test.tsx   |  7 +++++++
+frontend/src/features/generation/pages/ExecutionPage.tsx   |  6 +++++-
+.../features/generation/services/generationMappers.test.ts | 11 +++++++++--
+.../src/features/generation/services/generationMappers.ts  |  6 +++++-
+frontend/src/features/generation/types.ts                  |  2 ++
+.../history/components/ExecutionHistoryTableCard.test.tsx  |  2 +-
+.../history/components/ExecutionHistoryTableCard.tsx       | 14 +++++---------
+11 files changed, 67 insertions(+), 24 deletions(-)
+```
