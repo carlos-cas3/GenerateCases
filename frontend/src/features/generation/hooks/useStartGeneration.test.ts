@@ -215,7 +215,7 @@ describe('useStartGeneration: cancelación y limpieza', () => {
         expect(result.current.notice).toBeUndefined()
     })
 
-    it('cancelar durante la subida muestra aviso neutro y no intenta limpiar', async () => {
+    it('cancelar durante la subida no muestra aviso y no intenta limpiar', async () => {
         const upload = deferred<string>()
         mocks.upload.mockImplementation(abortableUpload(upload))
         const { result } = renderHook(() => useStartGeneration())
@@ -233,12 +233,12 @@ describe('useStartGeneration: cancelación y limpieza', () => {
             await promise
         })
         await expect(promise).resolves.toBeNull()
-        expect(result.current.notice).toEqual({ severity: 'info', message: 'Carga cancelada.' })
+        expect(result.current.notice).toBeUndefined()
         expect(mocks.listByDoc).not.toHaveBeenCalled()
         expect(result.current.phase).toBe('idle')
     })
 
-    it('cancelar tras subir y borrar el documento avisa que no se guardó nada', async () => {
+    it('cancelar tras subir borra el documento y no muestra aviso', async () => {
         const upload = deferred<string>()
         const create = deferred<Generation>()
         mocks.upload.mockResolvedValueOnce('doc-1')
@@ -256,18 +256,10 @@ describe('useStartGeneration: cancelación y limpieza', () => {
             await promise
         })
         await expect(promise).resolves.toBeNull()
-        await waitFor(() =>
-            expect(result.current.notice).toEqual({
-                severity: 'info',
-                message: 'Cancelada. No se guardó nada.',
-            }),
-        )
+        await waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledWith('doc-1'))
+        await act(async () => {})
         expect(mocks.listByDoc).toHaveBeenCalledWith('doc-1')
-        expect(mocks.deleteDoc).toHaveBeenCalledWith('doc-1')
         expect(upload.promise).toBeDefined()
-        act(() => {
-            result.current.dismissNotice()
-        })
         expect(result.current.notice).toBeUndefined()
     })
 
@@ -344,6 +336,10 @@ describe('useStartGeneration: cancelación y limpieza', () => {
                 message: 'Cancelada, pero no se pudo limpiar el documento.',
             }),
         )
+        act(() => {
+            result.current.dismissNotice()
+        })
+        expect(result.current.notice).toBeUndefined()
     })
 
     it('si la creación resuelve después de cancelar, trata el arranque como cancelado', async () => {
@@ -366,9 +362,9 @@ describe('useStartGeneration: cancelación y limpieza', () => {
         })
         await expect(promise).resolves.toBeNull()
         expect(onStarted).not.toHaveBeenCalled()
-        await waitFor(() =>
-            expect(result.current.notice?.message).toBe('Cancelada. No se guardó nada.'),
-        )
+        await waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledWith('doc-1'))
+        await act(async () => {})
+        expect(result.current.notice).toBeUndefined()
     })
 })
 
@@ -383,7 +379,6 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
         documentName: 'informe.txt',
         knownGenerationIds: ['g-origen', 'g-otra'],
     }
-    const nothingSaved = { severity: 'info', message: 'Cancelada. No se guardó nada.' }
 
     beforeEach(() => {
         for (const mock of Object.values(mocks)) mock.mockReset()
@@ -452,7 +447,7 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
             result.current.cancelReuse()
             await promise
         })
-        expect(result.current).toMatchObject({ phase: 'idle', notice: nothingSaved, reuseOffer: null })
+        expect(result.current).toMatchObject({ phase: 'idle', notice: undefined, reuseOffer: null })
         for (const mock of [mocks.upload, mocks.create, mocks.deleteDoc, mocks.listByDoc]) {
             expect(mock).not.toHaveBeenCalled()
         }
@@ -477,7 +472,7 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
             settle(pending)
             await promise
         })
-        expect(result.current).toMatchObject({ phase: 'idle', notice: nothingSaved })
+        expect(result.current).toMatchObject({ phase: 'idle', notice: undefined })
         expect(mocks.upload).not.toHaveBeenCalled()
         expect(mocks.deleteDoc).not.toHaveBeenCalled()
     })
@@ -494,10 +489,10 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
     })
 
     it.each([
-        ['llegó a registrarse', () => Promise.resolve([generation]), 'warning', /ya se había registrado/, 1],
-        ['no se registró', () => Promise.resolve([{ ...generation, id: 'g-otra' }]), 'info', /No se guardó nada/, 0],
-        ['no se pudo confirmar', () => Promise.reject(new Error('red')), 'warning', /no se pudo confirmar/, 1],
-    ])('cancelar la creación nunca borra el documento: %s', async (_name, list, severity, message, reloads) => {
+        ['llegó a registrarse', () => Promise.resolve([generation]), /ya se había registrado/, 1],
+        ['no se registró', () => Promise.resolve([{ ...generation, id: 'g-otra' }]), null, 0],
+        ['no se pudo confirmar', () => Promise.reject(new Error('red')), /no se pudo confirmar/, 1],
+    ])('cancelar la creación nunca borra el documento: %s', async (_name, list, message, reloads) => {
         const create = deferred<Generation>()
         mocks.create.mockImplementation(abortableCreate(create))
         mocks.listByDoc.mockImplementation(list)
@@ -509,8 +504,14 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
             result.current.cancel()
             await expect(promise).resolves.toBeNull()
         })
-        await waitFor(() => expect(result.current.notice?.message).toMatch(message))
-        expect(result.current.notice?.severity).toBe(severity)
+        if (message) {
+            await waitFor(() => expect(result.current.notice?.message).toMatch(message))
+            expect(result.current.notice?.severity).toBe('warning')
+        } else {
+            await waitFor(() => expect(mocks.listByDoc).toHaveBeenCalled())
+            await act(async () => {})
+            expect(result.current.notice).toBeUndefined()
+        }
         expect(onRegistered).toHaveBeenCalledTimes(reloads)
         expect(mocks.listByDoc).toHaveBeenCalledWith('doc-origen')
         expect(mocks.deleteDoc).not.toHaveBeenCalled()
@@ -577,7 +578,7 @@ describe('useStartGeneration: reutilizar los RF de otra generación', () => {
             result.current.cancelReuse()
             await promise
         })
-        expect(result.current).toMatchObject({ phase: 'idle', notice: nothingSaved, reuseOffer: null })
+        expect(result.current).toMatchObject({ phase: 'idle', notice: undefined, reuseOffer: null })
         for (const mock of [mocks.upload, mocks.create, mocks.deleteDoc, mocks.listByDoc]) {
             expect(mock).not.toHaveBeenCalled()
         }

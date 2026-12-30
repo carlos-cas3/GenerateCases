@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
+import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import { DocumentUploadCard } from '../components/DocumentUploadCard';
 import { RecentExecutionsCard } from '../components/RecentExecutionsCard';
@@ -64,17 +65,6 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
         </Typography>
       </Box>
 
-      {generation.notice && (
-        <Alert
-          severity={generation.notice.severity}
-          variant="outlined"
-          sx={{ mb: 3 }}
-          onClose={generation.dismissNotice}
-        >
-          {generation.notice.message}
-        </Alert>
-      )}
-
       <Box
         sx={{
           display: 'grid',
@@ -112,6 +102,23 @@ export function GenerationPage({ onOpenExecution }: GenerationPageProps) {
         onReject={generation.rejectReuse}
         onCancel={generation.cancelReuse}
       />
+
+      {generation.notice && (
+        <Snackbar
+          open
+          autoHideDuration={8000}
+          onClose={(_, reason) => reason !== 'clickaway' && generation.dismissNotice()}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
+          <Alert
+            severity={generation.notice.severity}
+            variant="filled"
+            onClose={generation.dismissNotice}
+          >
+            {generation.notice.message}
+          </Alert>
+        </Snackbar>
+      )}
     </Container>
   );
 }
