@@ -14,7 +14,7 @@ import { StatusChip } from '@/shared/components/StatusChip';
 
 export interface RecentExecutionsCardProps {
   executions: RecentExecution[];
-  /** Cantidad máxima de registros visibles (2 o 3 según el diseño). */
+  /** Cantidad máxima de registros visibles (la vista de Nueva generación pide 4). */
   maxItems?: number;
   onViewDetails: (executionId: string) => void;
   isLoading?: boolean;
@@ -40,7 +40,7 @@ export function RecentExecutionsCard({
     <BaseCard title="Generaciones recientes" sx={sx}>
       {isLoading ? (
         <Box aria-busy="true" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          {placeholderKeys(Math.min(maxItems, 3), 'recent-skeleton').map((key) => (
+          {placeholderKeys(Math.min(maxItems, 4), 'recent-skeleton').map((key) => (
             <Skeleton key={key} variant="rounded" height={64} />
           ))}
         </Box>

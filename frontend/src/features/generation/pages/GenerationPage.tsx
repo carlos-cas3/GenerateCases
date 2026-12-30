@@ -10,7 +10,7 @@ import { useRecentExecutions } from '../hooks/useRecentExecutions';
 import { useStartGeneration } from '../hooks/useStartGeneration';
 import { isActiveStatus } from '../services/generationMappers';
 
-const RECENT_EXECUTIONS_LIMIT = 3;
+const RECENT_EXECUTIONS_LIMIT = 4;
 
 export interface GenerationPageProps {
   /** Abre la vista de seguimiento de una generación (la app decide la ruta). */
