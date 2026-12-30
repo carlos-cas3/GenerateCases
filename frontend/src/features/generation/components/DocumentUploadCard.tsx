@@ -209,115 +209,143 @@ export function DocumentUploadCard({
           aria-label="Seleccionar documento"
         />
 
-        {file ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              p: 1.5,
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: '12px',
-              bgcolor: 'background.default',
-            }}
-          >
-            <DescriptionOutlinedIcon color="primary" aria-hidden />
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="subtitle2" noWrap title={file.name}>
-                {file.name}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {getExtension(file.name).toUpperCase()} · {formatFileSize(file.size)}
-              </Typography>
-            </Box>
-            <Tooltip title="Vista previa">
-              <span>
-                <IconButton
-                  aria-label={`Ver vista previa de ${file.name}`}
-                  color="success"
-                  onClick={() => setPreviewFile(file)}
-                  disabled={locked}
-                  size="small"
-                >
-                  <VisibilityOutlinedIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-            <Tooltip title="Reemplazar archivo">
-              <span>
-                <IconButton
-                  aria-label="Reemplazar archivo"
-                  color="primary"
-                  onClick={openPicker}
-                  disabled={locked}
-                  size="small"
-                >
-                  <SwapHorizRoundedIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-            <Tooltip title="Eliminar archivo">
-              <span>
-                <IconButton
-                  aria-label="Eliminar archivo"
-                  color="error"
-                  onClick={handleRemove}
-                  disabled={locked}
-                  size="small"
-                >
-                  <DeleteOutlineRoundedIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
-        ) : (
-          <Box
-            role="button"
-            tabIndex={locked ? -1 : 0}
-            aria-disabled={locked}
-            aria-describedby={hintId}
-            aria-label="Seleccionar o arrastrar un documento"
-            onClick={openPicker}
-            onKeyDown={handleKeyDown}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!locked) setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            sx={(theme) => ({
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 0.75,
-              px: 2,
-              py: 4,
-              textAlign: 'center',
-              cursor: locked ? 'not-allowed' : 'pointer',
-              opacity: locked ? 0.6 : 1,
-              border: '1.5px dashed',
-              borderColor: isDragging ? 'primary.main' : 'divider',
-              borderRadius: '12px',
-              bgcolor: isDragging ? `color-mix(in srgb, ${theme.palette.primary.main} 6%, white)` : 'background.default',
-              transition: 'border-color .15s, background-color .15s',
-              '&:hover': locked ? undefined : { borderColor: 'primary.main' },
-              '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-            })}
-          >
-            <CloudUploadOutlinedIcon sx={{ fontSize: 36, color: 'primary.main' }} aria-hidden />
-            <Typography variant="subtitle2">
-              Arrastra tu documento aquí o{' '}
-              <Box component="span" sx={{ color: 'primary.main', textDecoration: 'underline' }}>
-                selecciónalo
+        {/* Misma caja y misma geometría en los dos estados: elegir, reemplazar o quitar el archivo
+            cambia el contenido pero no el alto de la tarjeta ni de la zona de carga. */}
+        <Box
+          {...(file
+            ? {}
+            : {
+                role: 'button' as const,
+                tabIndex: locked ? -1 : 0,
+                'aria-disabled': locked,
+                'aria-describedby': hintId,
+                'aria-label': 'Seleccionar o arrastrar un documento',
+                onClick: openPicker,
+                onKeyDown: handleKeyDown,
+                onDragOver: (e: DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  if (!locked) setIsDragging(true);
+                },
+                onDragLeave: () => setIsDragging(false),
+                onDrop: handleDrop,
+              })}
+          sx={(theme) => ({
+            position: 'relative',
+            display: 'flex',
+            flexDirection: file ? 'row' : 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 0.75,
+            px: 2,
+            py: 4,
+            textAlign: 'center',
+            border: file ? '1.5px solid' : '1.5px dashed',
+            borderColor: !file && isDragging ? 'primary.main' : 'divider',
+            borderRadius: '12px',
+            bgcolor:
+              !file && isDragging
+                ? `color-mix(in srgb, ${theme.palette.primary.main} 6%, white)`
+                : 'background.default',
+            cursor: file ? undefined : locked ? 'not-allowed' : 'pointer',
+            opacity: !file && locked ? 0.6 : 1,
+            transition: 'border-color .15s, background-color .15s',
+            '&:hover': !file && !locked ? { borderColor: 'primary.main' } : undefined,
+            '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+          })}
+        >
+          {file ? (
+            <>
+              {/* ~90 %: datos del archivo, centrados como en la zona de arrastre. */}
+              <Box
+                sx={{
+                  flex: '1 1 0',
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.75,
+                }}
+              >
+                <DescriptionOutlinedIcon color="primary" sx={{ fontSize: 36 }} aria-hidden />
+                <Typography variant="subtitle2" noWrap title={file.name} sx={{ maxWidth: '100%' }}>
+                  {file.name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {getExtension(file.name).toUpperCase()} · {formatFileSize(file.size)}
+                </Typography>
               </Box>
-            </Typography>
-            <Typography id={hintId} variant="caption" color="text.secondary">
-              PDF, DOCX o TXT · máximo {maxSizeMB} MB
-            </Typography>
-          </Box>
-        )}
+              {/* ~10 %: acciones en columna (28 px cada una + 2 de separación = 88 px, cabe en los 90 px del bloque). */}
+              <Box
+                sx={{
+                  flex: '0 0 10%',
+                  minWidth: 36,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.25,
+                }}
+              >
+                <Tooltip title="Vista previa">
+                  <span style={{ display: 'flex' }}>
+                    <IconButton
+                      aria-label={`Ver vista previa de ${file.name}`}
+                      color="success"
+                      onClick={() => setPreviewFile(file)}
+                      disabled={locked}
+                      size="small"
+                      sx={{ p: '2px' }}
+                    >
+                      <VisibilityOutlinedIcon />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title="Reemplazar archivo">
+                  <span style={{ display: 'flex' }}>
+                    <IconButton
+                      aria-label="Reemplazar archivo"
+                      color="primary"
+                      onClick={openPicker}
+                      disabled={locked}
+                      size="small"
+                      sx={{ p: '2px' }}
+                    >
+                      <SwapHorizRoundedIcon />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title="Eliminar archivo">
+                  <span style={{ display: 'flex' }}>
+                    <IconButton
+                      aria-label="Eliminar archivo"
+                      color="error"
+                      onClick={handleRemove}
+                      disabled={locked}
+                      size="small"
+                      sx={{ p: '2px' }}
+                    >
+                      <DeleteOutlineRoundedIcon />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              </Box>
+            </>
+          ) : (
+            <>
+              <CloudUploadOutlinedIcon sx={{ fontSize: 36, color: 'primary.main' }} aria-hidden />
+              <Typography variant="subtitle2">
+                Arrastra tu documento aquí o{' '}
+                <Box component="span" sx={{ color: 'primary.main', textDecoration: 'underline' }}>
+                  selecciónalo
+                </Box>
+              </Typography>
+              <Typography id={hintId} variant="caption" color="text.secondary">
+                PDF, DOCX o TXT · máximo {maxSizeMB} MB
+              </Typography>
+            </>
+          )}
+        </Box>
 
         <LocalFilePreviewDialog open={previewOpen} file={file} onClose={() => setPreviewFile(null)} />
 
