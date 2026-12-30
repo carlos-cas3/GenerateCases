@@ -9,6 +9,7 @@ export function toExecutionRecord(generation: Generation): ExecutionRecord {
         uploadedAt: String(generation.createdAt),
         completedAt: generation.completedAt ?? null,
         startedAt: generation.startedAt ?? null,
+        cancelledAt: generation.cancelledAt ?? null,
         status: generation.status,
         huCount: generation.summary?.userStoriesCount ?? null,
         rfCount: generation.summary?.requirementsCount ?? null,

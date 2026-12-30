@@ -1,3 +1,4 @@
+import { isActiveStatus } from "@/features/generation";
 import { getMatchRank, MATCH_RANK, normalize } from "@/shared/utils/textSearch";
 import type { ExecutionRecord, HistoryFilters, SortState } from "../types";
 import { durationMs } from "./duration";
@@ -45,7 +46,8 @@ const toTime = (iso: string | null) =>
 
 /**
  * Con búsqueda activa, la relevancia es el criterio principal; el orden elegido en la tabla
- * ordena dentro de cada nivel. Sin búsqueda, solo aplica el orden elegido.
+ * ordena dentro de cada nivel. Sin búsqueda, solo aplica el orden elegido. Las generaciones en
+ * curso van siempre delante, con ese mismo orden entre ellas.
  */
 
 export function sortRecords(
@@ -66,7 +68,7 @@ export function sortRecords(
             ]),
         )
         : null;
-    return [...records].sort((a, b) => {
+    const sorted = [...records].sort((a, b) => {
         const byRelevance = ranks
             ? (ranks.get(a.id) ?? MATCH_RANK.partial) -
             (ranks.get(b.id) ?? MATCH_RANK.partial)
@@ -118,6 +120,10 @@ export function sortRecords(
             a.id.localeCompare(b.id)
         );
     });
+    return [
+        ...sorted.filter((r) => isActiveStatus(r.status)),
+        ...sorted.filter((r) => !isActiveStatus(r.status)),
+    ];
 }
 
 export function paginate<T>(items: T[], page: number, pageSize: number): T[] {

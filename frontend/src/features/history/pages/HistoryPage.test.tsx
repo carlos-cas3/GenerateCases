@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 import type { RemoveOutcome } from '../hooks/useExecutions'
 import type { ExecutionRecord, HistoryFilters, SortState } from '../types'
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     useExecutions: vi.fn(),
     useHistoryQuery: vi.fn(),
     useDownloadExecutions: vi.fn(),
+    cancelGeneration: vi.fn(),
 }))
 
 vi.mock('../hooks/useExecutions', () => ({
@@ -21,6 +22,7 @@ vi.mock('../hooks/useDownloadExecutions', () => ({
     useDownloadExecutions: mocks.useDownloadExecutions,
 }))
 
+import { generationService } from '@/features/generation'
 import { HistoryPage } from './HistoryPage'
 
 const record = (overrides: Partial<ExecutionRecord> & { id: string }): ExecutionRecord => ({
@@ -28,6 +30,7 @@ const record = (overrides: Partial<ExecutionRecord> & { id: string }): Execution
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
     startedAt: null,
+    cancelledAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -50,6 +53,7 @@ const makeExecutions = (records: ExecutionRecord[]) => ({
     records,
     total: records.length,
     isLoading: false,
+    isFetching: false,
     error: undefined as string | undefined,
     reload: vi.fn(),
     remove: vi.fn(
@@ -463,5 +467,142 @@ describe('HistoryPage: seleccionar, descargar y eliminar todo', () => {
         expect(
             await screen.findByText('La generación sigue en curso y no se puede eliminar.'),
         ).toBeInTheDocument()
+    })
+})
+
+describe('HistoryPage: actualizar', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+    const bar = () => screen.queryByRole('progressbar', { name: 'Actualizando generaciones' })
+
+    it('recarga una vez, anima 400 ms como mínimo y conserva la selección', () => {
+        const { executions } = setup()
+        render(<HistoryPage />)
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' }))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+        expect(executions.reload).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled()
+        expect(bar()).toBeInTheDocument()
+
+        act(() => void vi.advanceTimersByTime(399))
+        expect(bar()).toBeInTheDocument()
+        act(() => void vi.advanceTimersByTime(1))
+        expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
+        expect(bar()).not.toBeInTheDocument()
+        expect(executions.reload).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' })).toBeChecked()
+    })
+})
+
+describe('HistoryPage: generaciones en curso', () => {
+    const active = record({ id: 'x', documentName: 'activa.pdf', status: 'in_progress' })
+    const CANCEL = 'Cancelar la generación de activa.pdf (con clustering)'
+    const cancelGeneration = vi.spyOn(generationService, 'cancelGeneration')
+
+    beforeEach(() => {
+        cancelGeneration.mockReset()
+    })
+
+    const openCancel = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole('button', { name: CANCEL }))
+        return screen.findByRole('dialog', { name: '¿Cancelar esta generación?' })
+    }
+
+    it('confirma la cancelación con el nombre del documento, avisa y recarga', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup({ records: [active, r1] })
+        cancelGeneration.mockResolvedValue({} as Awaited<ReturnType<typeof generationService.cancelGeneration>>)
+        render(<HistoryPage />)
+
+        let dialog = await openCancel(user)
+        expect(within(dialog).getByText('activa.pdf')).toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Volver' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(cancelGeneration).not.toHaveBeenCalled()
+
+        dialog = await openCancel(user)
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        expect(
+            await screen.findByText(
+                'Cancelación solicitada. La generación se detendrá al terminar la etapa o llamada en curso.',
+            ),
+        ).toBeInTheDocument()
+        expect(cancelGeneration).toHaveBeenCalledWith('x')
+        expect(executions.reload).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        // La recarga tras cancelar no es manual: no anima.
+        expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
+    })
+
+    it.each([
+        [409, 'GENERATION_NOT_ACTIVE'],
+        [404, 'GENERATION_NOT_FOUND'],
+    ])('si ya no está en curso (%i %s) avisa y recarga', async (status, code) => {
+        const user = userEvent.setup()
+        const { executions } = setup({ records: [active] })
+        cancelGeneration.mockRejectedValue(new ApiError(status, code, 'x'))
+        render(<HistoryPage />)
+
+        const dialog = await openCancel(user)
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        const notice = await screen.findByText('La generación ya no está en curso.')
+        expect(notice.closest('.MuiAlert-root')).toHaveClass('MuiAlert-colorWarning')
+        expect(executions.reload).toHaveBeenCalledTimes(1)
+    })
+
+    it('si la cancelación falla, el diálogo queda con el error y no recarga', async () => {
+        const user = userEvent.setup()
+        const { executions } = setup({ records: [active] })
+        cancelGeneration.mockRejectedValue(new ApiError(500, 'INTERNAL', 'x'))
+        render(<HistoryPage />)
+
+        const dialog = await openCancel(user)
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar generación' }))
+        expect(await within(dialog).findByText('No se pudo cancelar. Inténtalo nuevamente.')).toBeInTheDocument()
+        expect(executions.reload).not.toHaveBeenCalled()
+    })
+
+    const selectAll = () =>
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar todas las generaciones' }))
+
+    it.each([
+        [[active, r1, r2], [r1, r2], 'Eliminar (2)', '2 generaciones eliminadas. 1 en curso no se eliminó.'],
+        [
+            [active, { ...active, id: 'z' }, r1],
+            [r1],
+            'Eliminar',
+            'Generación eliminada. 2 en curso no se eliminaron.',
+        ],
+    ])('«Eliminar todo» omite las activas e informa cuántas (%#)', async (records, deleted, confirm, message) => {
+        const user = userEvent.setup()
+        const { executions } = setup({ records })
+        render(<HistoryPage />)
+
+        selectAll()
+        await user.click(screen.getByRole('button', { name: `Eliminar todo (${records.length})` }))
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm }))
+        expect(await screen.findByText(message)).toBeInTheDocument()
+        expect(executions.remove).toHaveBeenCalledWith(deleted)
+    })
+
+    it('«Eliminar todo» queda deshabilitado si todas las seleccionadas están en curso', () => {
+        setup({ records: [active, { ...active, id: 'z' }] })
+        render(<HistoryPage />)
+        selectAll()
+        expect(screen.getByRole('button', { name: 'Eliminar todo (2)' })).toBeDisabled()
+    })
+
+    it('el filtro «Estado» no ofrece «En espera»', async () => {
+        const user = userEvent.setup()
+        setup()
+        render(<HistoryPage />)
+        await user.click(screen.getByRole('combobox', { name: 'Estado' }))
+        expect(await screen.findByRole('option', { name: 'En ejecución' })).toBeInTheDocument()
+        expect(screen.queryByRole('option', { name: 'En espera' })).not.toBeInTheDocument()
     })
 })

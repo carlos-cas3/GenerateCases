@@ -2,18 +2,22 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
+import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import { formatDuration } from "@/features/generation";
+import { formatDuration, isActiveStatus } from "@/features/generation";
 import { BaseCard } from "@/shared/components/BaseCard";
 import { BulkActions } from "@/shared/components/BulkActions";
 import { DataTable } from "@/shared/components/DataTable";
 import type { DataTableColumn } from "@/shared/components/DataTable";
+import { RefreshButton } from "@/shared/components/RefreshButton";
 import { RowActionButton } from "@/shared/components/RowActionButton";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { formatDateTime } from "@/shared/utils/formatDateTime";
@@ -54,6 +58,10 @@ export interface ExecutionHistoryTableCardProps {
     onView: (record: ExecutionRecord) => void;
     /** Pide confirmar la eliminación de las ejecuciones indicadas (la fila o toda la selección). */
     onDeleteRequest: (targets: ExecutionRecord[]) => void;
+    /** «Eliminar todo»: la página omite las generaciones en curso y elimina las demás. */
+    onDeleteAll: () => void;
+    /** Pide confirmar la cancelación de una generación en curso. */
+    onCancelRequest: (record: ExecutionRecord) => void;
     /** Pide descargar los resultados de las ejecuciones indicadas (la fila o toda la selección). */
     onDownloadRequest: (targets: ExecutionRecord[]) => void;
     /** Hay una descarga en curso o en espera: los iconos de descarga se bloquean. */
@@ -62,9 +70,35 @@ export interface ExecutionHistoryTableCardProps {
     isDeleting?: boolean;
 
     isLoading?: boolean;
+    /** Hay una consulta en curso (primera carga, «Actualizar» o recarga tras cancelar). */
+    isFetching: boolean;
+    /** Recarga pedida con «Actualizar»: anima la tarjeta sin quitar las filas. */
+    isRefreshing: boolean;
+    onRefresh: () => void;
     errorMessage?: string;
     onRetry?: () => void;
     sx?: SxProps<Theme>;
+}
+
+/** Ver resultados y cancelar son de a una generación: se bloquean con 2 o más seleccionadas. */
+const SINGLE_ONLY_REASON = "Disponible solo con una generación a la vez";
+
+/** Se pidió cancelar y el pipeline aún no cierra. */
+const isCancelling = ({ status, cancelledAt }: ExecutionRecord) => isActiveStatus(status) && cancelledAt !== null;
+
+/** Por qué no se puede eliminar el conjunto: incluye generaciones aún activas (también «Cancelando…»). */
+function deleteBlockedReason(targets: ExecutionRecord[]): string | undefined {
+    if (!targets.some(({ status }) => isActiveStatus(status))) return undefined;
+    return targets.length > 1
+        ? "Incluye generaciones en curso"
+        : "Solo disponible cuando la generación ha terminado";
+}
+
+/** «Eliminar todo» omite las generaciones en curso: lo explica antes de pulsar. */
+function skippedActiveHint(finished: number, active: number): string {
+    const deleted = finished === 1 ? "Se eliminará la terminada" : `Se eliminarán las ${finished} terminadas`;
+    const skipped = active === 1 ? "se omitirá la que está en curso" : `se omitirán las ${active} en curso`;
+    return `${deleted}; ${skipped}`;
 }
 
 const count = (value: number | null) => value ?? "—";
@@ -88,7 +122,8 @@ const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
         key: "document",
         header: "Documento",
         sortKey: "documentName",
-        cellSx: { minWidth: 240, maxWidth: 320 },
+        // Mínimo ajustado para que la tabla, con sus cuatro acciones, quepa a 1280 px sin scroll.
+        cellSx: { minWidth: 208, maxWidth: 320 },
         cell: (record) => <TruncatedFileName name={record.documentName} />,
     },
     {
@@ -115,7 +150,16 @@ const COLUMNS: DataTableColumn<ExecutionRecord, SortKey>[] = [
     {
         key: "status",
         header: "Estado",
-        cell: (record) => <StatusChip status={record.status} />,
+        cell: (record) => (
+            <>
+                <StatusChip status={record.status} />
+                {isCancelling(record) && (
+                    <Typography variant="caption" component="p" color="text.secondary" sx={{ m: 0, mt: 0.5 }}>
+                        Cancelando…
+                    </Typography>
+                )}
+            </>
+        ),
     },
     {
         key: "hu",
@@ -163,6 +207,41 @@ const clusteringLabel = (record: ExecutionRecord) => `${record.clustering ? "con
 /** Nombre accesible único: dos filas pueden tener el mismo documento (con y sin clustering). */
 const getRowLabel = (record: ExecutionRecord) => `${record.documentName} (${clusteringLabel(record)})`;
 
+/** «Cancelar»: siempre visible; activa solo en curso, sin cancelación pedida y sin varias filas marcadas. */
+function CancelAction({
+    record,
+    multiSelection,
+    onCancel,
+}: {
+    record: ExecutionRecord;
+    multiSelection: boolean;
+    onCancel: () => void;
+}) {
+    const cancelling = isCancelling(record);
+    let disabledReason: string | undefined;
+    if (cancelling) disabledReason = "Cancelando…";
+    else if (multiSelection) disabledReason = SINGLE_ONLY_REASON;
+    else if (!isActiveStatus(record.status))
+        disabledReason = "Solo disponible mientras la generación está en curso";
+    return (
+        <RowActionButton
+            label="Cancelar generación"
+            ariaLabel={`${cancelling ? "Cancelando" : "Cancelar"} la generación de ${getRowLabel(record)}`}
+            icon={
+                cancelling ? (
+                    <CircularProgress size={16} color="inherit" sx={{ m: "2px" }} />
+                ) : (
+                    <CloseRoundedIcon fontSize="small" />
+                )
+            }
+            color="error"
+            disabled={disabledReason !== undefined}
+            disabledReason={disabledReason}
+            onClick={onCancel}
+        />
+    );
+}
+
 export function ExecutionHistoryTableCard({
     rows,
     totalCount,
@@ -183,17 +262,22 @@ export function ExecutionHistoryTableCard({
     onClearSelection,
     onView,
     onDeleteRequest,
+    onDeleteAll,
+    onCancelRequest,
     onDownloadRequest,
     isDownloadBusy = false,
     isDeleting = false,
     isLoading = false,
+    isFetching,
+    isRefreshing,
+    onRefresh,
     errorMessage,
     onRetry,
     sx,
 }: ExecutionHistoryTableCardProps) {
-    // Ver resultados es de a una ejecución: se bloquea (y queda gris) con 2 o más seleccionadas.
     const multiSelection = isMultiSelection(selected);
-    const singleOnlyReason = "Disponible solo con una generación a la vez";
+    const activeCount = selected.filter(({ status }) => isActiveStatus(status)).length;
+    const finishedCount = selected.length - activeCount;
 
     // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
     const targets = isLoading || errorMessage ? [] : targetRows;
@@ -205,6 +289,7 @@ export function ExecutionHistoryTableCard({
         const actionTargets = getActionTargets(record, selected);
         const isBatch = actionTargets.length > 1;
         const rowLabel = getRowLabel(record);
+        const deleteBlocked = deleteBlockedReason(actionTargets);
         return (
             <>
                 <RowActionButton
@@ -213,7 +298,7 @@ export function ExecutionHistoryTableCard({
                     icon={<VisibilityOutlinedIcon fontSize="small" />}
                     color="success"
                     disabled={multiSelection}
-                    disabledReason={singleOnlyReason}
+                    disabledReason={SINGLE_ONLY_REASON}
                     onClick={() => onView(record)}
                 />
                 <RowActionButton
@@ -229,6 +314,11 @@ export function ExecutionHistoryTableCard({
                     disabledReason="Espera unos segundos para volver a descargar"
                     onClick={() => onDownloadRequest(actionTargets)}
                 />
+                <CancelAction
+                    record={record}
+                    multiSelection={multiSelection}
+                    onCancel={() => onCancelRequest(record)}
+                />
                 <RowActionButton
                     label={isBatch ? `Eliminar ${actionTargets.length} seleccionadas` : "Eliminar"}
                     ariaLabel={
@@ -238,6 +328,8 @@ export function ExecutionHistoryTableCard({
                     }
                     icon={<DeleteOutlineRoundedIcon fontSize="small" />}
                     color="error"
+                    disabled={deleteBlocked !== undefined}
+                    disabledReason={deleteBlocked}
                     onClick={() => onDeleteRequest(actionTargets)}
                 />
             </>
@@ -278,14 +370,25 @@ export function ExecutionHistoryTableCard({
                     selectedCount={selected.length}
                     onClearSelection={onClearSelection}
                     onDownloadAll={() => onDownloadRequest(selected)}
-                    onDeleteAll={() => onDeleteRequest(selected)}
+                    onDeleteAll={onDeleteAll}
                     isDownloading={isDownloadBusy}
                     isDeleting={isDeleting}
-                />
+                    deleteBlockedReason={finishedCount === 0 ? "Todas las generaciones están en curso" : undefined}
+                    deleteHint={activeCount > 0 ? skippedActiveHint(finishedCount, activeCount) : undefined}
+                >
+                    <RefreshButton isFetching={isFetching} isRefreshing={isRefreshing} onRefresh={onRefresh} />
+                </BulkActions>
             }
             sx={sx}
             contentSx={{ gap: 1 }}
         >
+            {/* Alto reservado: la barra aparece y desaparece sin mover la tabla. */}
+            <Box sx={{ height: 3 }}>
+                {isRefreshing && (
+                    <LinearProgress aria-label="Actualizando generaciones" sx={{ height: 3, borderRadius: 2 }} />
+                )}
+            </Box>
+
             {errorMessage ? (
                 <Alert
                     severity="error"
@@ -315,7 +418,12 @@ export function ExecutionHistoryTableCard({
 
                     <DataTable
                         ariaLabel="Generaciones"
+                        ariaBusy={isLoading || isRefreshing}
                         minWidth={960}
+                        containerSx={{
+                            transition: "opacity .15s",
+                            ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
+                        }}
                         rows={rows}
                         columns={COLUMNS}
                         isLoading={isLoading}

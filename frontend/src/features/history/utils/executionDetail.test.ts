@@ -31,4 +31,10 @@ describe('toExecutionRecord', () => {
         expect(record.startedAt).toBeNull()
         expect(record.completedAt).toBeNull()
     })
+
+    it('mapea la cancelación pedida y deja null si la generación no la trae', () => {
+        const cancelledAt = '2026-01-01T10:00:03Z'
+        expect(toExecutionRecord({ ...generation, cancelledAt }).cancelledAt).toBe(cancelledAt)
+        expect(toExecutionRecord(generation).cancelledAt).toBeNull()
+    })
 })

@@ -13,6 +13,7 @@ const rec = (partial: Partial<ExecutionRecord> & { id: string }): ExecutionRecor
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
     startedAt: null,
+    cancelledAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -173,5 +174,54 @@ describe('sortRecords', () => {
             ),
         ).toEqual(['a', 'c', 'b'])
         expect(MATCH_RANK.partial).toBe(1)
+    })
+
+    describe('generaciones en curso', () => {
+        const mixed = [
+            rec({ id: 'vieja', documentName: 'c.pdf', completedAt: '2026-01-01T00:00:00Z' }),
+            rec({ id: 'ejecucion', documentName: 'd.pdf', status: 'in_progress', uploadedAt: '2026-01-05T00:00:00Z' }),
+            rec({ id: 'fallida', documentName: 'a.pdf', status: 'failed' }),
+            rec({ id: 'espera', documentName: 'b.pdf', status: 'pending', uploadedAt: '2026-01-06T00:00:00Z' }),
+            rec({ id: 'nueva', documentName: 'e.pdf', completedAt: '2026-01-03T00:00:00Z' }),
+        ]
+        const ids = (...args: Parameters<typeof sortRecords>) => sortRecords(...args).map((r) => r.id)
+
+        it('van primero en ambos sentidos y el resto conserva su orden, con los nulos al final', () => {
+            expect(ids(mixed, { key: 'completedAt', direction: 'desc' })).toEqual(
+                ['espera', 'ejecucion', 'nueva', 'vieja', 'fallida'],
+            )
+            expect(ids(mixed, { key: 'completedAt', direction: 'asc' })).toEqual(
+                ['espera', 'ejecucion', 'vieja', 'nueva', 'fallida'],
+            )
+        })
+
+        it('el orden elegido también ordena entre ellas', () => {
+            expect(ids(mixed, { key: 'documentName', direction: 'asc' })).toEqual(
+                ['espera', 'ejecucion', 'fallida', 'vieja', 'nueva'],
+            )
+            expect(ids(mixed, { key: 'documentName', direction: 'desc' })).toEqual(
+                ['ejecucion', 'espera', 'nueva', 'vieja', 'fallida'],
+            )
+        })
+
+        it('con búsqueda la relevancia ordena dentro de cada grupo', () => {
+            const found = [
+                rec({ id: 'exacta', documentName: 'alfa.pdf' }),
+                rec({ id: 'activa-parcial', documentName: 'el alfa.pdf', status: 'in_progress' }),
+                rec({ id: 'parcial', documentName: 'un alfa.pdf' }),
+                rec({ id: 'activa-exacta', documentName: 'alfa.pdf', status: 'pending' }),
+            ]
+            expect(ids(found, { key: 'documentName', direction: 'desc' }, 'alfa')).toEqual(
+                ['activa-exacta', 'activa-parcial', 'exacta', 'parcial'],
+            )
+        })
+
+        it('quedan en la primera página aunque haya 5 o más terminadas', () => {
+            const finished = Array.from({ length: 6 }, (_, i) =>
+                rec({ id: `t${i}`, completedAt: `2026-01-0${i + 1}T00:00:00Z` }),
+            )
+            const sorted = sortRecords([...finished, mixed[1]], { key: 'completedAt', direction: 'desc' })
+            expect(paginate(sorted, 0, 5).map((r) => r.id)).toEqual(['ejecucion', 't5', 't4', 't3', 't2'])
+        })
     })
 })

@@ -4,8 +4,11 @@ import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Snackbar from "@mui/material/Snackbar";
 import Typography from "@mui/material/Typography";
+import { ConfirmCancelGenerationDialog, isActiveStatus } from "@/features/generation";
+import type { CancelOutcome } from "@/features/generation";
 import { isApiError } from "@/shared/api";
 import { useIdSelection } from "@/shared/hooks/useIdSelection";
+import { useManualRefresh } from "@/shared/hooks/useManualRefresh";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
 import { ExecutionFiltersCard } from "../components/ExecutionFiltersCard";
 import { ExecutionHistoryTableCard } from "../components/ExecutionHistoryTableCard";
@@ -38,14 +41,21 @@ function deleteErrorMessage(attempted: number, failures: RemoveFailure[]): strin
     return `Se eliminaron ${attempted - failures.length} de ${attempted}. ${failed}: ${details}.`;
 }
 
+/** Aviso de «Eliminar todo» cuando dejó fuera generaciones en curso. */
+function skippedActiveMessage(deletedCount: number, skipped: number): string {
+    const deleted = deletedCount === 1 ? "Generación eliminada." : `${deletedCount} generaciones eliminadas.`;
+    return `${deleted} ${skipped} en curso no se ${skipped === 1 ? "eliminó" : "eliminaron"}.`;
+}
+
 export interface HistoryPageProps {
     /** La página no sabe adónde se navega: eso lo decide quien compone las features (app/routes). */
     onView?: (record: ExecutionRecord) => void;
 }
 
-/** Orquesta header, filtros, tabla y modal de eliminación. */
+/** Orquesta header, filtros, tabla y los modales de descarga, cancelación y eliminación. */
 export function HistoryPage({ onView }: HistoryPageProps) {
-    const { records, total, isLoading, error, reload, remove } = useExecutions();
+    const { records, total, isLoading, isFetching, error, reload, remove } = useExecutions();
+    const { refresh, isRefreshing } = useManualRefresh(isFetching, reload);
     const query = useHistoryQuery(records);
 
     // Se guardan ids y se derivan los registros: si se elimina o actualiza uno, la selección no queda obsoleta.
@@ -62,6 +72,12 @@ export function HistoryPage({ onView }: HistoryPageProps) {
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string>();
+    /** Generaciones en curso que «Eliminar todo» dejó fuera (se informa al terminar). */
+    const [skippedActive, setSkippedActive] = useState(0);
+
+    // El destino se conserva al cerrar el diálogo para no vaciar su animación de salida.
+    const [cancelTarget, setCancelTarget] = useState<ExecutionRecord | null>(null);
+    const [cancelOpen, setCancelOpen] = useState(false);
 
     // ---- Descarga (reutiliza la misma selección múltiple que eliminar) ----
     const downloads = useDownloadExecutions();
@@ -69,17 +85,23 @@ export function HistoryPage({ onView }: HistoryPageProps) {
         [],
     );
     const [downloadOpen, setDownloadOpen] = useState(false);
-    const [notice, setNotice] = useState<string | null>(null);
+    const [notice, setNotice] = useState<CancelOutcome | null>(null);
 
     const requestDownload = (targets: ExecutionRecord[]) => {
         setDownloadTargets(targets);
         setDownloadOpen(true);
     };
 
-    const requestDelete = (targets: ExecutionRecord[]) => {
+    const requestDelete = (targets: ExecutionRecord[], skipped = 0) => {
         setDeleteTargets(targets);
+        setSkippedActive(skipped);
         setDeleteError(undefined);
         setDeleteOpen(true);
+    };
+
+    const requestDeleteAll = () => {
+        const finished = selection.selected.filter(({ status }) => !isActiveStatus(status));
+        requestDelete(finished, selection.selected.length - finished.length);
     };
 
     const confirmDelete = async () => {
@@ -90,6 +112,11 @@ export function HistoryPage({ onView }: HistoryPageProps) {
             selection.toggleMany(deletedIds, false);
             if (failures.length === 0) {
                 setDeleteOpen(false);
+                if (skippedActive > 0)
+                    setNotice({
+                        severity: "success",
+                        message: skippedActiveMessage(deletedIds.length, skippedActive),
+                    });
                 return;
             }
             // Quedan solo las fallidas: el diálogo sigue abierto para reintentar.
@@ -161,11 +188,19 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     onClearSelection={selection.clear}
                     // «Ver resultados» lo conecta quien compone la página (ver app/HistoryRoute.tsx).
                     onView={(record) => onView?.(record)}
-                    onDeleteRequest={requestDelete}
+                    onDeleteRequest={(targets) => requestDelete(targets)}
+                    onDeleteAll={requestDeleteAll}
+                    onCancelRequest={(record) => {
+                        setCancelTarget(record);
+                        setCancelOpen(true);
+                    }}
                     onDownloadRequest={requestDownload}
                     isDownloadBusy={downloads.isBusy}
                     isDeleting={isDeleting}
                     isLoading={isLoading}
+                    isFetching={isFetching}
+                    isRefreshing={isRefreshing}
+                    onRefresh={refresh}
                     errorMessage={error}
                     onRetry={reload}
                 />
@@ -180,6 +215,18 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                 onConfirm={confirmDelete}
             />
 
+            <ConfirmCancelGenerationDialog
+                open={cancelOpen}
+                generation={cancelTarget}
+                onClose={() => setCancelOpen(false)}
+                onSettled={(outcome) => {
+                    setCancelOpen(false);
+                    setNotice(outcome);
+                    // La lista no sondea: «Cancelando…» pasa a «Cancelada» al actualizar o volver a entrar.
+                    reload();
+                }}
+            />
+
             <ResultsDownloadDialog
                 open={downloadOpen}
                 items={downloadTargets}
@@ -188,7 +235,7 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                 onClose={() => setDownloadOpen(false)}
                 onDownloaded={(fileName) => {
                     setDownloadOpen(false);
-                    setNotice(`Descarga iniciada: ${fileName}`);
+                    setNotice({ severity: "success", message: `Descarga iniciada: ${fileName}` });
                 }}
             />
 
@@ -202,11 +249,11 @@ export function HistoryPage({ onView }: HistoryPageProps) {
                     anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
                 >
                     <Alert
-                        severity="success"
+                        severity={notice.severity}
                         variant="filled"
                         onClose={() => setNotice(null)}
                     >
-                        {notice}
+                        {notice.message}
                     </Alert>
                 </Snackbar>
             )}

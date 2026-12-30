@@ -11,6 +11,7 @@ const record = (overrides: Partial<ExecutionRecord> & { id: string }): Execution
     uploadedAt: '2026-01-01T00:00:00Z',
     completedAt: null,
     startedAt: null,
+    cancelledAt: null,
     status: 'completed',
     huCount: null,
     rfCount: null,
@@ -41,7 +42,12 @@ const makeProps = (
     onClearSelection: vi.fn(),
     onView: vi.fn(),
     onDeleteRequest: vi.fn(),
+    onDeleteAll: vi.fn(),
+    onCancelRequest: vi.fn(),
     onDownloadRequest: vi.fn(),
+    isFetching: false,
+    isRefreshing: false,
+    onRefresh: vi.fn(),
     ...overrides,
 })
 
@@ -392,7 +398,7 @@ describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', ()
         await user.click(screen.getByRole('button', { name: 'Descargar todo (3)' }))
         expect(props.onDownloadRequest).toHaveBeenCalledWith([r1, r2, r3])
         await user.click(screen.getByRole('button', { name: 'Eliminar todo (3)' }))
-        expect(props.onDeleteRequest).toHaveBeenCalledWith([r1, r2, r3])
+        expect(props.onDeleteAll).toHaveBeenCalledTimes(1)
     })
 
     it('sin selección no muestra controles de lote', () => {
@@ -424,5 +430,139 @@ describe('ExecutionHistoryTableCard: seleccionar, descargar y eliminar todo', ()
         expect(await screen.findByText('Hay una descarga en curso')).toBeInTheDocument()
         await user.hover(remove.parentElement as HTMLElement)
         expect(await screen.findByText('Hay una eliminación en curso')).toBeInTheDocument()
+    })
+})
+
+describe('ExecutionHistoryTableCard: generaciones en curso', () => {
+    const active = record({ id: 'x', documentName: 'activa.pdf', status: 'in_progress' })
+    const cancelling = record({
+        id: 'y',
+        documentName: 'cancelando.pdf',
+        status: 'in_progress',
+        cancelledAt: '2026-01-01T00:01:00Z',
+    })
+    const button = (name: string | RegExp) => screen.getByRole('button', { name })
+    const expectReason = async (user: ReturnType<typeof userEvent.setup>, target: HTMLElement, reason: string) => {
+        expect(target).toBeDisabled()
+        await user.hover(target.parentElement as HTMLElement)
+        expect(await screen.findByRole('tooltip', { name: reason })).toBeInTheDocument()
+        await user.unhover(target.parentElement as HTMLElement)
+    }
+
+    it('una activa se puede ver y cancelar, pero no eliminar', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [active], totalCount: 1 })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        expect(button(/^Ver resultados de activa\.pdf/)).toBeEnabled()
+        await user.click(button('Cancelar la generación de activa.pdf (con clustering)'))
+        expect(props.onCancelRequest).toHaveBeenCalledWith(active)
+        expect(screen.queryByText('Cancelando…')).not.toBeInTheDocument()
+        await expectReason(
+            user,
+            button('Eliminar activa.pdf (con clustering)'),
+            'Solo disponible cuando la generación ha terminado',
+        )
+    })
+
+    it('con la cancelación pedida muestra «Cancelando…» y no deja repetirla', async () => {
+        const user = userEvent.setup()
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: [cancelling], totalCount: 1 })} />)
+
+        expect(screen.getByText('En ejecución')).toBeInTheDocument()
+        expect(screen.getByText('Cancelando…')).toBeInTheDocument()
+        await expectReason(user, button('Cancelando la generación de cancelando.pdf (con clustering)'), 'Cancelando…')
+        expect(button('Eliminar cancelando.pdf (con clustering)')).toBeDisabled()
+    })
+
+    it('una terminada no se puede cancelar, aunque conserve la marca de cancelación', async () => {
+        const user = userEvent.setup()
+        const cancelled = record({ ...cancelling, status: 'cancelled' })
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: [cancelled], totalCount: 1 })} />)
+
+        expect(screen.queryByText('Cancelando…')).not.toBeInTheDocument()
+        await expectReason(
+            user,
+            button('Cancelar la generación de cancelando.pdf (con clustering)'),
+            'Solo disponible mientras la generación está en curso',
+        )
+        expect(button('Eliminar cancelando.pdf (con clustering)')).toBeEnabled()
+    })
+
+    it('con varias marcadas bloquea ver y cancelar, y eliminar si incluye activas', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [active, r1, r2], totalCount: 3, selected: [active, r1] })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        expect(button(/^Ver resultados de activa\.pdf/)).toBeDisabled()
+        await expectReason(
+            user,
+            button('Cancelar la generación de activa.pdf (con clustering)'),
+            'Disponible solo con una generación a la vez',
+        )
+        const group = screen.getByRole('group', { name: 'Acciones de uno.pdf (con clustering)' })
+        await expectReason(
+            user,
+            within(group).getByRole('button', { name: 'Eliminar las 2 generaciones seleccionadas' }),
+            'Incluye generaciones en curso',
+        )
+        expect(button('Eliminar dos.pdf (sin clustering)')).toBeEnabled()
+    })
+
+    it.each([
+        [[active, r1], 'Se eliminará la terminada; se omitirá la que está en curso'],
+        [[active, cancelling, r1, r2], 'Se eliminarán las 2 terminadas; se omitirán las 2 en curso'],
+    ])('«Eliminar todo» explica qué omite (%#)', async (selected, hint) => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: selected, totalCount: selected.length, selected })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        const remove = button(`Eliminar todo (${selected.length})`)
+        await user.hover(remove)
+        expect(await screen.findByRole('tooltip', { name: hint })).toBeInTheDocument()
+        await user.click(remove)
+        expect(props.onDeleteAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('«Eliminar todo» se deshabilita si todas las marcadas están en curso', async () => {
+        const user = userEvent.setup()
+        const selected = [active, cancelling]
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: selected, totalCount: 2, selected })} />)
+        await expectReason(user, button('Eliminar todo (2)'), 'Todas las generaciones están en curso')
+    })
+})
+
+describe('ExecutionHistoryTableCard: «Actualizar»', () => {
+    const bar = () => screen.queryByRole('progressbar', { name: 'Actualizando generaciones' })
+    const table = () => screen.getByRole('table', { name: 'Generaciones' })
+
+    it('pide la recarga y es el último control de la cabecera, también con selección', async () => {
+        const user = userEvent.setup()
+        const props = makeProps({ rows: [r1, r2], totalCount: 2, selected: [r1, r2] })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        const refresh = screen.getByRole('button', { name: 'Actualizar' })
+        expect(refresh.parentElement?.lastElementChild).toBe(refresh)
+        await user.click(refresh)
+        expect(props.onRefresh).toHaveBeenCalledTimes(1)
+        expect(bar()).not.toBeInTheDocument()
+        expect(table()).toHaveAttribute('aria-busy', 'false')
+    })
+
+    it('mientras actualiza se deshabilita, muestra la barra y conserva las filas atenuadas', () => {
+        const props = makeProps({ rows: [r1], totalCount: 1, isFetching: true, isRefreshing: true })
+        render(<ExecutionHistoryTableCard {...props} />)
+
+        expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled()
+        expect(bar()).toBeInTheDocument()
+        expect(table()).toHaveAttribute('aria-busy', 'true')
+        expect(table().parentElement).toHaveStyle({ opacity: '0.6', pointerEvents: 'none' })
+        expect(screen.getByRole('checkbox', { name: 'Seleccionar uno.pdf, con clustering' })).toBeInTheDocument()
+    })
+
+    it('con otra consulta en curso se deshabilita sin barra', () => {
+        render(<ExecutionHistoryTableCard {...makeProps({ rows: [r1], totalCount: 1, isFetching: true })} />)
+        expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled()
+        expect(bar()).not.toBeInTheDocument()
     })
 })
