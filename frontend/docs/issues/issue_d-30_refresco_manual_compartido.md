@@ -1,11 +1,11 @@
 # Issue d-30 — Refresco manual compartido: `useManualRefresh` y el botón «Actualizar» en `shared/`
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_d-30`, evidencia en
-> §13).
-> **Rama:** este `.md` (junto a la actualización de d-23) vive en la rama de docs
-> `docs/d-23-d-30-refresco-compartido` (base `origin/main` `4bfa331`, 2026-12-29), empujada a
-> `origin` con una PR solo de documentación (PR #209) → `main`; se mergea antes de implementar.
-> La implementación va en una rama `issue_d-30` nueva creada desde `main` tras ese merge.
+> **Estado:** ✅ cerrado (2026-12-29): revisado y probado por el responsable y mergeado en `main`
+> con la PR #213 (`bfdab57`, 2026-12-29); evidencia en §13.2 y §13.3, cierre en §13.5.
+> **Rama:** este `.md` (junto con la actualización de d-23) entró en `main` con la PR #209
+> (`13f3d7f`, 2026-12-29). La implementación va en la rama `issue_d-30`, creada desde `main` tras
+> ese merge y mergeada en `main` con la PR #213 (`bfdab57`, 2026-12-29); la rama de este cierre
+> (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-30. **NO consume** d-23 (🔲 actualizada en esta misma rama de docs: es su
 > base compartida y ella la consume), ni d-24..d-29 (ya redactados en `main`). El siguiente
 > libre es d-31.
@@ -378,7 +378,7 @@ Sin decisiones abiertas: D-1..D-5 están fijadas en §5.4.
       sin cambios de configuración.
 - [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); rama
       `issue_d-30` empujada desde `main`; el responsable revisa y cierra ✅
-      (revisión pendiente).
+      (revisada y cerrada el 2026-12-29, ver §13.5).
 
 ## 11. Referencias
 
@@ -404,8 +404,9 @@ El siguiente número libre tras esta tanda (d-23 actualizada y d-30) es d-31.
 
 ## 13. Estado de implementación
 
-🟡 Implementado el 2026-12-29 en la rama `issue_d-30`, creada desde `origin/main` `13f3d7f` (con la
-PR #209 ya mergeada). Pendiente de la revisión del responsable.
+✅ Cerrado (2026-12-29). Implementado en la rama `issue_d-30`, creada desde `origin/main` `13f3d7f`
+(con la PR #209 ya mergeada); revisado y probado por el responsable y mergeado en `main` con la
+PR #213 (`bfdab57`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -477,3 +478,11 @@ e5a9da1 refactor(frontend): d-30, comparte useManualRefresh y el botón «Actual
 
 El commit de documentación toca solo este `.md`. Para decidir en la revisión: si se quiere conservar
 el foco tras «Actualizar» (fila 4), conviene un issue propio, porque d-23 heredará el mismo botón.
+
+### 13.5 Revisión y cierre (2026-12-29)
+
+El responsable confirmó en chat (2026-12-29) que revisó y probó d-30 en local y pasa; la
+implementación ya estaba en `main` con la PR #213 (`bfdab57`, 2026-12-29). Este cierre es documental:
+cabecera a ✅ y §13; sin cambios de código. Decisión de la revisión (fila 4 de §13.3): la pérdida de
+foco al deshabilitarse «Actualizar» se deja como está, por indicación del responsable; d-23 la hereda
+(§13.3 de d-23). Los pendientes de §12 siguen fuera de este issue.

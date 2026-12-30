@@ -1,13 +1,13 @@
 # Issue d-23 — Resultados: la generación en curso arriba como «En ejecución» y sus conteos subiendo (#97)
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-29; rama `issue_d-23`, evidencia en
-> §13).
-> **Rama:** el `.md` original se mergeó a `main` (PR #179). Esta actualización y el issue d-30 se
-> redactan en la rama de docs `docs/d-23-d-30-refresco-compartido` (base `origin/main`
-> `4bfa331`, 2026-12-29), empujada a `origin` con una PR solo de documentación (PR #209) →
-> `main`; se mergea antes de implementar. La implementación va en la rama `issue_d-23`, creada
-> desde `origin/main` `bfdab57` y **sin apilar**: F12-03 (PR #212) y d-30 (PR #213) ya estaban
-> mergeados, así que el flujo apilado de §7.3 no hizo falta (indicación del responsable).
+> **Estado:** ✅ cerrado (2026-12-29): revisado y probado por el responsable y mergeado en `main`
+> con la PR #214 (`942fe4a`, 2026-12-29); evidencia en §13.3 y §13.4, cierre en §13.5.
+> **Rama:** el `.md` original se mergeó a `main` (PR #179) y esta actualización con d-30 entró por
+> la PR #209 (`13f3d7f`, 2026-12-29). La implementación va en la rama `issue_d-23`, creada desde
+> `origin/main` `bfdab57` y **sin apilar** (F12-03, PR #212, y d-30, PR #213, ya estaban
+> mergeados; el flujo apilado de §7.3 no hizo falta, indicación del responsable); se mergeó en
+> `main` con la PR #214 (`942fe4a`, 2026-12-29). La rama de este cierre
+> (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-23. **NO consume** d-30 (🔲 redactado en esta misma rama de docs: es la base
 > compartida que este issue consume; el siguiente libre es d-31), ni d-24..d-29 (ya redactados
 > en `main`).
@@ -24,7 +24,7 @@
 > **Tipo:** frontend (Resultados: orden, refresco manual con el botón compartido, tabla,
 > filtro compartido de estados y tests); sin cambios de backend, sin contrato, sin dependencias
 > nuevas.
-> **Relacionado en GitHub:** **#97** (OPEN, «hacer que en la tabla de generaciones de la vista
+> **Relacionado en GitHub:** **#97** (CLOSED, «hacer que en la tabla de generaciones de la vista
 > Resultados tambien aparezca como en ejecución y vaya subiendo los resultados parciales»).
 > **Interpretación de #97 (actualizada 2026-12-29):** «vaya subiendo los resultados parciales»
 > se cumple **al refrescar** con el botón «Actualizar» (un GET de la lista por clic): el
@@ -673,8 +673,9 @@ El siguiente número libre tras esta tanda (d-23 actualizada y d-30) es d-31.
 
 ## 13. Estado de implementación
 
-🟡 Implementado el 2026-12-29 en la rama `issue_d-23`, creada desde `origin/main` `bfdab57` (F12-03 y
-d-30 ya mergeados). Pendiente de la revisión del responsable.
+✅ Cerrado (2026-12-29). Implementado en la rama `issue_d-23`, creada desde `origin/main` `bfdab57`
+(F12-03 y d-30 ya mergeados); revisado y probado por el responsable y mergeado en `main` con la
+PR #214 (`942fe4a`, 2026-12-29).
 
 ### 13.1 Contraste de §2 y verificación de estados (§5.6)
 
@@ -793,3 +794,15 @@ responsable.
 ```
 
 El commit de documentación toca solo este `.md`.
+
+### 13.5 Revisión y cierre (2026-12-29)
+
+El responsable confirmó en chat (2026-12-29) que revisó y probó d-23 en local y pasa; la
+implementación ya estaba en `main` con la PR #214 (`942fe4a`, 2026-12-29), que cerró la issue #97 de
+GitHub (CLOSED). También atiende la issue #206 de GitHub («Ordenar la tabla de la vista de
+'Resultados'»: «Hacer aparecer los más recientes primeros»), que se cierra con la PR #211
+(`Closes #206`): las filas activas quedan arriba y el resto sigue por «Fecha de término» descendente,
+por lo que una generación recién lanzada ya no cae al final de la tabla. Este cierre es documental:
+cabecera a ✅ y §13; sin cambios de código. Límites que
+no bloquean: la pérdida de foco al deshabilitarse «Actualizar» se deja como está, por indicación del
+responsable (§13.3, heredada de d-30 §13.3); los pendientes de §12 siguen fuera de este issue.

@@ -1,18 +1,16 @@
 # Issue d-26 — Nueva generación: quitar el aviso superior de «generación en curso»
 
-> **Estado:** 🟡 implementado en la rama `issue_d-26` (2026-12-28; pendiente de revisión del responsable).
-> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
-> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
-> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-26` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-27, d-28 y
-> d-29.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); implementación mergeada en `main` con la PR #197 (`0169738`); evidencia y cierre en §13.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #186 (`1a28a60`, 2026-12-28) trajo
+> los issues d-24 a d-29 y la PR #197 (`0169738`, 2026-12-29) la implementación de d-26; la rama de
+> este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-26. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-27, d-28 ni d-29
 > (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-26.
 > **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (`GenerationPage`
 > sin el `Alert`; prop opcional `submitDisabledReason` en `DocumentUploadCard`; tests); sin
 > backend, sin contrato, sin dependencias nuevas
-> **Relacionado en GitHub:** **#182** (OPEN, «Vista Nueva generación aviso parte superior»):
+> **Relacionado en GitHub:** **#182** (CLOSED, «Vista Nueva generación aviso parte superior»):
 > al entrar a una nueva generación sale un aviso «Hay una generación en curso («…»). Podrás
 > iniciar otra cuando termine.» que se considera redundante porque la tarjeta «Generaciones
 > recientes» ya permite ir a ver el detalle.
@@ -336,7 +334,7 @@ deshabilitado (D-2).
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-26`; pendiente de revisión.
+**Estado:** ✅ cerrado (2026-12-29). Rama `issue_d-26`; mergeada en `main` con la PR #197 (`0169738`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -379,6 +377,13 @@ respuestas de la API simuladas. No se probó contra un backend real.
 | 5 | ✔ `notice` y errores, solo con los tests. Consola sin errores |
 | 6 | ✔ Ver §13.2. El botón conserva el ancho completo a 1366 y 390 px |
 
-### 13.4 Cierre
+### 13.4 Revisión y cierre (2026-12-29)
 
-Pendiente: el responsable revisa y pasa la cabecera a ✅.
+El responsable confirmó en chat que el cambio funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #197
+(`0169738`, 2026-12-29). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Los pendientes de la serie siguen en §12 y no bloquean el cierre.
+
+Citas históricas de §2/§5/§7 fuera de rango en `verify_refs.py` tras la implementación (no se reescriben):
+`RecentExecutionsCard.tsx` tiene hoy 122 líneas (`:84-123` pedía 123) y `GenerationPage.tsx` 117 (`:104-122`
+pedía 122).

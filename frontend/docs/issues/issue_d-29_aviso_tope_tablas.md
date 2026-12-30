@@ -1,11 +1,9 @@
 # Issue d-29 — Tablas: aviso uniforme del tope de 100 registros
 
-> **Estado:** 🟡 implementado en la rama `issue_d-29` (2026-12-28; pendiente de revisión del responsable).
-> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
-> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
-> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-29` nueva
-> creada desde `main` tras ese merge (el nombre queda libre al borrarse la rama del PR). En la
-> misma rama de docs se redactan d-24, d-25, d-26, d-27 y d-28.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); implementación mergeada en `main` con la PR #200 (`ef280c6`); evidencia y cierre en §13.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #186 (`1a28a60`, 2026-12-28) trajo
+> los issues d-24 a d-29 y la PR #200 (`ef280c6`, 2026-12-29) la implementación de d-29; la rama de
+> este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-29. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26, d-27 ni
 > d-28 (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-29.
@@ -431,7 +429,7 @@ Sin decisiones abiertas: D-1 a D-5 están fijadas en §5.3. El responsable confi
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-29`; pendiente de revisión.
+**Estado:** ✅ cerrado (2026-12-29). Rama `issue_d-29`; mergeada en `main` con la PR #200 (`ef280c6`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -470,6 +468,13 @@ respuestas de la API simuladas. No se probó contra un backend real.
 | 4 | ✔ Cargando, con error y con la lista vacía: sin aviso, en las tres vistas |
 | 5 | ✔ A 390 px no desborda y queda encima de la tabla. Consola sin errores |
 
-### 13.4 Cierre
+### 13.4 Revisión y cierre (2026-12-29)
 
-Pendiente: el responsable revisa y pasa la cabecera a ✅.
+El responsable confirmó en chat que el cambio funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #200
+(`ef280c6`, 2026-12-29). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Los pendientes de la serie siguen en §12 y no bloquean el cierre.
+
+Citas históricas de §2/§5/§7 fuera de rango en `verify_refs.py` tras implementaciones posteriores (no se
+reescriben): `historyService.ts` tiene hoy 53 líneas (d-13 retiró `downloadExecutions`; su equivalente,
+`getResultsBundle`, está en `:46-52`) y `historyService.test.ts` 98 (`:104` pedía 104).

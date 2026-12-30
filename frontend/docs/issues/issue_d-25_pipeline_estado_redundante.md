@@ -1,18 +1,16 @@
 # Issue d-25 — Pipeline: quitar el estado duplicado en la tarjeta de etapa y en el detalle
 
-> **Estado:** 🟡 implementado en la rama `issue_d-25` (2026-12-28; pendiente de revisión del responsable).
-> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
-> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
-> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-25` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-26, d-27, d-28 y
-> d-29.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); implementación mergeada en `main` con la PR #196 (`bead890`); evidencia y cierre en §13.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #186 (`1a28a60`, 2026-12-28) trajo
+> los issues d-24 a d-29 y la PR #196 (`bead890`, 2026-12-29) la implementación de d-25; la rama de
+> este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-25. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-26, d-27, d-28 ni d-29
 > (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-25.
 > **Prioridad:** baja · **Depende de:** nada funcional · **Tipo:** frontend (`StageRail`, el
 > bloque «Resumen» de `StageDetailDialog` y sus tests); sin backend, sin contrato, sin
 > dependencias nuevas
-> **Relacionado en GitHub:** **#181** (OPEN, «Ver pipeline - Vista de 'Historial de
+> **Relacionado en GitHub:** **#181** (CLOSED, «Ver pipeline - Vista de 'Historial de
 > Generaciones'»): al abrir el pipeline desde el Historial, la cabecera de cada etapa «PX» ya
 > muestra el estado a la izquierda y abajo se repite con texto; y al abrir «Ver detalle» la
 > etiqueta «Estado: Completado» repite el chip que ya está arriba a la derecha.
@@ -388,7 +386,7 @@ paréntesis junto a `PX`, y en el diálogo quitar solo la métrica «Estado».
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-25`; pendiente de revisión.
+**Estado:** ✅ cerrado (2026-12-29). Rama `issue_d-25`; mergeada en `main` con la PR #196 (`bead890`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -427,6 +425,9 @@ respuestas de la API simuladas. No se probó contra un backend real.
 | 5 | ✔ A 390 px la cabecera cabe, también con `P6 (1 min 38 s)` y advertencias; sin desborde |
 | 6 | ✔ Comandos en §13.2. Consola sin errores |
 
-### 13.4 Cierre
+### 13.4 Revisión y cierre (2026-12-29)
 
-Pendiente: el responsable revisa y pasa la cabecera a ✅.
+El responsable confirmó en chat que el cambio funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #196
+(`bead890`, 2026-12-29). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Los pendientes de la serie siguen en §12 y no bloquean el cierre.

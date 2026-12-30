@@ -1,7 +1,7 @@
 # Issue d-13 — Descarga de HU, RF, CP y clústeres en Resultados: función SQL de lectura (RPC) y exportación en cliente
 
-> **Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-28): PASO 1 (banco, §13.2) y PASO 2 completos en la rama `issue_d-13`. Backend `88eabcf` (`results-bundle`, sesión HTTP/1.1); frontend en el commit que actualiza esta ficha (modal, pool de 4, ZIP). Evidencia en §13.4
-> **Rama:** este .md vive en `main`; esta revisión entra por la PR #180 (`docs/d-13-funcion-sql`, solo documentación). Implementar en rama nueva `issue_d-13` desde `main` tras mergear esa PR; el implementador contrasta §2 con el árbol vivo antes de tocar y, si algo no coincide, lo anota en §13 y lo consulta, no lo corrige en silencio.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); PASO 1 y PASO 2 mergeados en `main` con la PR #201 (`6e40e64`, 2026-12-29); evidencia en §13.2 y §13.4, cierre en §13.5.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #180 (`docs/d-13-funcion-sql`) trajo la revisión de la ficha y la PR #201 (`6e40e64`, 2026-12-29) el PASO 1 y el PASO 2 (backend `results-bundle` con sesión HTTP/1.1; frontend con modal, pool de 4 y ZIP). La rama de este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-13. NO consume d-11 (reservado en d-10 §12 para limpieza de componentes
 > huérfanos) ni d-12/d-12-v2 (vista Documentos, ya implementada en `main`). Comprobado el
 > 2026-12-15 en todas las ramas remotas (`git ls-tree --name-only origin/<rama>
@@ -757,8 +757,9 @@ Render):
       imports muertos; fflate sigue en chunk dinámico.
 - [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado,
       «Estado de implementación» con evidencia real, commit/rama empujados.
-- [ ] Revisión y cierre ✅ por el responsable; nadie cierra su propio issue; comentar en #27
-      y decidir si la PR de implementación lo cierra con `Closes #27`.
+- [x] Revisión y cierre ✅ por el responsable (confirmado en chat, 2026-12-29); nadie cierra su
+      propio issue. El issue #27 de GitHub se cierra con la PR #211 (`Closes #27`), que consigna
+      además la decisión del responsable de aceptar que el nombre del ZIP no se elija (ver §13.5).
 
 ## 11. Referencias
 
@@ -803,8 +804,7 @@ ejecutado, y frenar (no marcar PASO 2). Tras D-5, completar el PASO 2 con eviden
 (pytest, lint/test/build, checklist §7.2). Sin implementar: 🔲 redactado el 2026-12-15;
 revisado el 2026-12-27. -->
 
-**Estado:** 🟡 PASO 1 y PASO 2 implementados y probados (§13.2 y §13.4). Falta la revisión y el
-cierre del responsable.
+**Estado:** ✅ cerrado (2026-12-29). PASO 1 y PASO 2 implementados, probados y mergeados en `main` con la PR #201 (`6e40e64`).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -1016,3 +1016,21 @@ incluida) y el backend real sobre repositorios en memoria con datos sintéticos:
 **Pendiente:** probarlo desplegado (Render y Vercel). `shared/utils/delay.ts` quedó sin uso en la
 aplicación (solo lo importan tests) y la tabla de endpoints de `backend/README.md` no incluye el
 nuevo; ninguno está en §6.
+
+### 13.5 Revisión y cierre (2026-12-29)
+
+El responsable confirmó en chat que la exportación funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #201 (`6e40e64`).
+Este cierre es documental: cabecera a ✅, §10 y §13; sin cambios de código. Límites que no bloquean: no
+consta prueba desplegada en Render/Vercel; `shared/utils/delay.ts` queda sin uso en la aplicación (solo
+lo importan tests) y la tabla de endpoints de `backend/README.md` no incluye `results-bundle` (fuera de
+§6). El issue #27 de GitHub («Descargar múltiples archivos devuelva un .zip y que pueda elegir el
+nombre») se cierra con la PR #211 (`Closes #27`): el responsable aceptó en chat el 2026-12-29 que el
+nombre del ZIP no se elija (lo pone la aplicación) y la descarga múltiple en `.zip` está implementada
+y probada (§13.2 y §13.4).
+
+Citas históricas que `verify_refs.py` ya no puede validar contra el árbol actual (no se reescriben):
+`ConfirmDownloadDialog.tsx` y `downloadMocks.ts` los retiró esta implementación; `historyService.downloadExecutions`
+se retiró con ellos (`historyService.ts` tiene hoy 53 líneas y su equivalente, `getResultsBundle`, está en `:46-52`).
+`HistoryPage.tsx:212-216` volvió a quedar en rango: tiene hoy 262 líneas (215 al redactar este cierre; la
+PR #214, d-23, lo amplió el 2026-12-29).

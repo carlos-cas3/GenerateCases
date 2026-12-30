@@ -1,11 +1,9 @@
 # Issue d-27 — Vistas y tarjetas: retirar los textos de descripción redundantes
 
-> **Estado:** 🟡 implementado en la rama `issue_d-27` (2026-12-28; pendiente de revisión del responsable).
-> **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
-> `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
-> `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-27` nueva
-> creada desde `main` tras ese merge. En la misma rama de docs se redactan d-24, d-25, d-26, d-28 y
-> d-29.
+> **Estado:** ✅ cerrado (2026-12-29): confirmado por el responsable en chat («ya está comprobado que sí funcionan correctamente»); implementación mergeada en `main` con la PR #198 (`2599ba8`); evidencia y cierre en §13.
+> **Rama:** el `.md` y la implementación viven en `main`: la PR #186 (`1a28a60`, 2026-12-28) trajo
+> los issues d-24 a d-29 y la PR #198 (`2599ba8`, 2026-12-29) la implementación de d-27; la rama de
+> este cierre (`docs/cierre-d-13-d-24-a-d-29`) solo actualiza la documentación.
 > **Numeración:** d-27. **NO consume** d-23 (🔲 redactado en `main`), d-24, d-25, d-26, d-28 ni d-29
 > (redactados en esta misma tanda); el siguiente libre es d-30. Comprobado el 2026-12-28 en
 > todas las ramas remotas y locales y en GitHub: no existía d-27.
@@ -13,7 +11,7 @@
 > tocan `GenerationPage.tsx` y `GenerationPage.test.tsx`: ramas separadas) · **Tipo:** frontend
 > (retirar textos de descripción en 5 vistas y sus tests); sin backend, sin contrato, sin
 > dependencias nuevas
-> **Relacionado en GitHub:** **#183** (OPEN, «Revisar texto que parece innecesario»): en
+> **Relacionado en GitHub:** **#183** (CLOSED, «Revisar texto que parece innecesario»): en
 > vistas, títulos, tarjetas o apartados hay párrafos (`<p>`) que parecen innecesarios porque
 > con lo que ya está en pantalla se entiende qué hace cada cosa.
 > **Interpretación de #183 (2026-12-28):** se retiran los textos descriptivos de página y de
@@ -416,7 +414,7 @@ los `h1` de las 5 vistas (D-5).
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado (2026-12-28), en la rama `issue_d-27`; pendiente de revisión.
+**Estado:** ✅ cerrado (2026-12-29). Rama `issue_d-27`; mergeada en `main` con la PR #198 (`2599ba8`, 2026-12-29).
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -454,6 +452,9 @@ respuestas de la API simuladas. No se probó contra un backend real.
 | 5 | ✔ `h1` «Ajustes» sin subtítulo; la descripción del interruptor de atajos sigue |
 | 6 | ✔ A 390 px, las cinco vistas sin desborde y con su `h1`. Consola sin errores |
 
-### 13.4 Cierre
+### 13.4 Revisión y cierre (2026-12-29)
 
-Pendiente: el responsable revisa y pasa la cabecera a ✅.
+El responsable confirmó en chat que el cambio funciona correctamente («ya está comprobado que sí
+funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` con la PR #198
+(`2599ba8`, 2026-12-29). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Los pendientes de la serie siguen en §12 y no bloquean el cierre.
