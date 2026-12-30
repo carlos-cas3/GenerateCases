@@ -799,6 +799,10 @@ El commit de documentación toca solo este `.md`.
 
 El responsable confirmó en chat (2026-12-29) que revisó y probó d-23 en local y pasa; la
 implementación ya estaba en `main` con la PR #214 (`942fe4a`, 2026-12-29), que cerró la issue #97 de
-GitHub (CLOSED). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código. Límites que
+GitHub (CLOSED). También atiende la issue #206 de GitHub («Ordenar la tabla de la vista de
+'Resultados'»: «Hacer aparecer los más recientes primeros»), que se cierra con la PR #211
+(`Closes #206`): las filas activas quedan arriba y el resto sigue por «Fecha de término» descendente,
+por lo que una generación recién lanzada ya no cae al final de la tabla. Este cierre es documental:
+cabecera a ✅ y §13; sin cambios de código. Límites que
 no bloquean: la pérdida de foco al deshabilitarse «Actualizar» se deja como está, por indicación del
 responsable (§13.3, heredada de d-30 §13.3); los pendientes de §12 siguen fuera de este issue.
