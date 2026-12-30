@@ -71,6 +71,23 @@ describe('DocumentUploadCard: estado inicial y selección', () => {
         expect(screen.getByRole('button', { name })).toHaveClass(colorClass)
     })
 
+    it.each([
+        ['Ver vista previa de historia.txt', 'Vista previa'],
+        ['Reemplazar archivo', 'Reemplazar archivo'],
+        ['Eliminar archivo', 'Eliminar archivo'],
+    ])('muestra el tooltip de %s a la derecha', async (buttonName, tooltipText) => {
+        const user = userEvent.setup()
+        render(<DocumentUploadCard {...baseProps} file={makeFile('historia.txt')} />)
+
+        await user.hover(screen.getByRole('button', { name: buttonName }))
+        const tooltip = await screen.findByRole('tooltip')
+        expect(tooltip).toHaveTextContent(tooltipText)
+        expect(tooltip.closest('[data-popper-placement]')).toHaveAttribute(
+            'data-popper-placement',
+            'right',
+        )
+    })
+
     it('elimina el archivo seleccionado y limpia el error de validación', async () => {
         const user = userEvent.setup({ applyAccept: false })
         const onFileChange = vi.fn()
