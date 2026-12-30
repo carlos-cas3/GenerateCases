@@ -1,6 +1,6 @@
 # Issue d-33 — Pipeline: «Anterior»/«Siguiente» por las filas del Historial, vuelta a la misma página y fila resaltada
 
-> **Estado:** 🔲 redactado (2026-12-30; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-33`, evidencia en §13).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-33` (base `origin/main` `555bcc3`,
 > 2026-12-30), empujada al remoto con una PR solo de documentación (PR #218) → `main`; se mergea
 > antes de implementar. La implementación va en una rama `issue_d-33` nueva creada desde `main`
@@ -764,26 +764,26 @@ D-7 sin tocar el resto.
 
 ## 10. Criterios de cierre
 
-- [ ] Fila debajo del carril con «Anterior» a la izquierda y «Siguiente» a la derecha,
+- [x] Fila debajo del carril con «Anterior» a la izquierda y «Siguiente» a la derecha,
       separados a los extremos, visible con la generación cargada cuando hay tabla de origen y
       ausente en esqueleto, error inicial, «Generación no disponible» y pipelines abiertos sin
       tabla.
-- [ ] Secuencia = resultado filtrado/ordenado de la tabla (búsqueda + Estado), todas las
+- [x] Secuencia = resultado filtrado/ordenado de la tabla (búsqueda + Estado), todas las
       páginas, tope 100; «Anterior» = fila de arriba, «Siguiente» = fila de abajo; bordes
       deshabilitados y cruce de página automático (§5.2).
-- [ ] Los botones navegan con `executionDetailPath` (push) propagando el `state`; el botón
+- [x] Los botones navegan con `executionDetailPath` (push) propagando el `state`; el botón
       Atrás del navegador recorre los pipelines visitados.
-- [ ] «Volver», Atrás del navegador y F5 restauran búsqueda, Estado, tamaño de página y la
+- [x] «Volver», Atrás del navegador y F5 restauran búsqueda, Estado, tamaño de página y la
       página de la generación actual; la fila se resalta ~2 s y se ve (scroll); la vuelta se
       consume y borra en el primer montaje del Historial; sin tabla no hay restauración ni
       botones.
-- [ ] `DataTable` con `rowSx` opcional y `data-row-id`; las demás tablas sin cambios.
-- [ ] Tests de §7.1 nuevos y adaptados; `npm run lint`, `npm run build`, `npm run test`,
+- [x] `DataTable` con `rowSx` opcional y `data-row-id`; las demás tablas sin cambios.
+- [x] Tests de §7.1 nuevos y adaptados; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); «No se toca» intacto (backend,
+- [x] Solo archivos de §6 (`git show --stat` acotado); «No se toca» intacto (backend,
       contrato, carril, modal de etapa, Resultados, Recientes y columnas/acciones del
       Historial).
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -816,6 +816,80 @@ D-7 sin tocar el resto.
 
 ## 13. Estado de implementación
 
-Vacío hasta que se implemente. Quien implementa anota aquí el contraste de §2 con el árbol
-vivo, el output real de los comandos de §7.1, el checklist manual de §7.2 y la evidencia del
-`git show --stat`.
+**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-33`, desde
+`main` `52d243d`.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2. Precisiones de la implementación, para confirmar en la revisión:
+
+- **`GenerationsRoute` importa del archivo, no del barrel** (§6, fila 10): `saveTableReturn` se importa de
+  `utils/generationTableReturn`, igual que ya hacía con la página, para no arrastrar `ExecutionPage` al chunk del
+  Historial. `ExecutionRoute` sí usa el barrel.
+- **La animación del resalte no declara `to`**: termina en el fondo que la fila tenga en ese momento
+  (transparente, `hover` o marcada), así no pisa esos estilos.
+- **Los 2 s empiezan cuando la tabla ya tiene datos**: si la lista no está en caché (F5 en el pipeline), el
+  resalte no se gasta durante el esqueleto.
+- **Validación más estricta que «numérico»**: solo se aceptan los tamaños de página y Estados que ofrece la
+  tabla; una foto con otros valores se descarta.
+- **`Box` nuevo alrededor de la `DataTable` del Historial**: lleva el `ref` con el que se busca la fila para el
+  scroll.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0 portátil: con la 22.12 instalada en el equipo `jsdom` no arranca. Por falta de RAM, las dos
+suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 1 worker, `--testTimeout=20000`) unidos con
+`--merge-reports`; los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 92 passed (92) · Tests 968 passed (968)
+npm run test:coverage   Test Files 92 passed (92) · Tests 968 passed (968)
+                        Statements 98.89 % · Branches 96.93 % · Functions 99 % · Lines 99.32 %
+npm run perf:check      inicial 224.3 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×700, con la API simulada por
+un servidor local con estado. **No se probó contra un backend real.**
+12 generaciones, 5 filas por página.
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Botones en la misma fila, a los extremos y bajo el carril; de la 7, «Anterior» abre la 6 y «Siguiente» recorre hasta la 11; en la 1 y en la 12 se bloquea el que toca |
+| 2 | ✔ Desde la 11 vuelve a la página 3 con la fila resaltada y visible |
+| 3 | ✔ Con «informe» + «Completadas» recorre solo esas filas (de la 2 a la 6, sin la 4 fallida) y conserva búsqueda, Estado y fila |
+| 4 | ✔ Atrás recorre los pipelines visitados y restaura; F5 en el pipeline conserva botones y vuelta; F5 en el Historial restaurado abre por defecto |
+| 5 | ✔ Desde Recientes y por URL directa no hay botones; «Volver» desde Recientes abre por defecto |
+| 6 | ✔ Con una sola fila, ambos deshabilitados; si la generación se borró, página de respaldo sin resalte |
+| 7 | ✔ El resalte se va solo a los ~2 s y al cambiar de página (filtro y tamaño, en los tests); con «reducir movimiento», fondo fijo ~2 s |
+| 8 | ✔ Resultados sin resaltes; consola sin errores. Documentos no se abrió en navegador (sus tests siguen verdes sin cambios) |
+
+Además, a 390 px de ancho los dos botones siguen en una línea.
+
+### 13.4 Alcance (`git show --stat` del commit de código)
+
+```text
+frontend/src/app/ExecutionRoute.tsx                |  33 ++++-
+frontend/src/app/GenerationsRoute.tsx              |   8 +-
+frontend/src/app/routes.test.tsx                   | 104 +++++++++++++-
+.../components/GenerationListCard.test.tsx         |  40 +++++-
+.../generation/components/GenerationListCard.tsx   | 130 ++++++++++-------
+.../components/GenerationNavigation.test.tsx       |  55 ++++++++
+.../generation/components/GenerationNavigation.tsx |  47 +++++++
+frontend/src/features/generation/index.ts          |   5 +
+.../generation/pages/ExecutionPage.test.tsx        |  58 +++++++-
+.../features/generation/pages/ExecutionPage.tsx    |  12 +-
+.../generation/pages/GenerationsPage.test.tsx      | 154 ++++++++++++++++++++-
+.../features/generation/pages/GenerationsPage.tsx  |  49 +++++--
+.../utils/generationTableContext.test.ts           |  96 +++++++++++++
+.../generation/utils/generationTableContext.ts     |  98 +++++++++++++
+.../generation/utils/generationTableReturn.test.ts |  55 ++++++++
+.../generation/utils/generationTableReturn.ts      |  47 +++++++
+frontend/src/shared/components/DataTable.test.tsx  |  12 ++
+frontend/src/shared/components/DataTable.tsx       |  11 +-
+18 files changed, 936 insertions(+), 78 deletions(-)
+```
