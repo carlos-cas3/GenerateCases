@@ -249,7 +249,7 @@ En `useStartGeneration.ts`:
 |---|---|---|
 | 1 | `frontend/src/features/generation/hooks/useStartGeneration.ts` | Borra `NOTICE_CANCELLED` (`:30`) y `NOTICE_NOTHING_SAVED` (`:31-34`) y sus `setNotice` (`:142`, `:147`, `:161`, `:165`, `:203`); `handleAbort` sin la rama `untouched` (`:201-205`); `StartNotice.severity` a `"warning"` (`:24-28`) |
 | 2 | `frontend/src/features/generation/hooks/useStartGeneration.test.ts` | Adapta las expectativas de §7.1: los casos `info` pasan a `notice === undefined`, las advertencias siguen, `dismissNotice` se comprueba sobre una advertencia |
-| 3 | `frontend/src/features/generation/pages/GenerationPage.test.tsx` | Tipo del mock `notice` (`:24`) a `{ severity: 'warning'; message: string } | undefined`; `:184-196` sin cambios |
+| 3 | `frontend/src/features/generation/pages/GenerationPage.test.tsx` | Tipo del mock `notice` (`:24`) a `{ severity: 'warning'; message: string }` o `undefined`; `:184-196` sin cambios |
 | 4 | `frontend/docs/issues/issue_d-31_nueva_generacion_aviso_cancelar.md` | Este issue (cabecera 🟡 y §13 al implementar) |
 
 **No se toca**
