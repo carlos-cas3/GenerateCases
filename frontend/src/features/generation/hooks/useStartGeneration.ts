@@ -21,17 +21,12 @@ export type StartPhase =
 /** Respuesta del modal: partir de los RF de la generación anterior o extraerlos otra vez. */
 type ReuseDecision = "reuse" | "regenerate";
 
-/** Aviso neutro tras cancelar el arranque (nunca un error). */
+/** Advertencia tras cancelar el arranque: solo si deja un efecto que la vista no muestra. */
 export interface StartNotice {
-    severity: "info" | "warning";
+    severity: "warning";
     message: string;
 }
 
-const NOTICE_CANCELLED: StartNotice = { severity: "info", message: "Carga cancelada." };
-const NOTICE_NOTHING_SAVED: StartNotice = {
-    severity: "info",
-    message: "Cancelada. No se guardó nada.",
-};
 const NOTICE_ALREADY_REGISTERED: StartNotice = {
     severity: "warning",
     message:
@@ -139,16 +134,13 @@ export function useStartGeneration(
 
     const handleCancelled = useCallback(
         (attempt: number, documentId: string | null) => {
-            setNotice(NOTICE_CANCELLED);
             if (!documentId) return;
             void cleanupDocument(documentId).then((outcome) => {
                 if (attemptRef.current !== attempt) return;
-                if (outcome === "deleted") {
-                    setNotice(NOTICE_NOTHING_SAVED);
-                } else if (outcome === "registered") {
+                if (outcome === "registered") {
                     setNotice(NOTICE_ALREADY_REGISTERED);
                     onRegisteredAfterCancel?.();
-                } else {
+                } else if (outcome === "failed") {
                     setNotice(NOTICE_CLEANUP_FAILED);
                 }
             });
@@ -158,13 +150,8 @@ export function useStartGeneration(
 
     const handleReuseCancelled = useCallback(
         async (attempt: number, offer: ReuseOffer) => {
-            setNotice(NOTICE_CANCELLED);
             const outcome = await checkRegistered(offer);
-            if (attemptRef.current !== attempt) return;
-            if (outcome === "nothing") {
-                setNotice(NOTICE_NOTHING_SAVED);
-                return;
-            }
+            if (attemptRef.current !== attempt || outcome === "nothing") return;
             setNotice(outcome === "registered" ? NOTICE_ALREADY_REGISTERED : NOTICE_UNCONFIRMED);
             onRegisteredAfterCancel?.();
         },
@@ -200,8 +187,7 @@ export function useStartGeneration(
             let untouched = true;
             const handleAbort = () => {
                 if (decided) void handleReuseCancelled(attempt, decided);
-                else if (untouched) setNotice(NOTICE_NOTHING_SAVED);
-                else handleCancelled(attempt, documentIdRef.current);
+                else if (!untouched) handleCancelled(attempt, documentIdRef.current);
             };
             setPhase("checking");
             setError(undefined);

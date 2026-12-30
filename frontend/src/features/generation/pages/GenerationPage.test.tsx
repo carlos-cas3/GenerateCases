@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
     startState: {
         phase: 'idle' as 'idle' | 'uploading' | 'creating' | 'cancelling',
         error: undefined as string | undefined,
-        notice: undefined as { severity: 'info' | 'warning'; message: string } | undefined,
+        notice: undefined as { severity: 'warning'; message: string } | undefined,
         reuseOffer: null as ReuseOffer | null,
     },
     handlers: {
@@ -181,7 +181,7 @@ describe('GenerationPage', () => {
         expect(mocks.cancel).toHaveBeenCalledTimes(1)
     })
 
-    it('muestra el error y el aviso del arranque y descarta el aviso', async () => {
+    it('muestra el error del arranque y la advertencia como aviso flotante, y la descarta', async () => {
         const user = userEvent.setup()
         mocks.startState.error = 'Error del servidor. Inténtalo de nuevo.'
         mocks.startState.notice = { severity: 'warning', message: 'Aviso de arranque' }
@@ -191,8 +191,17 @@ describe('GenerationPage', () => {
         const message = screen.getByText('Aviso de arranque')
         expect(message).toBeInTheDocument()
         const alert = message.closest('.MuiAlert-root') as HTMLElement
+        expect(alert).toHaveClass('MuiAlert-filled', 'MuiAlert-colorWarning')
+        expect(alert.closest('.MuiSnackbar-root')).toBeInTheDocument()
         await user.click(within(alert).getByRole('button', { name: 'Close' }))
         expect(mocks.dismissNotice).toHaveBeenCalledTimes(1)
+    })
+
+    it('sin advertencia no muestra ningún aviso', () => {
+        render(<GenerationPage onOpenExecution={vi.fn()} />)
+
+        expect(document.querySelector('.MuiSnackbar-root')).not.toBeInTheDocument()
+        expect(document.querySelector('.MuiAlert-root')).not.toBeInTheDocument()
     })
 
     it('muestra el error de recientes y permite reintentar', async () => {

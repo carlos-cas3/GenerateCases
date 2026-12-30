@@ -1,6 +1,6 @@
 # Issue d-31 — Nueva generación: quitar el aviso superior al cancelar el arranque
 
-> **Estado:** 🔲 redactado (2026-12-30; pendiente de implementar).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-31`, evidencia en §13).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-31` (base `origin/main` `a3b0798`,
 > 2026-12-30), empujada al remoto con una PR solo de documentación (PR #216) → `main`; se mergea
 > antes de implementar. La implementación va en una rama `issue_d-31` nueva creada desde `main`
@@ -443,17 +443,17 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.5. Queda una alternativa con 
 
 ## 10. Criterios de cierre
 
-- [ ] Ningún `Alert` tras cancelar en el camino normal; los literales «Carga cancelada.» y
+- [x] Ningún `Alert` tras cancelar en el camino normal; los literales «Carga cancelada.» y
       «Cancelada. No se guardó nada.» no existen en `src/`.
-- [ ] Las tres advertencias siguen saliendo en su caso (tests) como `Snackbar` + `Alert`
+- [x] Las tres advertencias siguen saliendo en su caso (tests) como `Snackbar` + `Alert`
       filled (8 s, cierre con `dismissNotice`); ya no hay `Alert` inline de avisos en la
       página.
-- [ ] La limpieza y la comprobación de registro siguen igual (mismos mocks y asserts).
-- [ ] Tests de §7.1 adaptados; `npm run lint`, `npm run build`, `npm run test`,
+- [x] La limpieza y la comprobación de registro siguen igual (mismos mocks y asserts).
+- [x] Tests de §7.1 adaptados; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Solo archivos de §6 (`git show --stat` acotado); sin tocar otras vistas, servicios ni
+- [x] Solo archivos de §6 (`git show --stat` acotado); sin tocar otras vistas, servicios ni
       dependencias.
-- [ ] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
+- [x] Issue actualizado en sitio por quien implementa (cabecera 🟡, checklist, §13); el
       responsable revisa y cierra ✅.
 
 ## 11. Referencias
@@ -483,6 +483,63 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.5. Queda una alternativa con 
 
 ## 13. Estado de implementación
 
-Vacío hasta que se implemente. Quien implementa anota aquí el contraste de §2 con el árbol
-vivo, el output real de los comandos de §7.1, el checklist manual de §7.2 y la evidencia del
-`git show --stat`.
+**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-31`, desde
+`main` `52d243d`. O-1 aplicada según lo recomendado: las tres advertencias se conservan.
+
+### 13.1 Contraste de §2 con el árbol vivo
+
+El árbol coincide con §2. Precisiones de la implementación:
+
+- En `handleCancelled`, la rama de fallo queda como `else if (outcome === "failed")`, porque `deleted` ya no
+  hace nada.
+- Los tests que afirman `notice` `undefined` esperan antes a que termine la limpieza (`deleteDoc` /
+  `listByDoc`): si no, pasarían aunque el aviso saliera después.
+
+### 13.2 Evidencia de pruebas
+
+Con Node 24.24.0 portátil: con la 22.12 instalada en el equipo `jsdom` no arranca. Por falta de RAM, las dos
+suites se ejecutaron en 3 fragmentos (`--shard`, `--pool=threads`, 2 workers, `--testTimeout=20000`) unidos con
+`--merge-reports`; los umbrales de cobertura se comprueban al unir. Sin cambios de configuración.
+
+```text
+npm run lint            exit 0, sin avisos
+npm run build           exit 0
+npm run test            Test Files 89 passed (89) · Tests 919 passed (919)
+npm run test:coverage   Test Files 89 passed (89) · Tests 919 passed (919)
+                        Statements 98.83 % · Branches 96.79 % · Functions 98.88 % · Lines 99.27 %
+npm run perf:check      inicial 224.1 kB gzip (≤ 250) · chunk más pesado 147.4 kB gzip (≤ 200)
+                        Dentro del presupuesto.
+```
+
+`test:coverage` necesitó tres pasadas. La primera falló por el script de ejecución (los fragmentos compartían la
+carpeta de cobertura). En la segunda, con el equipo cargado, el primer test de `useDownloadExecutions.test.ts`
+agotó los 20 s y arrastró a los otros 3 del archivo; este issue no toca ese código, y el archivo pasó 3 de 3
+veces aislado con cobertura y en la tercera pasada completa, que es la de arriba.
+
+`grep -rnE "Carga cancelada|No se guardó nada" frontend/src`: sin resultados.
+
+### 13.3 Checklist manual
+
+Automatizado con Playwright sobre el build de producción en Edge sin ventana, a 1366×700, con la API simulada por
+un servidor local con estado. **No se probó contra un backend real.**
+
+| # | Resultado |
+|---|---|
+| 1 | ✔ Cancelar en «Subiendo documento…»: ni `Alert` ni `Snackbar`; formulario libre y archivo elegido |
+| 2 | ✔ Igual en «Comprobando documento…» y en el modal de reutilización, que se cierra |
+| 3 | ✔ Con la generación ya registrada: `Snackbar` ámbar abajo al centro, se va solo (8,2 s medidos) y la fila aparece en Recientes. La X se probó con la advertencia de limpieza fallida |
+| 4 | ✔ Cancelar en «Creando ejecución…»: sin aviso; salen el `GET` de comprobación y el `DELETE /documents/{id}` |
+| 5 | Sin probar en navegador; el error de arranque y el de Recientes los cubren los tests de `GenerationPage` |
+| 6 | ✔ Reintentar con el mismo archivo crea la generación. En consola, solo el 500 provocado a propósito para la limpieza fallida |
+
+La advertencia «no se pudo confirmar…» no se provocó en navegador; la cubren los tests del hook.
+
+### 13.4 Alcance (`git show --stat` del commit de código)
+
+```text
+.../generation/hooks/useStartGeneration.test.ts    | 53 +++++++++++-----------
+.../generation/hooks/useStartGeneration.ts         | 26 +++--------
+.../generation/pages/GenerationPage.test.tsx       | 13 +++++-
+.../features/generation/pages/GenerationPage.tsx   | 29 +++++++-----
+4 files changed, 62 insertions(+), 59 deletions(-)
+```
