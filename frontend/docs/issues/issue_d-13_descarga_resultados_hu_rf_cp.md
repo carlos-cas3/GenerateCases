@@ -758,7 +758,8 @@ Render):
 - [x] Issue actualizado en sitio por quien implementa: cabecera 🟡, checklist marcado,
       «Estado de implementación» con evidencia real, commit/rama empujados.
 - [x] Revisión y cierre ✅ por el responsable (confirmado en chat, 2026-12-29); nadie cierra su
-      propio issue. #27 de GitHub sigue OPEN: la PR #201 no lo cerró (ver §13.5).
+      propio issue. El issue #27 de GitHub se cierra con la PR #211 (`Closes #27`), que consigna
+      además la decisión del responsable de aceptar que el nombre del ZIP no se elija (ver §13.5).
 
 ## 11. Referencias
 
@@ -1023,10 +1024,13 @@ funcionan correctamente», 2026-12-29); la implementación ya estaba en `main` c
 Este cierre es documental: cabecera a ✅, §10 y §13; sin cambios de código. Límites que no bloquean: no
 consta prueba desplegada en Render/Vercel; `shared/utils/delay.ts` queda sin uso en la aplicación (solo
 lo importan tests) y la tabla de endpoints de `backend/README.md` no incluye `results-bundle` (fuera de
-§6). El issue #27 de GitHub sigue OPEN: la PR #201 no lo cerró y comentarlo o cerrarlo queda a decisión
-del responsable.
+§6). El issue #27 de GitHub («Descargar múltiples archivos devuelva un .zip y que pueda elegir el
+nombre») se cierra con la PR #211 (`Closes #27`): el responsable aceptó en chat el 2026-12-29 que el
+nombre del ZIP no se elija (lo pone la aplicación) y la descarga múltiple en `.zip` está implementada
+y probada (§13.2 y §13.4).
 
 Citas históricas que `verify_refs.py` ya no puede validar contra el árbol actual (no se reescriben):
 `ConfirmDownloadDialog.tsx` y `downloadMocks.ts` los retiró esta implementación; `historyService.downloadExecutions`
-se retiró con ellos (`historyService.ts` tiene hoy 53 líneas y su equivalente, `getResultsBundle`, está en `:46-52`);
-`HistoryPage.tsx` tiene hoy 215 líneas.
+se retiró con ellos (`historyService.ts` tiene hoy 53 líneas y su equivalente, `getResultsBundle`, está en `:46-52`).
+`HistoryPage.tsx:212-216` volvió a quedar en rango: tiene hoy 262 líneas (215 al redactar este cierre; la
+PR #214, d-23, lo amplió el 2026-12-29).
