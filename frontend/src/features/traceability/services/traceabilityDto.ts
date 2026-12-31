@@ -110,3 +110,12 @@ export interface TraceabilityBundleDto {
     testCases: TestCaseSummaryDto[];
     traceability: TraceabilityItemDto[];
 }
+
+/** `GET /generations/{id}/results-bundle`: todos los resultados en una respuesta, sin paginar. */
+export interface ResultsBundleDto {
+    generation_id: string;
+    user_stories: UserStoryDto[];
+    requirements: RequirementDto[];
+    test_cases: TestCaseDto[];
+    clusters: ClusterListDto;
+}

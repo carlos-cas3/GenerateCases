@@ -8,6 +8,7 @@ import type {
     ClusterListDto,
     PageDto,
     RequirementDto,
+    ResultsBundleDto,
     TestCaseDto,
     TestCaseSummaryDto,
     TraceabilityBundleDto,
@@ -61,6 +62,11 @@ export const traceabilityService = {
                 fetchAllPages<TraceabilityItemDto>(`${root}/traceability`, signal),
             ]);
         return { userStories, requirements, clusters, testCases, traceability };
+    },
+
+    /** Todo en una petición, con los pasos de cada CP: alimenta el mapa y la lectura (d-35). */
+    getResults(generationId: string, signal?: AbortSignal): Promise<ResultsBundleDto> {
+        return request<ResultsBundleDto>(`${base(generationId)}/results-bundle`, { signal });
     },
 
     getTestCase(

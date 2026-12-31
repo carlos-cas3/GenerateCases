@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radial completo</title><link rel="stylesheet" href="base.css">
+<style>
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(340px,430px);gap:16px;padding:0 24px 20px}
+.lienzo{background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0}
+.barra{display:flex;gap:10px 16px;align-items:center;padding:12px 16px;flex-wrap:wrap;font-size:14px}
+.barra .der{margin-left:auto;color:var(--mut)}
+svg{flex:1;min-height:0;width:100%;display:block;padding:0 8px 10px}
+.n{cursor:pointer;stroke:#fff;stroke-width:1.5;transition:opacity .18s}
+.n:hover{filter:brightness(1.08)}
+.n:focus{outline:none}.n:focus-visible{stroke:var(--ink);stroke-width:3}
+.n.g{fill:#DDE4F0}.n.g.fuera{fill:var(--warn-b)}
+.n.r{fill:var(--pri)}.n.r.sin{fill:#F6CF7F}
+.n.c{fill:#CBD8F4}
+.n.v{fill:#FFFBF0;stroke:var(--warn-b);stroke-width:1.2;stroke-dasharray:4 4}
+.n.sel{stroke:var(--ink);stroke-width:3}
+.off{opacity:.16}
+text{pointer-events:none;font-weight:600;font-size:11.5px;text-anchor:middle;dominant-baseline:central;transition:opacity .18s}
+text.r{fill:#fff}text.r.sin,text.c,text.g{fill:var(--ink)}text.v{fill:var(--warn);font-weight:500}
+#centro{cursor:pointer;fill:#fff}
+#num{font-size:44px;font-weight:700;fill:var(--ink)}#cod{font-size:17px;font-weight:700}
+foreignObject{pointer-events:none}
+.ct{height:100%;text-align:center;font-size:12.5px;line-height:1.3;color:var(--mut);display:flex;justify-content:center}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:0 16px 20px}svg{aspect-ratio:1;flex:none}.panel{max-height:none}}
+</style></head><body>
+<main><section class="lienzo" aria-label="Mapa radial"><div class="barra"><span>Agrupar por</span><span id="op"></span><button class="btn" id="todo" hidden>Ver todo</button><span class="der">Interior: grupo. Medio: requisitos. Exterior: casos.</span></div>
+<svg id="s" viewBox="-345 -345 690 690" role="group" aria-label="Anillos de grupo, requisitos y casos"></svg></section>
+<aside class="panel" id="p" aria-label="Detalle"></aside></main>
+<script src="datos.js"></script><script src="base.js"></script><script>
+{
+marco(1);
+const R = { g: [104, 146], r: [149, 232], c: [235, 326], v: [235, 326] }, T = Math.PI * 2, svg = $("#s");
+let por = OPC[0][0], zoom = null, sel = null, nodos = [], raf = 0;
+$("#op").innerHTML = seg("por", OPC, por);
+
+/* Un nodo por casilla. Un caso que verifica varios requisitos aparece junto a cada uno. */
+function crear() {
+  nodos = [];
+  for (const g of grupos(por)) {
+    nodos.push({ k: "g", id: g.id, g, txt: g.nombre });
+    for (const r of g.rf) {
+      nodos.push({ k: "r", id: r.code, g, r, txt: r.code });
+      if (r.cp.length) r.cp.forEach((c, i) => nodos.push({ k: "c", id: c, g, r, i, txt: c }));
+      else nodos.push({ k: "v", id: r.code, g, r, i: 0, txt: "sin casos" });
+    }
+  }
+  for (const n of nodos) n.a = n.b = n.a1 = n.b1 = 0;
+  svg.innerHTML = `<defs></defs>` + nodos.map((n, i) => `<path class="n ${n.k}${n.r && !n.r.cp.length ? " sin" : ""}${n.k === "g" && n.g.fuera ? " fuera" : ""}" data-i="${i}" role="button" aria-label="${esc(n.k === "g" ? `Grupo ${n.txt}` : n.k === "v" ? `${n.id} sin casos` : `${n.txt}: ${M.get(n.id).corto || M.get(n.id).titulo}`)}"/>`).join("")
+    + nodos.map((n) => `<text class="${n.k}${n.r && !n.r.cp.length ? " sin" : ""}"></text>`).join("")
+    + `<circle id="centro" r="98" role="button" tabindex="0" aria-label="Ver toda la generación"/><text id="num" y="-20"></text><text id="cod" y="-44"></text><foreignObject x="-76" y="8" width="152" height="76"><div class="ct" id="ct"></div></foreignObject>`;
+  const ps = $$("path.n", svg), ts = $$("text", svg);
+  nodos.forEach((n, i) => { n.p = ps[i]; n.t = ts[i]; });
+}
+function objetivo() {
+  const gs = grupos(por).filter((g) => !zoom || g.id === zoom);
+  const peso = (r) => Math.max(1, r.cp.length), tot = gs.flatMap((g) => g.rf).reduce((s, r) => s + peso(r), 0);
+  const hueco = gs.length > 1 ? Math.min(0.03, 1.2 / gs.length) : 0.004, u = (T - hueco * gs.length) / tot;
+  const pos = new Map(); let a = 0;
+  for (const g of grupos(por)) {
+    const vis = gs.some((x) => x.id === g.id), a0 = a;
+    for (const r of g.rf) { const w = vis ? peso(r) * u : 0; pos.set(g.id + r.code, [a, vis ? u : 0, w]); a += w; }
+    pos.set(g.id, [a0, a]); if (vis) a += hueco;
+  }
+  for (const n of nodos) {
+    if (n.k === "g") [n.a1, n.b1] = pos.get(n.id);
+    else { const [x, w, tw] = pos.get(n.g.id + n.r.code); if (n.k === "r") { n.a1 = x; n.b1 = x + tw; } else { n.a1 = x + n.i * w; n.b1 = n.a1 + w; } }
+  }
+}
+const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+function pinta() {
+  for (const n of nodos) {
+    const [r0, r1] = R[n.k], w = n.b - n.a, ver = w > 0.002;
+    n.p.style.display = ver ? "" : "none";
+    n.p.setAttribute("tabindex", ver && n.k !== "v" ? 0 : -1);
+    n.t.textContent = "";
+    if (!ver) continue;
+    const L = w > Math.PI ? 1 : 0;
+    n.p.setAttribute("d", `M${pt(r0, n.a)}A${r0} ${r0} 0 ${L} 1 ${pt(r0, n.b)}L${pt(r1, n.b)}A${r1} ${r1} 0 ${L} 0 ${pt(r1, n.a)}Z`);
+    const m = (n.a + n.b) / 2, rm = (r0 + r1) / 2, arco = w * rm, gr = (m * 180) / Math.PI;
+    if (n.k === "g") {
+      const mide = (s) => s.length * 6.6 + 8, s = mide(n.txt) < arco * (w > 1.2 ? 0.6 : 1) ? n.txt : mide(n.g.breve) < arco ? n.g.breve : "";
+      n.t.textContent = s;
+      n.t.setAttribute("transform", `translate(${pt(rm, m)}) rotate(${gr > 90 && gr < 270 ? gr + 180 : gr})`);
+    } else if (arco > 12) {
+      n.t.textContent = n.txt;
+      n.t.setAttribute("transform", `translate(${pt(rm, m)}) rotate(${gr > 180 ? gr + 90 : gr - 90})`);
+    }
+  }
+}
+function mover(anima) {
+  objetivo(); cancelAnimationFrame(raf);
+  const de = nodos.map((n) => [n.a, n.b]), t0 = performance.now(), dur = anima && !matchMedia("(prefers-reduced-motion:reduce)").matches ? 420 : 0;
+  const paso = (t) => {
+    const x = dur ? Math.min(1, Math.max(0, (t - t0) / dur)) : 1, e = 1 - (1 - x) ** 3;
+    nodos.forEach((n, i) => { n.a = de[i][0] + (n.a1 - de[i][0]) * e; n.b = de[i][1] + (n.b1 - de[i][1]) * e; });
+    pinta(); if (x < 1) raf = requestAnimationFrame(paso);
+  };
+  paso(t0);
+  $("#todo").hidden = !zoom;
+}
+function centro(n) {
+  const x = n && n.k !== "g" ? M.get(n.id) : !n && sel ? M.get(sel) : null;
+  if (x && x.tipo !== "cl") { const t = x.corto || x.titulo || x.texto; $("#num").textContent = ""; $("#cod").textContent = x.code; $("#ct").textContent = t.length > 82 ? t.slice(0, 80) + "…" : t; $("foreignObject", svg).setAttribute("y", -28); return; }
+  const g = n?.g || (zoom && grupos(por).find((y) => y.id === zoom)), rf = g ? g.rf : G.rf;
+  $("#num").textContent = `${rf.filter((r) => r.cp.length).length}/${rf.length}`; $("#cod").textContent = "";
+  $("#ct").textContent = g ? g.fuera ? "requisitos sin clúster tienen casos" : `requisitos con casos en ${g.nombre}` : "requisitos con casos de prueba";
+  $("foreignObject", svg).setAttribute("y", 12);
+}
+function marca() {
+  const s = sel ? cadena(sel) : null;
+  for (const n of nodos) {
+    const en = !s || (n.k === "g" ? n.g.rf.some((r) => s.has(r.code)) : n.k === "c" ? s.has(n.id) && s.has(n.r.code) : s.has(n.id));
+    n.p.classList.toggle("off", !en); n.t.classList.toggle("off", !en);
+    n.p.classList.toggle("sel", !!sel && n.id === sel && n.k !== "v");
+  }
+}
+alElegir = (c) => {
+  sel = c;
+  if (c && zoom && !grupos(por).find((g) => g.id === zoom).rf.some((r) => cadena(c).has(r.code))) { zoom = null; mover(true); }
+  marca(); centro();
+  $("#p").innerHTML = c ? detalle(c) : atencion("Pulsa un grupo para ampliarlo y el centro para volver.");
+  $("#p").scrollTop = 0;
+};
+const usar = (e) => {
+  if (e.target.id === "centro") { zoom = null; mover(true); elegir(null); return; }
+  const n = e.target.dataset.i && nodos[e.target.dataset.i];
+  if (!n) return;
+  if (n.k === "g") { zoom = zoom === n.id ? null : n.id; mover(true); elegir(null); } else elegir(n.id === sel ? null : n.id);
+};
+svg.onclick = usar;
+svg.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); usar(e); } };
+svg.onmouseover = svg.onfocusin = (e) => centro(e.target.dataset.i && nodos[e.target.dataset.i]);
+svg.onmouseleave = () => centro();
+$("#todo").onclick = () => { zoom = null; mover(true); centro(); };
+onSeg("por", (v) => { por = v; zoom = null; crear(); mover(false); alElegir(sel); });
+crear(); mover(false); alElegir(elegido());
+}
+</script></body></html>

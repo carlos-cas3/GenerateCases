@@ -29,6 +29,11 @@ const generation = (overrides: Partial<Generation> = {}): Generation => ({
     ...overrides,
 })
 
+const urlProps = {
+    location: { view: 'map' as const, selectedId: null },
+    onLocationChange: vi.fn(),
+}
+
 const makeProgress = (
     overrides: Partial<{
         generation: Generation | null
@@ -60,7 +65,7 @@ describe('TraceabilityPage', () => {
         setup({ isLoading: true })
         const onBack = vi.fn()
         const { container } = render(
-            <TraceabilityPage executionId="g-1" onBack={onBack} />,
+            <TraceabilityPage executionId="g-1" {...urlProps} onBack={onBack} />,
         )
 
         expect(
@@ -76,7 +81,7 @@ describe('TraceabilityPage', () => {
     it('muestra el error de consulta y permite reintentar', async () => {
         const user = userEvent.setup()
         const { reload } = setup({ error: 'No se pudo consultar el progreso de la generación.' })
-        render(<TraceabilityPage executionId="g-1" onBack={vi.fn()} />)
+        render(<TraceabilityPage executionId="g-1" {...urlProps} onBack={vi.fn()} />)
 
         expect(
             screen.getByText('No se pudo consultar el progreso de la generación.'),
@@ -89,7 +94,7 @@ describe('TraceabilityPage', () => {
 
     it('si no hay generación muestra el mensaje por defecto con el identificador', () => {
         setup()
-        render(<TraceabilityPage executionId="g-404" onBack={vi.fn()} />)
+        render(<TraceabilityPage executionId="g-404" {...urlProps} onBack={vi.fn()} />)
 
         expect(screen.getByText('Generación no encontrada')).toBeInTheDocument()
         expect(
@@ -99,7 +104,7 @@ describe('TraceabilityPage', () => {
 
     it('si el hook avisa que la generación desapareció usa ese mensaje', () => {
         setup()
-        render(<TraceabilityPage executionId="g-404" onBack={vi.fn()} />)
+        render(<TraceabilityPage executionId="g-404" {...urlProps} onBack={vi.fn()} />)
 
         const onGone = mocks.useExecutionProgress.mock.calls[0]?.[1] as (
             message: string,
@@ -118,7 +123,7 @@ describe('TraceabilityPage', () => {
         'con estado %s avisa que todavía no hay resultados',
         (status) => {
             setup({ generation: generation({ status }) })
-            render(<TraceabilityPage executionId="g-1" onBack={vi.fn()} />)
+            render(<TraceabilityPage executionId="g-1" {...urlProps} onBack={vi.fn()} />)
 
             expect(
                 screen.getByText(
@@ -131,7 +136,7 @@ describe('TraceabilityPage', () => {
 
     it('con una generación finalizada carga el explorador de trazabilidad', async () => {
         setup({ generation: generation({ id: 'g-ok', status: 'completed' }) })
-        render(<TraceabilityPage executionId="g-ok" onBack={vi.fn()} />)
+        render(<TraceabilityPage executionId="g-ok" {...urlProps} onBack={vi.fn()} />)
 
         expect(await screen.findByText('Explorador de g-ok')).toBeInTheDocument()
         expect(screen.queryByText('Generación no encontrada')).not.toBeInTheDocument()

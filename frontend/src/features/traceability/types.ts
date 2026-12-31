@@ -217,3 +217,12 @@ export interface TestCaseDetail {
         validationNotes: string | null;
     }[];
 }
+
+/** Modos de la vista de resultados (d-35). */
+export type TraceabilityView = "map" | "reading";
+
+/** Lo que la vista guarda en la URL. */
+export interface TraceabilityLocation {
+    view: TraceabilityView;
+    selectedId: string | null;
+}

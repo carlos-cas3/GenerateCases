@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa de revisión</title><link rel="stylesheet" href="base.css">
+<style>
+main{flex:1;min-height:0;display:grid;grid-template-columns:330px 1fr;gap:16px;padding:0 24px 20px}
+.cola{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:14px;min-height:0;overflow:hidden}
+.cola .seg{margin:12px 12px 8px;align-self:start}
+.prog{padding:14px 16px 0;font-size:14px}.prog b{font-size:22px}
+.pista{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#E3E9F2;margin-top:8px}
+.pista i{transition:width .2s}
+#lista{overflow:auto;flex:1;min-height:0;padding:0 8px 8px}
+.q{display:grid;grid-template-columns:auto 1fr auto;gap:8px;width:100%;border:0;background:none;border-radius:9px;padding:9px 10px;text-align:left;font-size:14px;align-items:baseline}
+.q:hover{background:#F2F5FA}.q.on{background:var(--pri-s)}
+.q>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mesa{overflow:auto;min-height:0}
+.ficha{max-width:900px}
+.cita{background:#EDF1F8;border-radius:14px;padding:16px 20px;font-size:15px}
+.req{padding:18px 20px 16px}.req h2{font-size:23px;line-height:1.3;margin-top:4px}
+.cp{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:14px 18px}
+.cp.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.cp header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.cp header>button.tit{border:0;background:none;text-align:left;flex:1 1 300px;font-weight:600;padding:0}
+.cp header .cod{color:var(--mut);margin-right:8px;font-weight:600}
+.dec{display:flex;gap:6px}
+.dec button{border:1px solid #B8C3D4;background:#fff;border-radius:9px;padding:6px 12px;font-size:14px;font-weight:600}
+.dec .v[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}.dec .r[aria-pressed=true]{background:var(--err);border-color:var(--err);color:#fff}
+.dec .v:hover:not([aria-pressed=true]){background:var(--ok-s)}.dec .r:hover:not([aria-pressed=true]){background:var(--err-s)}
+.cp textarea{width:100%;margin-top:10px;border:1px solid #B8C3D4;border-radius:9px;padding:8px 10px;font-size:14px;resize:vertical;min-height:42px;field-sizing:content}
+.cp .cuerpo{padding-bottom:0}
+.pie{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:8px 2px 4px}
+kbd{font:600 12px/1 inherit;font-family:inherit;border:1px solid #B8C3D4;border-bottom-width:2px;border-radius:5px;padding:2px 6px;background:#fff;color:var(--ink)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0 16px 20px}#lista{max-height:220px}.req{padding-inline:4px}}
+</style></head><body>
+<main><section class="cola" aria-label="Cola de revisión"><div class="prog" id="prog" aria-live="polite"></div><span id="f"></span><div id="lista"></div></section><section class="mesa" id="mesa" aria-label="Requisito en revisión"></section></main>
+<script src="datos.js"></script><script src="base.js"></script><script>
+{
+marco(4, `<button class="btn" id="reset">Reiniciar revisión</button>`);
+const K = "testgen-prototipo-revision-" + gi;
+let D = {}; try { D = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
+let hist = [], filtro = "pend", act = null, ci = 0;
+const id = (r, c) => r + "|" + c, est = (r, c) => D[id(r, c)]?.s;
+const orden = grupos(G.agrupada ? "cluster" : "historia").flatMap((g) => g.rf);
+const total = orden.reduce((s, r) => s + r.cp.length, 0);
+const hechos = (r) => r.cp.filter((c) => est(r.code, c)).length;
+const F = { pend: (r) => r.cp.length && hechos(r) < r.cp.length, sin: (r) => !r.cp.length, todo: () => true };
+const visibles = () => orden.filter((r) => F[filtro](r) || r === act);
+const guarda = () => { try { localStorage.setItem(K, JSON.stringify(D)); } catch {} };
+$("#f").innerHTML = seg("fil", [["pend", "Pendientes"], ["sin", `Sin casos (${SIN.length})`], ["todo", "Todos"]], filtro);
+function pintaCola() {
+  const v = Object.values(D).filter((x) => x.s === "validated").length, x = Object.values(D).filter((y) => y.s === "rejected").length;
+  $("#prog").innerHTML = total ? `<b>${v + x}</b> de ${total} vínculos revisados<div class="pista"><i style="width:${(v / total) * 100}%;background:var(--ok)"></i><i style="width:${(x / total) * 100}%;background:var(--err)"></i></div><p class="mut" style="margin-top:6px">${pl(v, "validado", "validados")}, ${pl(x, "rechazado", "rechazados")}</p>` : `<b>0</b> vínculos que revisar`;
+  $("#lista").innerHTML = visibles().map((r) => { const h = hechos(r), n = r.cp.length; return `<button class="q${r === act ? " on" : ""}" data-r="${r.code}"><span class="cod">${r.code}</span><span>${esc(r.corto)}</span>${!n ? `<span class="tag w">Sin casos</span>` : h === n ? `<span class="tag ok">Listo</span>` : `<span class="mut">${h}/${n}</span>`}</button>`; }).join("") || `<p class="mut" style="padding:12px">${filtro === "pend" && total ? "Todo revisado." : "Nada en esta lista."}</p>`;
+}
+function pintaMesa(mueve) {
+  if (!act) { $("#mesa").innerHTML = `<div class="req"><h2>${total ? "Revisión terminada" : "No hay casos que revisar"}</h2><p class="mut" style="margin-top:8px">${total ? "Todos los vínculos tienen una decisión." : "Esta generación no produjo casos. Consulta la lista «Sin casos»."}</p></div>`; return; }
+  const r = act, h = r.hu.map((c) => M.get(c));
+  $("#mesa").innerHTML = `<div class="ficha">${h.map((y) => `<div class="cita"><span class="cod">${y.code}</span> ${esc(y.texto)} ${etiquetaHU(y)}</div>`).join("")}
+    <div class="req"><span class="cod mut">${r.code}</span><h2>${esc(r.texto)}</h2></div>
+    ${r.cp.length ? r.cp.map((c, i) => { const p = M.get(c), d = D[id(r.code, c)] || {}, otros = p.rf.filter((o) => o !== r.code); return `<article class="cp${i === ci ? " on" : ""}" data-i="${i}"><header><button class="tit" aria-expanded="${i === ci}"><span class="cod">${c}</span>${esc(p.titulo)}</button>
+      <div class="dec"><button class="v" aria-pressed="${d.s === "validated"}">${d.s === "validated" ? "Validado" : "Validar"}</button><button class="r" aria-pressed="${d.s === "rejected"}">${d.s === "rejected" ? "Rechazado" : "Rechazar"}</button></div></header>
+      ${d.s === "rejected" ? `<textarea id="nota${i}" placeholder="Motivo del rechazo (opcional)" aria-label="Motivo del rechazo de ${c}">${esc(d.n)}</textarea>` : ""}
+      ${i === ci ? `${otros.length ? `<p class="mut" style="font-size:14px;margin-top:8px">También verifica ${otros.join(", ")}; aquí solo decides sobre ${r.code}.</p>` : ""}${cuerpoCaso(p, false)}` : ""}</article>`; }).join("") : `<p class="aviso"><b>Sin casos de prueba.</b> ${porque(r)}</p>`}
+    <div class="pie"><span><kbd>V</kbd> validar</span><span><kbd>R</kbd> rechazar</span><span><kbd>Z</kbd> deshacer</span><span><kbd>↑</kbd> <kbd>↓</kbd> caso</span><span><kbd>J</kbd> <kbd>K</kbd> requisito</span></div></div>`;
+  if (mueve) { if (ci === 0) $("#mesa").scrollTop = 0; else $(".cp.on")?.scrollIntoView({ block: "nearest" }); }
+}
+function ir(r, i = 0) { act = r || null; ci = i; pintaCola(); pintaMesa(true); $(".q.on")?.scrollIntoView({ block: "nearest" }); }
+function sigue() {
+  const p = act.cp.findIndex((c, i) => i > ci && !est(act.code, c)), q = p >= 0 ? p : act.cp.findIndex((c) => !est(act.code, c));
+  if (q >= 0) return ir(act, q);
+  const i = orden.indexOf(act), n = [...orden.slice(i + 1), ...orden.slice(0, i)].find(F.pend);
+  if (!n) act = null;
+  n ? elegir(n.code) : elegir(null);
+}
+function decide(i, s, avanza) {
+  if (!act?.cp.length) return;
+  const k = id(act.code, act.cp[i]), antes = D[k];
+  hist.push([k, antes, act, i]);
+  if (antes?.s === s) delete D[k]; else D[k] = { s, n: antes?.n || "" };
+  guarda(); ci = i;
+  if (avanza && D[k]) sigue(); else { pintaCola(); pintaMesa(); if (s === "rejected" && D[k]) $("#nota" + i)?.focus(); }
+}
+function deshacer() { const u = hist.pop(); if (!u) return; if (u[1]) D[u[0]] = u[1]; else delete D[u[0]]; guarda(); ir(u[2], u[3]); }
+$("#mesa").onclick = (e) => {
+  const a = e.target.closest(".cp"); if (!a) return; const i = +a.dataset.i;
+  if (e.target.closest(".v")) decide(i, "validated", true); else if (e.target.closest(".r")) decide(i, "rejected", false);
+  else if (e.target.closest(".tit")) { ci = ci === i ? -1 : i; pintaMesa(); }
+};
+$("#mesa").oninput = (e) => { const a = e.target.closest(".cp"); if (a && e.target.tagName === "TEXTAREA") { D[id(act.code, act.cp[+a.dataset.i])].n = e.target.value; guarda(); } };
+$("#lista").onclick = (e) => { const b = e.target.closest(".q"); if (b) elegir(b.dataset.r); };
+onSeg("fil", (v) => { filtro = v; act = null; const n = visibles()[0]; n ? elegir(n.code) : elegir(null); });
+$("#reset").onclick = () => { D = {}; hist = []; guarda(); filtro = "pend"; for (const b of $$("#fil button")) b.setAttribute("aria-pressed", b.dataset.v === "pend"); act = null; const n = visibles()[0]; elegir(n ? n.code : null); };
+document.addEventListener("keydown", (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), v = visibles(), i = v.indexOf(act);
+  if (k === "v" && ci >= 0) decide(ci, "validated", true);
+  else if (k === "r" && ci >= 0) { e.preventDefault(); decide(ci, "rejected", false); }
+  else if (k === "z") deshacer();
+  else if (k === "j" && v[i + 1]) elegir(v[i + 1].code);
+  else if (k === "k" && v[i - 1]) elegir(v[i - 1].code);
+  else if ((k === "arrowdown" || k === "arrowup") && act?.cp.length) { e.preventDefault(); ci = Math.min(Math.max(ci + (k === "arrowdown" ? 1 : -1), 0), act.cp.length - 1); pintaMesa(true); }
+});
+/* Un código de HU, CP o clúster abre el requisito correspondiente. Escape no cierra nada aquí. */
+alElegir = (c) => {
+  if (!c) { if (act) { history.replaceState(null, "", "#" + act.code); enlaces(); } ir(act, Math.max(ci, 0)); return; }
+  const x = M.get(c), r = x.tipo === "rf" ? x : M.get(x.rf[0]);
+  if (!r) return;
+  const p = x.tipo === "cp" ? r.cp.indexOf(c) : r.cp.findIndex((y) => !est(r.code, y));
+  ir(r, Math.max(p, 0));
+};
+const ini = elegido(), pri = orden.find(F.pend);
+if (ini) alElegir(ini); else ir(pri);
+}
+</script></body></html>

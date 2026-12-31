@@ -5,10 +5,11 @@ import Button from "@mui/material/Button";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { useExecutionProgress } from "@/features/generation";
+import type { TraceabilityLocation } from "@/features/traceability";
 import { BackButton } from "@/shared/components/BackButton";
 import { TRACEABILITY_LABEL } from "../constants";
 
-/** Cytoscape y el explorador van en su propio chunk: solo se descargan al abrir esta ficha. */
+/** El explorador va en su propio chunk: solo se descarga al abrir esta ficha. */
 const TraceabilityExplorer = lazy(() =>
     import("@/features/traceability").then((module) => ({
         default: module.TraceabilityExplorer,
@@ -18,17 +19,22 @@ const TraceabilityExplorer = lazy(() =>
 export interface TraceabilityPageProps {
     /** Identificador de la ejecución (viene de la ruta). */
     executionId: string;
+    /** Modo y artefacto elegido (vienen de la ruta). */
+    location: TraceabilityLocation;
+    onLocationChange: (location: TraceabilityLocation) => void;
     onBack: () => void;
 }
 
 /**
- * Ficha «Trazabilidad de los resultados» (`/results/:id`): volver, título y el explorador radial
- * (d-10) para generaciones finales. La generación se consulta para distinguir carga, error de
+ * Ficha «Trazabilidad de los resultados» (`/results/:id`): volver, título y los resultados en mapa
+ * o lectura (d-35) para generaciones finales. La generación se consulta para distinguir carga, error de
  * red, enlace roto (404/400) y generaciones aún en curso. La página ocupa todo el alto disponible
- * (anclada al `main` del layout) para que el lienzo llene el viewport sin scroll de página.
+ * (anclada al `main` del layout) para que cada modo tenga su propio scroll.
  */
 export function TraceabilityPage({
     executionId,
+    location,
+    onLocationChange,
     onBack,
 }: TraceabilityPageProps) {
     // Mensaje cuando la ejecución no existe (404) o el enlace no es válido (400).
@@ -115,7 +121,11 @@ export function TraceabilityPage({
                             />
                         }
                     >
-                        <TraceabilityExplorer generation={generation} />
+                        <TraceabilityExplorer
+                            generation={generation}
+                            location={location}
+                            onLocationChange={onLocationChange}
+                        />
                     </Suspense>
                 </Box>
             )}

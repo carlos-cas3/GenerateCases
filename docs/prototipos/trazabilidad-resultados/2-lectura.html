@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lectura continua</title><link rel="stylesheet" href="base.css">
+<style>
+.cont{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;padding:0 24px 40px;max-width:1560px;width:100%;margin:0 auto}
+.head{max-width:1560px;width:100%;margin:0 auto}
+aside{position:sticky;top:0;align-self:start;padding-top:12px;max-height:100vh;overflow:auto}
+aside a{display:block;color:var(--ink);text-decoration:none;padding:9px 12px;border-radius:10px;font-size:14px;font-weight:550}
+aside a:hover{background:#EDF1F7}aside a.on{background:var(--pri-s);color:var(--pri-d)}
+aside small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.trazo{display:flex;height:5px;gap:2px;margin-top:6px}.trazo i{flex:1;background:var(--pri);border-radius:2px}.trazo i.s{background:var(--warn-b)}
+.filtros{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.filtros .btn{margin-left:auto}
+section h2{font-size:19px;padding:20px 0 10px;scroll-margin-top:60px}
+section h2 span{font-weight:400;font-size:14px;color:var(--mut);margin-left:8px}
+.hu{display:grid;grid-template-columns:minmax(220px,30%) 1fr;background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;scroll-margin-top:64px}
+.hu.sel{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.voz{align-self:start;position:sticky;top:60px;padding:16px 18px;font-size:15px;line-height:1.55}
+.voz .cod{display:block;color:var(--mut);font-size:13px;margin-bottom:4px}
+.voz details{margin-top:8px;font-size:14px}.voz summary{cursor:pointer;color:var(--warn);font-weight:600}.voz ul{padding-left:18px;margin:6px 0 0}
+.rama{border-left:1px solid var(--line)}
+.rf{padding:14px 18px 8px 34px;position:relative;scroll-margin-top:64px}
+.rf+.rf{border-top:1px solid var(--line)}
+.rf::before{content:"";position:absolute;left:-1px;top:25px;width:22px;border-top:2px solid var(--pri)}
+.rf::after{content:"";position:absolute;left:18px;top:21px;width:9px;height:9px;border-radius:50%;background:var(--pri)}
+.rf.sin::before{border-top:2px dashed var(--warn-b)}.rf.sin::after{background:#fff;border:2px solid var(--warn-b)}
+.rf.marca,.caso.marca>summary{background:var(--pri-s)}
+.rf>p{font-weight:600;margin-bottom:8px}.rf>p .cod{color:var(--mut);margin-right:8px}
+.rf .aviso{margin:4px 0 8px}
+.cuerpo{max-width:760px}
+@media(max-width:900px){.cont{grid-template-columns:minmax(0,1fr);padding:0 16px 30px;gap:0}aside{position:static;display:flex;overflow-x:auto;gap:4px}aside a{flex:none}.hu{grid-template-columns:minmax(0,1fr)}.voz{position:static}.rama{border-left:0;border-top:1px solid var(--line)}}
+@media print{.proto,.nav,.filtros,aside,.buscar{display:none}.cont{display:block}.hu{break-inside:avoid}}
+</style></head><body>
+<div class="cont"><aside id="idx" aria-label="Actores"></aside><main><div class="filtros"><span id="f"></span><button class="btn" id="abre">Desplegar pasos</button></div><div id="doc"></div></main></div>
+<script src="datos.js"></script><script src="base.js"></script><script>
+{
+marco(2);
+let filtro = "todo", abierto = false;
+const conFuga = (h) => h.rf.some((r) => !M.get(r).cp.length) || !h.rf.length;
+const pasa = { todo: () => true, sin: conFuga, duda: (h) => h.cls === "requiere_aclaracion", aviso: (h) => h.val === "valid_with_warnings" };
+const cuenta = (k) => G.hu.filter(pasa[k]).length;
+$("#f").innerHTML = seg("filtro", [["todo", `Todas las historias (${G.hu.length})`], ["sin", `Con requisitos sin casos (${cuenta("sin")})`], ["duda", `Requieren aclaración (${cuenta("duda")})`], ["aviso", `Con avisos (${cuenta("aviso")})`]], filtro);
+const actores = [...new Set(G.hu.map((h) => h.actor))];
+function pinta() {
+  let idx = "", doc = "";
+  actores.forEach((a, i) => {
+    const hs = G.hu.filter((h) => h.actor === a && pasa[filtro](h));
+    if (!hs.length) return;
+    const rf = G.rf.filter((r) => r.actor === a);
+    const ok = rf.filter((r) => r.cp.length).length;
+    idx += `<a href="#" data-a="${i}">${esc(a)}<small>${ok} de ${pl(rf.length, "requisito", "requisitos")} con casos</small><span class="trazo">${rf.map((r) => `<i class="${r.cp.length ? "" : "s"}"></i>`).join("")}</span></a>`;
+    doc += `<section><h2 id="a${i}">${esc(a)}<span>${pl(hs.length, "historia", "historias")}</span></h2>${hs.map((h) => `<article class="hu" id="${h.code}"><div class="voz"><span class="cod">${h.code}</span>${esc(h.texto)}<div style="margin-top:8px">${etiquetaHU(h)}</div>
+      ${h.dudas.length ? `<details><summary>${pl(h.dudas.length, "pregunta", "preguntas")} por aclarar</summary><ul>${h.dudas.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}</div>
+      <div class="rama">${h.rf.map((c) => M.get(c)).filter((r) => filtro !== "sin" || !r.cp.length).map((r) => `<div class="rf${r.cp.length ? "" : " sin"}" id="${r.code}"><p><span class="cod">${r.code}</span>${esc(r.corto)}</p>${r.cp.length ? r.cp.map((c) => caso(c, abierto)).join("") : `<div class="aviso"><b>Sin casos de prueba.</b> ${porque(r)}</div>`}</div>`).join("") || `<div class="rf sin"><p>Sin requisitos derivados</p></div>`}</div></article>`).join("")}</section>`;
+  });
+  $("#idx").innerHTML = idx; $("#doc").innerHTML = doc || `<p class="mut" style="padding:40px 0">Ninguna historia cumple este filtro.</p>`;
+  espia();
+}
+const suave = matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
+$("#idx").onclick = (e) => { const a = e.target.closest("a"); if (a) { e.preventDefault(); $("#a" + a.dataset.a).scrollIntoView({ behavior: suave }); } };
+function espia() {
+  const hs = $$("section h2"); let on = hs[0];
+  for (const h of hs) if (h.getBoundingClientRect().top < 120) on = h;
+  if (hs.length && innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && scrollY > 0) on = hs.at(-1);
+  for (const a of $$("#idx a")) a.classList.toggle("on", "a" + a.dataset.a === on?.id);
+}
+addEventListener("scroll", espia, { passive: true });
+onSeg("filtro", (v) => { filtro = v; pinta(); scrollTo(0, 0); });
+$("#abre").onclick = () => { abierto = !abierto; $("#abre").textContent = abierto ? "Plegar pasos" : "Desplegar pasos"; for (const d of $$("details.caso")) d.open = abierto; };
+alElegir = (c) => {
+  for (const x of $$(".sel,.marca")) x.classList.remove("sel", "marca");
+  if (!c) return;
+  const x = M.get(c), rf = x.tipo === "rf" ? c : x.rf[0], id = x.tipo === "hu" ? c : rf;
+  if (!document.getElementById(id)) { filtro = "todo"; for (const b of $$("#filtro button")) b.setAttribute("aria-pressed", b.dataset.v === "todo"); pinta(); }
+  let el = document.getElementById(id);
+  if (!el) return;
+  el.closest(".hu").classList.add("sel");
+  if (x.tipo === "cp") { el = $(`[data-c="${c}"]`, el); el.open = true; }
+  if (x.tipo !== "hu") el.classList.add("marca");
+  el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.7 ? "start" : "center" });
+};
+pinta(); alElegir(elegido());
+}
+</script></body></html>

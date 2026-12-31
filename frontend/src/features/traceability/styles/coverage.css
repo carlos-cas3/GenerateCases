@@ -1,0 +1,788 @@
+/*
+ * «Mapa» y «Lectura» de los resultados (d-35). Todo cuelga de .traceability-root, que define los
+ * tokens del tema en traceability.css. Azul = tiene casos; ámbar discontinuo = hueco.
+ */
+
+.traceability-root {
+  --cv-warn: #8a5406;
+  --cv-warn-line: #e3a72f;
+  --cv-warn-soft: #fff4da;
+  --cv-soft: #e8edf9;
+  --cv-muted: #5a6880;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.traceability-root :is(.cv-header, .cv-map, .cv-reading) :is(h2, h3, h4, p, ul, ol, dl, dd) {
+  margin: 0;
+}
+
+.traceability-root :is(.cv-map, .cv-reading, .cv-header) button {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Piezas ---------- */
+
+.traceability-root .cv-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-bottom: 14px;
+}
+
+.traceability-root .cv-header h2 {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.traceability-root .cv-header .search {
+  flex: 0 1 340px;
+}
+
+.traceability-root .cv-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e8edf4;
+}
+
+.traceability-root .cv-segmented button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #44516a;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.traceability-root .cv-segmented button[aria-pressed="true"] {
+  background: var(--tr-panel);
+  color: var(--tr-text);
+  box-shadow: 0 1px 3px rgba(23, 32, 51, 0.19);
+}
+
+.traceability-root .cv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.traceability-root .cv-toolbar > span:not(.cv-segmented) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.traceability-root .cv-button {
+  margin-left: auto;
+  padding: 7px 14px;
+  border: 1px solid #b8c3d4;
+  border-radius: 10px;
+  background: var(--tr-panel);
+  font-weight: 600;
+}
+
+.traceability-root .cv-button:hover {
+  background: #f2f5fa;
+}
+
+.traceability-root .cv-code {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.traceability-root .cv-muted {
+  color: var(--cv-muted);
+}
+
+.traceability-root .cv-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: #edf1f7;
+  color: #44516a;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.traceability-root .cv-tag.warn {
+  background: var(--cv-warn-soft);
+  color: var(--cv-warn);
+}
+
+.traceability-root .cv-tag.validated {
+  background: #e3f2ea;
+  color: var(--tr-green);
+}
+
+.traceability-root .cv-tag.rejected {
+  background: #fbe9e7;
+  color: var(--tr-red);
+}
+
+.traceability-root .cv-notice {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--cv-warn-soft);
+  color: #5f3b05;
+  font-size: 14px;
+}
+
+.traceability-root button.cv-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tr-accent);
+  font-weight: 650;
+}
+
+.traceability-root .cv-link:hover {
+  text-decoration: underline;
+}
+
+.traceability-root .cv-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.traceability-root button.cv-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 9px 2px;
+  border: 0;
+  border-top: 1px solid var(--tr-border);
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+
+.traceability-root .cv-row:hover {
+  background: #f5f8fc;
+}
+
+.traceability-root .cv-row .cv-code {
+  color: var(--tr-accent);
+}
+
+/* ---------- Caso de prueba ---------- */
+
+.traceability-root .cv-case.highlighted > .cv-row {
+  background: var(--cv-soft);
+}
+
+.traceability-root .cv-case-body {
+  max-width: 760px;
+  padding: 4px 2px 16px;
+  font-size: 14px;
+}
+
+.traceability-root .cv-case-body h4 {
+  margin: 14px 0 4px;
+  color: var(--cv-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.traceability-root :is(.cv-case-body, .cv-panel, .cv-voice) ul {
+  padding-left: 18px;
+}
+
+.traceability-root .cv-data > div {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+  justify-content: start;
+  gap: 2px 14px;
+}
+
+.traceability-root .cv-data dt {
+  color: var(--cv-muted);
+}
+
+.traceability-root .cv-data dd {
+  overflow-wrap: anywhere;
+}
+
+.traceability-root .cv-steps {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.traceability-root .cv-steps li {
+  position: relative;
+  padding: 0 0 10px 30px;
+  counter-increment: step;
+}
+
+.traceability-root .cv-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cv-soft);
+  color: #26448f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.traceability-root .cv-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 2px;
+  left: 9.5px;
+  width: 1px;
+  background: #c9d4ea;
+}
+
+.traceability-root .cv-steps small {
+  display: block;
+  color: var(--cv-muted);
+  font-size: 13px;
+}
+
+/* ---------- Mapa ---------- */
+
+.traceability-root .cv-map {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+
+.traceability-root .cv-map.with-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 430px);
+}
+
+.traceability-root .cv-map-main {
+  min-height: 0;
+  overflow: auto;
+  padding: 3px;
+}
+
+.traceability-root .cv-flow {
+  display: flex;
+  padding: 0;
+  margin-bottom: 14px;
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius);
+  background: var(--tr-panel);
+  font-size: 14px;
+  list-style: none;
+}
+
+.traceability-root .cv-map .cv-flow {
+  margin-bottom: 14px;
+}
+
+.traceability-root .cv-flow li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px 18px;
+}
+
+.traceability-root .cv-flow li + li {
+  border-left: 1px solid var(--tr-border);
+}
+
+.traceability-root .cv-flow li + li::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border: solid var(--tr-border);
+  border-width: 1px 1px 0 0;
+  background: var(--tr-panel);
+  transform: rotate(45deg);
+}
+
+.traceability-root .cv-flow b {
+  display: block;
+  font-size: 27px;
+  line-height: 1.15;
+}
+
+.traceability-root .cv-flow em,
+.traceability-root button.cv-flow-focus {
+  display: block;
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cv-warn);
+  font-style: normal;
+  font-weight: 650;
+  text-align: left;
+}
+
+.traceability-root .cv-flow-focus {
+  text-decoration: underline;
+  text-decoration-color: var(--cv-warn-line);
+  text-underline-offset: 3px;
+}
+
+.traceability-root .cv-flow-focus[aria-pressed="true"] {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+.traceability-root .cv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0;
+  color: #44516a;
+  list-style: none;
+}
+
+.traceability-root .cv-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.traceability-root .cv-legend i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.traceability-root .cv-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+}
+
+.traceability-root .cv-groups h2 {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.traceability-root .cv-groups h2 span {
+  color: var(--cv-muted);
+  font-weight: 400;
+}
+
+.traceability-root .cv-groups section > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.traceability-root button.cv-tile {
+  display: flex;
+  flex-direction: column;
+  width: 158px;
+  height: 112px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  transition: opacity 0.15s ease;
+}
+
+.traceability-root .cv-tile-text {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 2px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.traceability-root .cv-tile strong {
+  font-weight: 650;
+}
+
+.traceability-root .cv-tile strong:last-child {
+  margin-top: auto;
+}
+
+.traceability-root .cv-tile:hover {
+  box-shadow: 0 0 0 2px var(--tr-accent);
+}
+
+.traceability-root .cv-tile[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--tr-text);
+}
+
+.traceability-root .cv-tile.dimmed {
+  opacity: 0.22;
+}
+
+.traceability-root .cv-tone-gap {
+  border: 1.5px dashed var(--cv-warn-line) !important;
+  background: var(--tr-panel);
+  color: #5f3b05 !important;
+}
+
+.traceability-root .cv-tone-none {
+  border: 1.5px dashed #9aa8be !important;
+  background: var(--tr-panel);
+  color: #44516a !important;
+}
+
+.traceability-root .cv-tone-plain {
+  background: #e4eaf4;
+}
+
+.traceability-root .cv-tone-warn {
+  background: #fbe3ae;
+}
+
+.traceability-root .cv-tone-b1 {
+  background: #e0e8fa;
+}
+
+.traceability-root .cv-tone-b2 {
+  background: #c3d2f4;
+}
+
+.traceability-root .cv-tone-b3 {
+  background: #4a6bc0;
+  color: #fff !important;
+}
+
+.traceability-root .cv-tone-b4 {
+  background: #26448f;
+  color: #fff !important;
+}
+
+.traceability-root .cv-panel {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius);
+  background: var(--tr-panel);
+  font-size: 14px;
+}
+
+.traceability-root .cv-panel-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cv-muted);
+}
+
+.traceability-root .cv-panel-top button {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.traceability-root .cv-panel-top button:hover {
+  background: #edf1f7;
+}
+
+.traceability-root .cv-panel h2 {
+  margin: 8px 0 14px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.traceability-root .cv-panel h3 {
+  margin: 22px 0 8px;
+  font-size: 14px;
+}
+
+/* ---------- Lectura ---------- */
+
+.traceability-root .cv-reading {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 3px 24px;
+}
+
+.traceability-root .cv-toolbar.sticky {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  margin: 0;
+  padding: 4px 0 12px;
+  background: var(--tr-bg);
+}
+
+.traceability-root .cv-index {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
+.traceability-root .cv-index button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+
+.traceability-root .cv-index button:hover {
+  background: #edf1f7;
+}
+
+.traceability-root .cv-index button[aria-current] {
+  background: var(--cv-soft);
+  color: #26448f;
+}
+
+.traceability-root .cv-index small {
+  display: block;
+  color: var(--cv-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.traceability-root .cv-bar {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  margin-top: 6px;
+}
+
+.traceability-root .cv-bar i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--tr-accent);
+}
+
+.traceability-root .cv-bar i.gap {
+  background: var(--cv-warn-line);
+}
+
+.traceability-root .cv-reading section h2 {
+  padding: 14px 0 10px;
+  font-size: 19px;
+  scroll-margin-top: 50px;
+}
+
+.traceability-root .cv-reading section h2 span {
+  margin-left: 8px;
+  color: var(--cv-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.traceability-root .cv-story {
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
+  margin-bottom: 12px;
+  border: 1px solid var(--tr-border);
+  border-radius: 14px;
+  background: var(--tr-panel);
+}
+
+.traceability-root .cv-story.loose {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.traceability-root .cv-story.highlighted {
+  border-color: var(--tr-accent);
+  box-shadow: 0 0 0 1px var(--tr-accent);
+}
+
+.traceability-root :is(.cv-story, .cv-branch, .cv-case) {
+  scroll-margin-top: 58px;
+}
+
+.traceability-root .cv-voice {
+  position: sticky;
+  top: 54px;
+  align-self: start;
+  padding: 16px 18px;
+}
+
+.traceability-root .cv-voice .cv-code {
+  color: var(--cv-muted);
+  font-size: 13px;
+}
+
+.traceability-root .cv-voice p {
+  margin: 4px 0 8px;
+  white-space: pre-line;
+}
+
+.traceability-root .cv-voice details {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.traceability-root .cv-voice summary {
+  color: var(--cv-warn);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.traceability-root .cv-branches {
+  border-left: 1px solid var(--tr-border);
+}
+
+.traceability-root .cv-branch {
+  position: relative;
+  padding: 14px 18px 10px 34px;
+}
+
+.traceability-root .cv-branch + .cv-branch {
+  border-top: 1px solid var(--tr-border);
+}
+
+.traceability-root .cv-branch::before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  left: -1px;
+  width: 22px;
+  border-top: 2px solid var(--tr-accent);
+}
+
+.traceability-root .cv-branch::after {
+  content: "";
+  position: absolute;
+  top: 21px;
+  left: 18px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tr-accent);
+}
+
+.traceability-root .cv-branch.gap::before {
+  border-top: 2px dashed var(--cv-warn-line);
+}
+
+.traceability-root .cv-branch.gap::after {
+  border: 2px solid var(--cv-warn-line);
+  background: var(--tr-panel);
+}
+
+.traceability-root .cv-branch.highlighted {
+  background: var(--cv-soft);
+}
+
+.traceability-root .cv-branch > h4 {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.traceability-root .cv-branch > h4 .cv-code {
+  margin-right: 6px;
+  color: var(--cv-muted);
+}
+
+@media (max-width: 900px) {
+  .traceability-root .cv-map {
+    display: block;
+    overflow: auto;
+  }
+
+  .traceability-root .cv-map .cv-panel {
+    position: fixed;
+    z-index: 1200;
+    inset: auto 0 0;
+    max-height: 70vh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.2);
+  }
+
+  .traceability-root .cv-flow {
+    flex-wrap: wrap;
+  }
+
+  .traceability-root .cv-flow li {
+    flex: 1 0 40%;
+  }
+
+  .traceability-root .cv-flow li + li {
+    border-left: 0;
+  }
+
+  .traceability-root .cv-flow li + li::before {
+    display: none;
+  }
+
+  .traceability-root .cv-groups section {
+    width: 100%;
+  }
+
+  .traceability-root button.cv-tile {
+    width: calc(50% - 3px);
+  }
+
+  .traceability-root .cv-reading {
+    display: block;
+  }
+
+  .traceability-root .cv-index {
+    position: static;
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .traceability-root .cv-index button {
+    flex: none;
+    width: auto;
+  }
+
+  .traceability-root .cv-toolbar.sticky,
+  .traceability-root .cv-voice {
+    position: static;
+  }
+
+  .traceability-root .cv-story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .traceability-root .cv-branches {
+    border-top: 1px solid var(--tr-border);
+    border-left: 0;
+  }
+}

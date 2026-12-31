@@ -102,3 +102,10 @@ describe('traceabilityService', () => {
         expect(requestMock).toHaveBeenCalledWith('/generations/g%2F1/test-cases/t%2F2', { signal })
     })
 })
+
+it('getResults pide results-bundle una sola vez', async () => {
+    requestMock.mockReset().mockResolvedValue({ generation_id: 'g/1' })
+    const signal = new AbortController().signal
+    await expect(traceabilityService.getResults('g/1', signal)).resolves.toEqual({ generation_id: 'g/1' })
+    expect(requestMock.mock.calls).toEqual([['/generations/g%2F1/results-bundle', { signal }]])
+})

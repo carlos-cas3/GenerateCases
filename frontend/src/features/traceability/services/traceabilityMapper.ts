@@ -18,6 +18,7 @@ import type {
 import type {
     ClusterDto,
     RequirementDto,
+    ResultsBundleDto,
     TestCaseDto,
     TestCaseSummaryDto,
     TraceabilityBundleDto,
@@ -277,6 +278,37 @@ export function toTestCaseDetail(dto: TestCaseDto): TestCaseDetail {
             validationMethod: text(link.validation_method),
             validationNotes: text(link.validation_notes),
         })),
+    };
+}
+
+/**
+ * `results-bundle` → las listas que consume `toDataset`. La tabla de trazabilidad no viene en esa
+ * respuesta: se arma con los vínculos de cada CP (`covered` = algún vínculo validado, como la API).
+ */
+export function fromResultsBundle(results: ResultsBundleDto): TraceabilityBundleDto {
+    return {
+        userStories: results.user_stories,
+        requirements: results.requirements,
+        clusters: results.clusters,
+        testCases: results.test_cases,
+        traceability: results.requirements.map(({ id, code, description }) => {
+            const testCases = results.test_cases.flatMap((testCase) =>
+                testCase.requirements
+                    .filter((link) => link.requirement_id === id)
+                    .map((link) => ({
+                        id: testCase.id,
+                        code: testCase.code,
+                        title: testCase.title,
+                        relation_status: link.relation_status,
+                    })),
+            );
+            return {
+                requirement: { id, code, description },
+                user_stories: [],
+                test_cases: testCases,
+                covered: testCases.some((testCase) => testCase.relation_status === "validated"),
+            };
+        }),
     };
 }
 

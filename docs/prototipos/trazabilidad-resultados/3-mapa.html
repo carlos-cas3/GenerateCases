@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapa de cobertura</title><link rel="stylesheet" href="base.css">
+<style>
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr;gap:16px;padding:0 24px 20px}
+main.con{grid-template-columns:1fr minmax(340px,430px)}
+.zona{overflow:auto;min-height:0}
+.flujo{display:grid;grid-template-columns:repeat(var(--n),1fr);background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
+.flujo div{padding:14px 18px;position:relative;font-size:14px}
+.flujo div+div{border-left:1px solid var(--line)}
+.flujo div+div::before{content:"";position:absolute;left:-6px;top:28px;width:10px;height:10px;background:#fff;border:solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
+.flujo b{font-size:28px;line-height:1.1;display:block}
+.flujo .lnk{color:var(--warn);font-size:14px;display:block;margin-top:3px}
+.barra{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;font-size:14px;margin-bottom:12px}
+.barra>span{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gs{display:flex;flex-wrap:wrap;gap:14px 18px}
+.g h2{font-size:14px;margin:0 0 6px;display:flex;gap:8px}.g h2 span{font-weight:400;color:var(--mut)}
+.g{flex:0 1 auto}.g>div{display:flex;flex-wrap:wrap;gap:6px}
+.t{width:158px;height:112px;border:1px solid transparent;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;font-size:13px;line-height:1.3;transition:opacity .15s}
+.t p{overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;margin:2px 0 4px}
+.t span:last-child{margin-top:auto}.t span{display:flex;justify-content:space-between;font-weight:650;gap:6px;white-space:nowrap}
+.t:hover{box-shadow:0 0 0 2px var(--pri)}.t.sel{box-shadow:0 0 0 3px var(--ink)}
+.t.off{opacity:.2}
+.k0{background:#fff;border:1.5px dashed var(--warn-b);color:#5F3B05}
+.k1{background:#E4EBFA}.k2{background:#C3D2F4}.k3{background:#4A6BC0;color:#fff}.k4{background:#26448F;color:#fff}
+.kw{background:#FBE3AE}.kn{background:#E9EEF6}
+.kx{background:#fff;border:1.5px dashed #9AA8BE;color:#44516A}
+.ley i{width:16px;height:16px;border-radius:4px;display:inline-block}.ley em{font-style:normal;display:inline-flex;gap:6px;align-items:center;margin-right:8px;color:#44516A}
+@media(max-width:900px){main,main.con{grid-template-columns:minmax(0,1fr);padding:0 16px 20px}.con .panel{order:-1}.flujo{grid-template-columns:1fr 1fr}.t{width:calc(50% - 3px)}.g{width:100%}}
+</style></head><body>
+<main id="m"><div class="zona"><div class="flujo" id="flujo"></div><div class="barra"><span>Agrupar por <span id="a"></span></span><span>Colorear por <span id="b"></span></span><span class="ley" id="ley"></span></div><div class="gs" id="gs"></div></div><aside class="panel" id="p" hidden aria-label="Detalle"></aside></main>
+<script src="datos.js"></script><script src="base.js"></script><script>
+{
+marco(3);
+let por = OPC[0][0], lente = "casos", foco = null, sel = null;
+const LENTES = [["casos", "Casos"], ["historia", "Calidad de la historia"], ...(G.cl.length ? [["afin", "Afinidad con su clúster"]] : [])];
+$("#a").innerHTML = seg("por", OPC.filter(([v]) => v !== "historia"), por === "historia" ? (por = "actor") : por);
+$("#b").innerHTML = seg("len", LENTES, lente);
+const con = G.rf.length - SIN.length, enCl = G.rf.filter((r) => r.cl).length;
+const et = [
+  [G.hu.length, "historias", DUDA.length && ["duda", `${DUDA.length} por aclarar`]],
+  [G.rf.length, "requisitos", 0],
+  ...(G.agrupada ? [[enCl, "agrupados en " + pl(G.cl.length, "clúster", "clústeres"), G.rf.length - enCl && ["sin", `${G.rf.length - enCl} quedaron fuera`]]] : []),
+  [con, "requisitos con casos", SIN.length && !G.agrupada && ["sin", `${SIN.length} sin casos`]],
+  [G.cp.length, "casos de prueba", 0],
+];
+$("#flujo").style.setProperty("--n", et.length);
+$("#flujo").innerHTML = et.map(([n, t, f]) => `<div><b>${n}</b>${t}${f ? `<button class="lnk" data-f="${f[0]}" aria-pressed="false">${f[1]}</button>` : ""}</div>`).join("");
+$("#flujo").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; foco = foco === b.dataset.f ? null : b.dataset.f; for (const x of $$("[data-f]")) { x.setAttribute("aria-pressed", x.dataset.f === foco); x.style.textDecoration = x.dataset.f === foco ? "underline" : ""; } marca(); };
+const L = {
+  casos: { de: (r) => (r.cp.length ? ["k" + Math.min(4, r.cp.length), pl(r.cp.length, "caso", "casos")] : ["k0", "Sin casos"]), ley: [["k0", "Sin casos"], ["k1", "1"], ["k2", "2"], ["k3", "3"], ["k4", "4 o más"]] },
+  historia: { de: (r) => { const h = M.get(r.hu[0]); return !h ? ["kx", "Sin historia"] : h.cls === "requiere_aclaracion" ? ["k0", "Por aclarar"] : h.val === "valid_with_warnings" ? ["kw", "Con avisos"] : ["kn", "Válida"]; }, ley: [["kn", "Válida"], ["kw", "Con avisos"], ["k0", "Por aclarar"]] },
+  afin: { de: (r) => (r.sim ? [r.sim < 0.9 ? "k1" : r.sim < 0.95 ? "k2" : "k4", dec(r.sim)] : ["kx", "Sin clúster"]), ley: [["k1", "Menos de 0,90"], ["k2", "0,90 a 0,95"], ["k4", "0,95 o más"], ["kx", "Sin clúster"]] },
+};
+function pinta() {
+  $("#ley").innerHTML = L[lente].ley.map(([k, t]) => `<em><i class="${k}"></i>${t}</em>`).join("");
+  $("#gs").innerHTML = grupos(por).sort((x, y) => !!y.fuera - !!x.fuera).map((g) => `<section class="g"><h2>${esc(g.nombre)}<span>${g.rf.filter((r) => r.cp.length).length} de ${g.rf.length} con casos</span></h2><div>${g.rf.map((r) => { const [k, t] = L[lente].de(r); return `<button class="t ${k}" data-t="${r.code}" title="${esc(r.texto)}"><span>${r.code}</span><p>${esc(r.corto)}</p><span>${t}</span></button>`; }).join("")}</div></section>`).join("");
+  marca();
+}
+function marca() {
+  const s = sel ? cadena(sel) : null;
+  for (const t of $$(".t")) {
+    const r = M.get(t.dataset.t), dentro = s ? (M.get(sel).tipo === "rf" ? true : s.has(r.code)) : foco === "sin" ? !r.cp.length : foco === "duda" ? DUDA.some((h) => h.rf.includes(r.code)) : true;
+    t.classList.toggle("off", !dentro); t.classList.toggle("sel", r.code === sel);
+  }
+}
+$("#gs").onclick = (e) => { const t = e.target.closest(".t"); if (t) elegir(t.dataset.t === sel ? null : t.dataset.t); };
+$("#gs").onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && e.target.matches(".t")) { const ts = $$(".t"); ts[ts.indexOf(e.target) + d]?.focus(); } };
+onSeg("por", (v) => { por = v; pinta(); }); onSeg("len", (v) => { lente = v; pinta(); });
+alElegir = (c) => {
+  sel = c; $("#m").classList.toggle("con", !!c); $("#p").hidden = !c;
+  $("#p").innerHTML = c ? detalle(c) : ""; $("#p").scrollTop = 0; marca();
+  $(".t.sel")?.scrollIntoView({ block: "nearest" });
+};
+pinta(); alElegir(elegido());
+}
+</script></body></html>

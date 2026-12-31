@@ -1,151 +1,15 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Generation } from '@/features/generation'
-import { ApiError } from '@/shared/api'
-import type { TestCaseDto, TraceabilityBundleDto } from '../services/traceabilityDto'
-import { TOO_MANY_PAGES, traceabilityService } from '../services/traceabilityService'
+import { resultsBundle } from '../__fixtures__/results'
+import type { ResultsBundleDto } from '../services/traceabilityDto'
+import { traceabilityService } from '../services/traceabilityService'
+import type { TraceabilityLocation } from '../types'
 import { TraceabilityExplorer } from './TraceabilityExplorer'
 
-const cyMock = vi.hoisted(() => {
-    interface NodeData {
-        kind?: string
-        artifactId?: string
-        code?: string
-        ringIndex?: number
-        tooltip?: string
-    }
-
-    interface MockNode {
-        data: (key?: string) => unknown
-        renderedPosition: () => { x: number; y: number }
-        renderedOuterWidth: () => number
-        renderedOuterHeight: () => number
-        addClass: () => void
-        removeClass: () => void
-    }
-
-    type Handler = (event: unknown) => void
-
-    const state: {
-        nodeData: NodeData[]
-        handlers: Record<string, Handler[]>
-        added: unknown[][]
-        destroyCalls: number
-    } = {
-        nodeData: [],
-        handlers: {},
-        added: [],
-        destroyCalls: 0,
-    }
-
-    const createNode = (data: NodeData): MockNode => ({
-        data: (key?: string) => (key === undefined ? data : data[key as keyof NodeData]),
-        renderedPosition: () => ({ x: 120, y: 80 }),
-        renderedOuterWidth: () => 164,
-        renderedOuterHeight: () => 54,
-        addClass: () => undefined,
-        removeClass: () => undefined,
-    })
-
-    const createCollection = (list: MockNode[]) => {
-        const collection = {
-            length: list.length,
-            filter: (predicate: (node: MockNode) => boolean) =>
-                createCollection(list.filter(predicate)),
-            forEach: (callback: (node: MockNode, index: number) => void) => {
-                list.forEach(callback)
-            },
-            boundingBox: () => ({ x1: -200, y1: -150, x2: 200, y2: 150 }),
-            remove: () => undefined,
-            addClass: () => undefined,
-            removeClass: () => undefined,
-        }
-        return collection
-    }
-
-    const createCy = () => {
-        let destroyed = false
-        let panValue = { x: 0, y: 0 }
-        let zoomValue = 1
-
-        return {
-            on: (event: string, selectorOrHandler: string | Handler, maybeHandler?: Handler) => {
-                const handler =
-                    typeof selectorOrHandler === 'function' ? selectorOrHandler : maybeHandler
-                if (!handler) return
-                const handlers = state.handlers[event] ?? []
-                handlers.push(handler)
-                state.handlers[event] = handlers
-            },
-            destroyed: () => destroyed,
-            pan: (next?: { x: number; y: number }) => {
-                if (next) panValue = next
-                return panValue
-            },
-            zoom: (next?: number | { level: number }) => {
-                if (typeof next === 'number') zoomValue = next
-                else if (next) zoomValue = next.level
-                return zoomValue
-            },
-            extent: () => ({ x1: -400, y1: -300, x2: 400, y2: 300 }),
-            nodes: () => createCollection(state.nodeData.map(createNode)),
-            edges: () => createCollection([]),
-            elements: () => ({ remove: () => undefined }),
-            add: (definitions: unknown[]) => {
-                state.added.push(definitions)
-            },
-            batch: (callback: () => void) => {
-                callback()
-            },
-            resize: () => undefined,
-            destroy: () => {
-                destroyed = true
-                state.destroyCalls += 1
-            },
-            container: () => null,
-            animate: () => undefined,
-            fit: () => undefined,
-            layout: () => ({ run: () => undefined }),
-            $id: () => null,
-            getElementById: () => null,
-            style: () => undefined,
-        }
-    }
-
-    const reset = () => {
-        state.nodeData = []
-        state.handlers = {}
-        state.added = []
-        state.destroyCalls = 0
-    }
-
-    return { state, createCy, reset }
-})
-
-vi.mock('cytoscape', () => ({
-    default: vi.fn(() => cyMock.createCy()),
-}))
-
-vi.mock('../services/traceabilityService', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../services/traceabilityService')>()
-    return {
-        ...actual,
-        traceabilityService: {
-            getBundle: vi.fn(),
-            getTestCase: vi.fn(),
-        },
-    }
-})
-
-class ResizeObserverStub {
-    observe = vi.fn<(target: Element) => void>()
-    unobserve = vi.fn<(target: Element) => void>()
-    disconnect = vi.fn<() => void>()
-}
-
-const getBundle = vi.mocked(traceabilityService.getBundle)
-const getTestCase = vi.mocked(traceabilityService.getTestCase)
+const getResults = vi.spyOn(traceabilityService, 'getResults')
 
 const generation = (overrides: Partial<Generation> = {}): Generation => ({
     id: 'gen-1',
@@ -158,521 +22,294 @@ const generation = (overrides: Partial<Generation> = {}): Generation => ({
     ...overrides,
 })
 
-const emptyBundle = (): TraceabilityBundleDto => ({
-    userStories: [],
-    requirements: [],
-    clusters: { items: [], unassigned_requirement_ids: [] },
-    testCases: [],
-    traceability: [],
-})
+const onChange = vi.fn()
 
-const bundleWithClusters = (): TraceabilityBundleDto => ({
-    userStories: [
-        {
-            id: 's1',
-            code: 'HU-1',
-            original_text: 'Historia uno',
-            role: 'usuario',
-            action: 'entrar',
-            goal: 'gestionar',
-            validation_status: 'valid',
-            classification: 'candidata_funcional',
-            classification_rationale: 'Correcta',
-            clarification_items: ['Aclarar algo'],
-            position: 1,
-            requirement_ids: ['r1'],
-        },
-        {
-            id: 's2',
-            code: 'HU-2',
-            original_text: 'Historia dos sin requisito',
-            classification: 'candidata_funcional',
-            position: 2,
-        },
-    ],
-    requirements: [
-        {
-            id: 'r1',
-            code: 'RF-1',
-            description: 'Req uno',
-            source_text: 'Texto origen RF-1',
-            user_story_ids: ['s1'],
-        },
-        {
-            id: 'r2',
-            code: 'RF-2',
-            description: 'Req dos sin relación',
-        },
-    ],
-    clusters: {
-        unassigned_requirement_ids: ['r2'],
-        items: [
-            {
-                id: 'c1',
-                name: 'Cluster 1',
-                description: 'Descripción clúster',
-                cluster_label: 1,
-                requirements: [{ requirement_id: 'r1', code: 'RF-1', description: 'Req uno' }],
-            },
-        ],
-    },
-    testCases: [
-        {
-            id: 't1',
-            code: 'CP-1',
-            title: 'Probar login',
-            objective: 'Validar acceso',
-            expected_result: 'Acceso correcto',
-            steps_count: 1,
-            requirement_ids: ['r1'],
-            created_at: '2026-01-01T00:00:00Z',
-        },
-    ],
-    traceability: [
-        {
-            requirement: { id: 'r1', code: 'RF-1', description: 'Req uno' },
-            user_stories: [{ id: 's1', code: 'HU-1' }],
-            test_cases: [
-                {
-                    id: 't1',
-                    code: 'CP-1',
-                    title: 'Probar login',
-                    relation_status: 'validated',
-                },
-            ],
-            covered: true,
-        },
-        {
-            requirement: { id: 'r2', code: 'RF-2', description: 'Req dos sin relación' },
-            user_stories: [],
-            test_cases: [],
-            covered: false,
-        },
-    ],
-})
-
-const bundleWithoutClusters = (): TraceabilityBundleDto => ({
-    userStories: [
-        {
-            id: 's1',
-            code: 'HU-1',
-            original_text: 'Historia uno',
-            classification: 'candidata_funcional',
-            position: 1,
-            requirement_ids: ['r1'],
-        },
-    ],
-    requirements: [{ id: 'r1', code: 'RF-1', description: 'Req uno', user_story_ids: ['s1'] }],
-    clusters: { items: [], unassigned_requirement_ids: [] },
-    testCases: [
-        {
-            id: 't1',
-            code: 'CP-1',
-            title: 'Probar login',
-            steps_count: 1,
-            requirement_ids: ['r1'],
-            created_at: '2026-01-01T00:00:00Z',
-        },
-    ],
-    traceability: [
-        {
-            requirement: { id: 'r1', code: 'RF-1', description: 'Req uno' },
-            user_stories: [{ id: 's1', code: 'HU-1' }],
-            test_cases: [
-                {
-                    id: 't1',
-                    code: 'CP-1',
-                    title: 'Probar login',
-                    relation_status: 'pending',
-                },
-            ],
-            covered: true,
-        },
-    ],
-})
-
-const bundleWithTwoClusters = (): TraceabilityBundleDto => ({
-    userStories: [],
-    requirements: [],
-    clusters: {
-        unassigned_requirement_ids: [],
-        items: [
-            {
-                id: 'c1',
-                name: 'Cluster 1',
-                description: 'Uno',
-                cluster_label: 1,
-                requirements: [],
-            },
-            {
-                id: 'c2',
-                name: 'Cluster 2',
-                description: 'Dos',
-                cluster_label: 2,
-                requirements: [],
-            },
-        ],
-    },
-    testCases: [],
-    traceability: [],
-})
-
-const testCaseDto = (overrides: Partial<TestCaseDto> = {}): TestCaseDto => ({
-    id: 't1',
-    code: 'CP-1',
-    title: 'Probar login',
-    objective: 'Validar acceso',
-    expected_result: 'Acceso correcto',
-    steps_count: 1,
-    requirement_ids: ['r1'],
-    created_at: '2026-01-01T00:00:00Z',
-    preconditions: ['Estar registrado'],
-    test_data: { usuario: 'demo' },
-    steps: [
-        {
-            id: 'st1',
-            step_number: 1,
-            action: 'Ingresar credenciales',
-            expected_result: 'Formulario enviado',
-        },
-    ],
-    requirements: [
-        {
-            requirement_id: 'r1',
-            requirement_code: 'RF-1',
-            relation_status: 'validated',
-            validation_method: 'Manual',
-            validation_notes: 'Revisado',
-        },
-    ],
-    ...overrides,
-})
-
-const emitCy = async (event: string, payload: unknown) => {
-    const handlers = cyMock.state.handlers[event] ?? []
-    await act(async () => {
-        handlers.forEach((handler) => handler(payload))
-    })
+function Harness({ initial, gen }: { initial: Partial<TraceabilityLocation>; gen: Generation }) {
+    const [location, setLocation] = useState<TraceabilityLocation>({ view: 'map', selectedId: null, ...initial })
+    return (
+        <TraceabilityExplorer
+            generation={gen}
+            location={location}
+            onLocationChange={(next) => {
+                onChange(next)
+                setLocation(next)
+            }}
+        />
+    )
 }
 
+const setup = (initial: Partial<TraceabilityLocation> = {}, gen = generation()) => ({
+    user: userEvent.setup(),
+    ...render(<Harness initial={initial} gen={gen} />),
+})
+
+const open = async (initial: Partial<TraceabilityLocation> = {}, bundle = resultsBundle(), gen = generation()) => {
+    getResults.mockResolvedValue(bundle)
+    const view = setup(initial, gen)
+    await screen.findByRole('group', { name: 'Modo de vista' })
+    return view
+}
+
+const tile = (name: RegExp) => screen.getByRole('button', { name })
+
 beforeEach(() => {
-    cyMock.reset()
-    getBundle.mockReset()
-    getTestCase.mockReset()
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+    getResults.mockReset()
+    onChange.mockReset()
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.stubGlobal('CSS', { escape: (value: string) => value })
 })
 
-afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.useRealTimers()
-})
-
-describe('TraceabilityExplorer: estados de carga', () => {
-    it('muestra el esqueleto mientras carga el bundle', () => {
-        getBundle.mockReturnValue(new Promise<TraceabilityBundleDto>(() => undefined))
-        const { container } = render(<TraceabilityExplorer generation={generation()} />)
-
-        const root = container.querySelector('.traceability-root')
-        expect(root).toHaveAttribute('aria-busy', 'true')
-        expect(container.querySelector('.MuiSkeleton-root')).toBeInTheDocument()
-        expect(getBundle).toHaveBeenCalledWith('gen-1', expect.anything())
+describe('estados de carga', () => {
+    it('muestra el esqueleto mientras carga', () => {
+        getResults.mockReturnValue(new Promise<ResultsBundleDto>(() => undefined))
+        const { container } = setup()
+        expect(container.querySelector('.traceability-root')).toHaveAttribute('aria-busy', 'true')
+        expect(getResults).toHaveBeenCalledWith('gen-1', expect.anything())
     })
 
-    it('muestra el error de carga y reintenta al pulsar Reintentar', async () => {
-        getBundle
-            .mockRejectedValueOnce(new Error('caída'))
-            .mockResolvedValueOnce(bundleWithoutClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            'No se pudieron cargar los resultados de la generación.',
-        )
-
+    it('muestra el error y reintenta', async () => {
+        getResults.mockRejectedValueOnce(new Error('caída')).mockResolvedValueOnce(resultsBundle())
+        const { user } = setup()
+        expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los resultados')
         await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-
-        expect(
-            await screen.findByText('1 HU · 1 RF · sin clústeres · 1 CP'),
-        ).toBeInTheDocument()
-        expect(getBundle).toHaveBeenCalledTimes(2)
-    })
-
-    it('prioriza el mensaje de ApiError cuando hay demasiadas páginas', async () => {
-        getBundle.mockRejectedValue(
-            new ApiError(200, TOO_MANY_PAGES, 'Demasiados elementos en una lista'),
-        )
-        render(<TraceabilityExplorer generation={generation()} />)
-
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            'Demasiados elementos en una lista',
-        )
+        expect(await screen.findByRole('heading', { name: 'informe.pdf' })).toBeInTheDocument()
     })
 
     it('no renderiza nada si la carga termina sin datos', async () => {
-        getBundle.mockResolvedValue(undefined as unknown as TraceabilityBundleDto)
-        const { container } = render(<TraceabilityExplorer generation={generation()} />)
-
+        getResults.mockResolvedValue(undefined as unknown as ResultsBundleDto)
+        const { container } = setup()
         await waitFor(() => expect(container).toBeEmptyDOMElement())
     })
 
-    it('muestra el estado vacío cuando la generación no tiene artefactos', async () => {
-        getBundle.mockResolvedValue(emptyBundle())
-        render(<TraceabilityExplorer generation={generation({ status: 'failed' })} />)
-
-        expect(
-            await screen.findByRole('heading', {
-                name: 'La generación no tiene resultados para mostrar.',
-            }),
-        ).toBeInTheDocument()
+    it('avisa cuando la generación no tiene resultados', async () => {
+        getResults.mockResolvedValue({
+            generation_id: 'gen-1',
+            user_stories: [],
+            requirements: [],
+            test_cases: [],
+            clusters: { items: [], unassigned_requirement_ids: [] },
+        })
+        setup({}, generation({ status: 'failed' }))
+        expect(await screen.findByText('La generación no tiene resultados para mostrar.')).toBeInTheDocument()
         expect(screen.getByText(/Estado: Fallida/)).toBeInTheDocument()
     })
 })
 
-describe('TraceabilityExplorer: espacio de trabajo', () => {
-    it('muestra conteos, diagnóstico de huecos y permite cerrar el panel', async () => {
-        cyMock.state.nodeData = [
-            {
-                kind: 'center',
-                artifactId: 'document:gen-1',
-                code: 'informe',
-                ringIndex: 0,
-            },
-            { kind: 'artifact', artifactId: 'r1', code: 'RF-1', ringIndex: 1 },
-        ]
-        getBundle.mockResolvedValue(bundleWithClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-
-        expect(
-            await screen.findByRole('region', { name: 'Explorador de trazabilidad' }),
-        ).toBeInTheDocument()
-        expect(screen.getByText('2 HU · 2 RF · 1 clúster · 1 CP')).toBeInTheDocument()
-        expect(screen.getByText('informe.pdf')).toHaveClass('stage-doc')
-
-        const health = screen.getByRole('button', { name: '2 huecos' })
-        expect(health).toHaveAttribute('aria-pressed', 'false')
-
-        await user.click(await screen.findByRole('button', { name: 'Ver detalles de informe' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
-
-        await user.click(health)
-        expect(
-            screen.queryByRole('complementary', { name: 'Detalle de informe' }),
-        ).not.toBeInTheDocument()
-        expect(health).toHaveAttribute('aria-pressed', 'true')
-
-        const panel = screen.getByRole('complementary', {
-            name: 'Diagnóstico de trazabilidad',
-        })
-        expect(
-            within(panel).getByText(/^2 artefactos tienen una relación esperada que falta\./),
-        ).toBeInTheDocument()
-        expect(within(panel).getByText('Historia sin requisitos derivados')).toBeInTheDocument()
-        expect(within(panel).getByText('Artefacto sin ninguna relación')).toBeInTheDocument()
-
-        await user.click(within(panel).getByRole('button', { name: /RF-2/ }))
-        expect(
-            screen.queryByRole('complementary', { name: 'Diagnóstico de trazabilidad' }),
-        ).not.toBeInTheDocument()
-
-        await user.click(screen.getByRole('button', { name: '2 huecos' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Diagnóstico de trazabilidad' }),
-        ).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: 'Cerrar diagnóstico' }))
-        expect(
-            screen.queryByRole('complementary', { name: 'Diagnóstico de trazabilidad' }),
-        ).not.toBeInTheDocument()
+describe('mapa', () => {
+    it('es la entrada: recorrido, grupos y requisitos sin clúster primero', async () => {
+        await open()
+        const steps = within(screen.getByRole('list', { name: 'De las historias a los casos' }))
+        expect(steps.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+            '3 historias1 por aclarar',
+            '3 requisitos',
+            '2 en 1 clúster1 fuera',
+            '2 con casos1 sin casos',
+            '3 casos de prueba',
+        ])
+        expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual([
+            'Sin clúster',
+            'Cluster 0',
+        ])
+        expect(tile(/^RF-001/)).toHaveTextContent('RF-001Solicitar pruebas2 casos')
+        expect(tile(/^RF-002/)).toHaveTextContent('Sin casos')
     })
 
-    it('cuenta clústeres en plural y muestra trazabilidad completa sin huecos', async () => {
-        getBundle.mockResolvedValue(bundleWithTwoClusters())
-        const first = render(<TraceabilityExplorer generation={generation()} />)
+    it('los avisos del recorrido destacan sus requisitos y se quitan al repetir', async () => {
+        const { user } = await open()
+        await user.click(screen.getByRole('button', { name: '1 sin casos' }))
+        expect(tile(/^RF-001/)).toHaveClass('dimmed')
+        expect(tile(/^RF-002/)).not.toHaveClass('dimmed')
+        await user.click(screen.getByRole('button', { name: '1 por aclarar' }))
+        expect(tile(/^RF-003/)).toHaveClass('dimmed')
+        await user.click(screen.getByRole('button', { name: '1 por aclarar' }))
+        expect(tile(/^RF-003/)).not.toHaveClass('dimmed')
+    })
 
-        expect(
-            await screen.findByRole('region', { name: 'Explorador de trazabilidad' }),
-        ).toBeInTheDocument()
-        expect(screen.getByText('2 clústeres · 0 CP')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: '2 huecos' })).toBeInTheDocument()
-        first.unmount()
+    it('cambia la agrupación y el criterio de color', async () => {
+        const { user } = await open()
+        await user.click(screen.getByRole('button', { name: 'Actor' }))
+        expect(screen.getByRole('region', { name: 'Médico' })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Calidad de la historia' }))
+        expect(tile(/^RF-001/)).toHaveTextContent('Con avisos')
+        expect(tile(/^RF-002/)).toHaveTextContent('Por aclarar')
+        expect(tile(/^RF-003/)).toHaveTextContent('Sin historia')
+        await user.click(screen.getByRole('button', { name: 'Afinidad con su clúster' }))
+        expect(tile(/^RF-001/)).toHaveTextContent('0,92')
+        expect(tile(/^RF-002/)).toHaveTextContent('Sin dato')
+    })
 
-        getBundle.mockResolvedValue(bundleWithoutClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-        expect(
-            await screen.findByText('1 HU · 1 RF · sin clústeres · 1 CP'),
-        ).toBeInTheDocument()
-        const health = screen.getByRole('button', { name: 'Trazabilidad completa' })
-        expect(health).toHaveClass('ok')
-        expect(health).toHaveAttribute('aria-pressed', 'false')
+    it('sin clústeres agrupa por actor y no ofrece las opciones de clúster', async () => {
+        const bundle = resultsBundle()
+        bundle.clusters = { items: [], unassigned_requirement_ids: [] }
+        await open({}, bundle)
+        expect(screen.queryByRole('group', { name: 'Agrupar por' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Afinidad con su clúster' })).not.toBeInTheDocument()
+        expect(screen.getByRole('region', { name: 'Paciente' })).toBeInTheDocument()
+    })
 
-        await user.click(health)
-        const panel = screen.getByRole('complementary', {
-            name: 'Diagnóstico de trazabilidad',
-        })
-        expect(within(panel).getByText('Trazabilidad completa')).toBeInTheDocument()
-
-        await user.click(health)
-        expect(
-            screen.queryByRole('complementary', { name: 'Diagnóstico de trazabilidad' }),
-        ).not.toBeInTheDocument()
+    it('sin requisitos remite a la lectura', async () => {
+        const bundle = resultsBundle()
+        await open({}, { ...bundle, requirements: [], test_cases: [], clusters: { items: [], unassigned_requirement_ids: [] } })
+        expect(screen.getByText(/no tiene requisitos/)).toBeInTheDocument()
     })
 })
 
-describe('TraceabilityExplorer: panel de artefacto y navegación', () => {
-    beforeEach(() => {
-        cyMock.state.nodeData = [
-            {
-                kind: 'center',
-                artifactId: 'document:gen-1',
-                code: 'informe',
-                ringIndex: 0,
-            },
-            { kind: 'artifact', artifactId: 'r1', code: 'RF-1', ringIndex: 1 },
-        ]
+describe('panel de detalle', () => {
+    it('muestra la cadena del requisito y despliega los pasos sin otra petición', async () => {
+        const { user } = await open()
+        await user.click(tile(/^RF-001/))
+        const panel = within(screen.getByRole('complementary', { name: 'Detalle de RF-001' }))
+        expect(panel.getByText(/Como médico, quiero pedir pruebas/)).toBeInTheDocument()
+        expect(panel.getByText('Validada')).toBeInTheDocument()
+        expect(panel.getByText(/similitud con el centroide 0,92/)).toBeInTheDocument()
+
+        await user.click(panel.getByRole('button', { name: /^CP-001/ }))
+        expect(panel.getByText('Acción 1')).toBeInTheDocument()
+        expect(panel.getByText('Sesión iniciada')).toBeInTheDocument()
+        expect(panel.getByText('Tipo prueba')).toBeInTheDocument()
+        expect(panel.getByText('Sí')).toBeInTheDocument()
+        expect(panel.getByText('09:00')).toBeInTheDocument()
+        expect(panel.getByText('a, b')).toBeInTheDocument()
+        expect(panel.getByText('Datos ficticios')).toBeInTheDocument()
+        expect(panel.queryByText('Nulo')).not.toBeInTheDocument()
+        expect(getResults).toHaveBeenCalledTimes(1)
     })
 
-    it('abre el panel, navega por relaciones y vuelve por la ruta', async () => {
-        getBundle.mockResolvedValue(bundleWithClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-
-        expect(
-            await screen.findByRole('region', { name: 'Explorador de trazabilidad' }),
-        ).toBeInTheDocument()
-
-        await user.click(await screen.findByRole('button', { name: 'Ver detalles de informe' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
-
-        await user.click(screen.getByTitle('Cluster 1 — Cluster 1'))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de Cluster 1' }),
-        ).toBeInTheDocument()
-        expect(screen.getByText('Clúster semántico')).toBeInTheDocument()
-
-        await user.click(screen.getByTitle('RF-1 — Req uno'))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de RF-1' }),
-        ).toBeInTheDocument()
-
-        await user.click(screen.getByTitle('Cluster 1 — Cluster 1'))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de Cluster 1' }),
-        ).toBeInTheDocument()
-
-        await user.click(screen.getByRole('button', { name: 'informe' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
+    it('explica por qué un requisito no tiene casos', async () => {
+        await open({ selectedId: 'r2' })
+        expect(screen.getByRole('complementary')).toHaveTextContent(/no lo asignó a ningún clúster/)
     })
 
-    it('selecciona coincidencias de búsqueda y el panel sigue al nuevo foco', async () => {
-        getBundle.mockResolvedValue(bundleWithClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-        await screen.findByRole('region', { name: 'Explorador de trazabilidad' })
-
-        const search = screen.getByRole('combobox', { name: 'Búsqueda global de artefactos' })
-        await user.type(search, 'HU-1')
-        await user.click(await screen.findByRole('option', { name: /HU-1/ }))
-
+    it('recorre clúster, historia y caso, y se cierra con el botón, Escape o la misma tarjeta', async () => {
+        const { user } = await open({ selectedId: 'r1' })
+        const go = (name: string | RegExp) =>
+            user.click(within(screen.getByRole('complementary')).getByRole('button', { name }))
+        await go('Cluster 0')
+        expect(screen.getByRole('complementary', { name: 'Detalle de Cluster 0' })).toBeInTheDocument()
+        expect(tile(/^RF-002Ini/)).toHaveClass('dimmed')
+        await go(/^RF-003/)
+        expect(screen.getByRole('complementary')).toHaveTextContent('Sin historia vinculada.')
+        await go('Cerrar detalle')
         expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-        expect(search).toHaveValue('')
 
-        await user.click(await screen.findByRole('button', { name: 'Ver detalles de informe' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
+        await user.click(tile(/^RF-002/))
+        await go('HU-002')
+        expect(screen.getByRole('complementary')).toHaveTextContent('¿Qué es rápido?')
+        fireEvent.keyDown(document.body, { key: 'a' })
+        expect(screen.getByRole('complementary')).toBeInTheDocument()
+        fireEvent.keyDown(document.body, { key: 'Escape' })
+        expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 
-        await user.type(search, 'HU-1')
-        await user.click(await screen.findByRole('option', { name: /HU-1/ }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de HU-1' }),
-        ).toBeInTheDocument()
-        expect(screen.getByText('Historia uno')).toBeInTheDocument()
+        await user.click(tile(/^RF-002/))
+        await user.click(screen.getByRole('button', { name: /^RF-002Ini/, pressed: true }))
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'map', selectedId: null })
     })
 
-    it('resuelve clics del grafo, ignora artefactos inexistentes y vuelve al inicio', async () => {
-        getBundle.mockResolvedValue(bundleWithClusters())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-        await screen.findByRole('region', { name: 'Explorador de trazabilidad' })
-
-        await user.click(await screen.findByRole('button', { name: 'Ver detalles de informe' }))
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
-
-        await emitCy('tap', {
-            target: { data: () => ({ kind: 'artifact', artifactId: 's1' }) },
-        })
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de HU-1' }),
-        ).toBeInTheDocument()
-
-        await emitCy('tap', {
-            target: { data: () => ({ kind: 'artifact', artifactId: 'fantasma' }) },
-        })
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de HU-1' }),
-        ).toBeInTheDocument()
-
-        const home = await screen.findByRole('button', {
-            name: 'Inicio: volver al documento',
-        })
-        await waitFor(() => expect(home).not.toHaveClass('hidden'))
-        await user.click(home)
-        expect(
-            screen.getByRole('complementary', { name: 'Detalle de informe' }),
-        ).toBeInTheDocument()
+    it('Escape dentro del buscador no cierra el panel', async () => {
+        await open({ selectedId: 'r1' })
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+        expect(screen.getByRole('complementary')).toBeInTheDocument()
     })
 
-    it('carga el detalle del caso, reintenta tras error y reutiliza la caché', async () => {
-        cyMock.state.nodeData = [
-            {
-                kind: 'center',
-                artifactId: 'document:gen-1',
-                code: 'informe',
-                ringIndex: 0,
-            },
-            { kind: 'artifact', artifactId: 't1', code: 'CP-1', ringIndex: 1 },
-        ]
-        getBundle.mockResolvedValue(bundleWithClusters())
-        getTestCase
-            .mockRejectedValueOnce(new Error('red'))
-            .mockResolvedValueOnce(testCaseDto())
-        const user = userEvent.setup()
-        render(<TraceabilityExplorer generation={generation()} />)
-        await screen.findByRole('region', { name: 'Explorador de trazabilidad' })
+    it.each([
+        ['t1', 'Pedir una prueba'],
+        ['t3', 'Ningún requisito.'],
+        ['s3', 'Ninguno.'],
+        ['s1', 'Es una función.'],
+    ])('muestra %s', async (selectedId, text) => {
+        await open({ selectedId })
+        expect(screen.getByRole('complementary')).toHaveTextContent(text)
+    })
 
-        await user.click(await screen.findByRole('button', { name: 'Ver detalles de CP-1' }))
-        expect(
-            await screen.findByText('No se pudo cargar el detalle del caso de prueba.'),
-        ).toBeInTheDocument()
-        expect(getTestCase).toHaveBeenCalledWith('gen-1', 't1')
+    it('ignora un identificador desconocido en la URL', async () => {
+        await open({ selectedId: 'no-existe' })
+        expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    })
+})
 
-        await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-        expect(await screen.findByText('Ingresar credenciales')).toBeInTheDocument()
-        expect(getTestCase).toHaveBeenCalledTimes(2)
-        expect(screen.getByText('Precondiciones')).toBeInTheDocument()
-        expect(screen.getByText('Estar registrado')).toBeInTheDocument()
-        expect(screen.getByText('Datos de prueba')).toBeInTheDocument()
-        expect(screen.getByText('demo')).toBeInTheDocument()
-        expect(screen.getByText('Formulario enviado')).toBeInTheDocument()
-        expect(screen.getByText('Acceso correcto')).toBeInTheDocument()
-        expect(screen.getByText('Manual · Revisado')).toBeInTheDocument()
+describe('lectura', () => {
+    it('se conserva la selección al cambiar de modo', async () => {
+        const { user } = await open({ selectedId: 'r1' })
+        await user.click(screen.getByRole('button', { name: 'Lectura' }))
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'reading', selectedId: 'r1' })
+        expect(screen.getByRole('article', { name: 'HU-001' })).toHaveClass('highlighted')
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Mapa' }))
+        expect(screen.getByRole('complementary', { name: 'Detalle de RF-001' })).toBeInTheDocument()
+    })
 
-        await user.click(screen.getByRole('button', { name: 'Cerrar panel' }))
-        expect(
-            screen.queryByRole('complementary', { name: 'Detalle de CP-1' }),
-        ).not.toBeInTheDocument()
+    it('muestra todas las historias y lo que quedó sin enlazar', async () => {
+        await open({ view: 'reading' })
+        expect(screen.getAllByRole('article').map((article) => article.getAttribute('aria-label'))).toEqual([
+            'HU-001',
+            'HU-002',
+            'HU s/c · 3',
+            'Requisitos sin historia de origen',
+            'Casos sin requisito',
+        ])
+        expect(screen.getByRole('article', { name: 'HU-002' })).toHaveTextContent(/Sin casos de prueba/)
+        expect(screen.getByRole('article', { name: 'HU s/c · 3' })).toHaveTextContent('Sin requisitos derivados')
+    })
 
-        await user.click(screen.getByRole('button', { name: 'Ver detalles de CP-1' }))
-        expect(await screen.findByText('Ingresar credenciales')).toBeInTheDocument()
-        expect(getTestCase).toHaveBeenCalledTimes(2)
+    it('filtra las historias', async () => {
+        const { user } = await open({ view: 'reading' })
+        const names = () => screen.queryAllByRole('article').map((a) => a.getAttribute('aria-label'))
+        await user.click(screen.getByRole('button', { name: 'Con huecos (2)' }))
+        expect(names()).toEqual(['HU-002', 'HU s/c · 3'])
+        await user.click(screen.getByRole('button', { name: 'Requieren aclaración (1)' }))
+        expect(names()).toEqual(['HU-002'])
+        await user.click(screen.getByRole('button', { name: 'Con avisos (1)' }))
+        expect(names()).toEqual(['HU-001'])
+    })
+
+    it('un filtro que oculta la selección la suelta; una búsqueda que cae fuera quita el filtro', async () => {
+        const { user } = await open({ view: 'reading', selectedId: 'r1' })
+        await user.click(screen.getByRole('button', { name: 'Con huecos (2)' }))
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'reading', selectedId: null })
+
+        await user.type(screen.getByRole('combobox'), 'CP-002{Enter}')
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'reading', selectedId: 't2' })
+        expect(screen.getByRole('button', { name: /^Todas las historias/ })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByText('Acción 2')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Con avisos (1)' }))
+        expect(screen.getByText('Acción 2')).toBeInTheDocument()
+    })
+
+    it('un caso sin requisito se abre al elegirlo', async () => {
+        const { user } = await open({ view: 'reading', selectedId: 't3' })
+        expect(screen.getByText('Acción 3')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Con avisos (1)' }))
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'reading', selectedId: null })
+    })
+
+    it('despliega y pliega todos los pasos, y salta a otro requisito del caso', async () => {
+        const { user } = await open({ view: 'reading' })
+        await user.click(screen.getByRole('button', { name: 'Desplegar pasos' }))
+        expect(screen.getAllByText('Acción 1')).toHaveLength(2)
+        await user.click(screen.getAllByRole('button', { name: 'RF-003' })[0])
+        expect(onChange).toHaveBeenLastCalledWith({ view: 'reading', selectedId: 'r3' })
+        await user.click(screen.getByRole('button', { name: 'Plegar pasos' }))
+        expect(screen.queryByText('Acción 1')).not.toBeInTheDocument()
+    })
+
+    it('el índice lleva al actor y sigue el desplazamiento', async () => {
+        const { user, container } = await open({ view: 'reading' })
+        const index = within(screen.getByRole('navigation', { name: 'Actores' }))
+        expect(index.getByRole('button', { name: /^Médico/ })).toHaveAttribute('aria-current', 'true')
+        await user.click(index.getByRole('button', { name: /^Paciente/ }))
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+
+        const scroller = container.querySelector('.cv-reading') as HTMLElement
+        Object.defineProperty(scroller, 'scrollHeight', { value: 1000, configurable: true })
+        const tops = [-100, 50, 400]
+        container.querySelectorAll('[data-actor]').forEach((heading, i) => {
+            heading.getBoundingClientRect = () => ({ top: tops[i] }) as DOMRect
+        })
+        fireEvent.scroll(scroller)
+        expect(index.getByRole('button', { name: /^Paciente/ })).toHaveAttribute('aria-current', 'true')
+        Object.defineProperty(scroller, 'scrollHeight', { value: 0 })
+        fireEvent.scroll(scroller)
+        expect(index.getByRole('button', { name: /^Sin actor/ })).toHaveAttribute('aria-current', 'true')
     })
 })

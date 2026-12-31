@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Propuestas de trazabilidad</title><link rel="stylesheet" href="base.css">
+<style>
+main{max-width:1240px;width:100%;margin:0 auto;padding:40px 24px 56px}
+main>h1{font-size:36px;line-height:1.1;letter-spacing:-.01em}
+.intro{max-width:68ch;margin-top:14px;font-size:17px}
+article{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;padding:32px 0;border-top:1px solid var(--line);align-items:center}
+article:first-of-type{margin-top:32px}
+article img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px}
+article h2{font-size:24px;line-height:1.2;margin-bottom:8px}
+article h2 a{color:inherit;text-decoration:none}article h2 a:hover{color:var(--pri)}
+dl{margin:14px 0 18px;font-size:15px}dt{font-weight:650;margin-top:10px}dd{margin:0;color:#44516A}
+.ir{display:inline-block;background:var(--pri);color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:9px 16px}.ir:hover{background:var(--pri-d)}
+.rec{background:var(--pri-s);border-radius:16px;padding:24px 28px;margin-top:8px}.rec h2{font-size:22px;margin-bottom:8px}.rec p{max-width:75ch}.rec p+p{margin-top:10px}
+@media(max-width:760px){article{grid-template-columns:minmax(0,1fr);gap:18px}main{padding:28px 16px}main>h1{font-size:30px}}
+</style></head><body>
+<main><h1>Cuatro formas de ver la trazabilidad</h1>
+<p class="intro">En la generación de ejemplo, 13 de los 41 requisitos no tienen casos de prueba y los 72 vínculos entre requisito y caso siguen pendientes de validar. La vista actual muestra un artefacto y sus vecinos, así que ese panorama hay que reconstruirlo nodo a nodo. Cada propuesta lo resuelve de una manera distinta.</p>
+<div id="ps"></div>
+<section class="rec"><h2>Recomendación: el mapa como entrada y la lectura como segundo modo</h2>
+<p>El mapa dice qué falta y dónde se perdió. La lectura permite comprobar el contenido. Comparten la selección en la URL, así que pasar de uno a otro conserva el requisito abierto; en estos prototipos ya ocurre al cambiar de propuesta.</p>
+<p>La mesa de revisión sería la segunda fase, cuando exista el <code>PATCH</code> que el contrato de la API ya propone. El radial completo encaja si se quiere conservar la identidad visual de la vista actual.</p></section></main>
+<script src="datos.js"></script><script src="base.js"></script><script>
+{
+const P = [
+  ["1-radial.html", "Radial completo", "Evoluciona la vista actual: la generación entera cabe en tres anillos y lo que no tiene casos aparece como un hueco en el borde.", "Ver el conjunto y presentarlo a otras personas.", "Los textos no caben en los anillos: se leen en el centro o en el panel. Con muchos más casos habría que ampliar por grupos."],
+  ["2-lectura.html", "Lectura continua", "Cada historia a la izquierda y, a su derecha, sus requisitos y casos. Los pasos se despliegan en el sitio, sin panel ni saltos.", "Leer y comprobar el contenido de principio a fin, también impreso.", "Es una página larga; el panorama general queda resumido en el índice de actores."],
+  ["3-mapa.html", "Mapa de cobertura", "Una tarjeta por requisito. Arriba, el recorrido de historias a casos indica en qué etapa se perdieron requisitos.", "Encontrar huecos y comparar clústeres o actores en segundos.", "Los casos solo se ven al abrir un requisito."],
+  ["4-revision.html", "Mesa de revisión", "Una cola de requisitos con sus casos para validar o rechazar cada vínculo, con teclado y deshacer.", "Convertir los vínculos pendientes en cobertura confirmada.", "Necesita backend nuevo. Aquí las decisiones se guardan solo en este navegador."],
+];
+document.getElementById("ps").innerHTML = P.map(([h, t, d, s, c], i) => `<article><a href="${h}"><img src="img/${i + 1}.webp" width="1440" height="900" alt="Captura de la propuesta ${t}"></a><div><h2><a href="${h}">${i + 1}. ${t}</a></h2><p>${d}</p><dl><dt>Sirve para</dt><dd>${s}</dd><dt>A cambio</dt><dd>${c}</dd></dl><a class="ir" href="${h}">Abrir prototipo</a></div></article>`).join("");
+marco(0);
+$(".proto label").remove();
+}
+</script></body></html>
