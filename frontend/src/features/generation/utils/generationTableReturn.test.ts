@@ -12,7 +12,7 @@ const context: GenerationTableContext = {
     pageSize: 5,
     page: 0,
 }
-const saved = { filters: context.filters, pageSize: 5, page: 1, highlightId: 'g7' }
+const saved = { filters: context.filters, pageSize: 5, page: 1, focusRowId: 'g7' }
 
 describe('generationTableReturn', () => {
     beforeEach(() => sessionStorage.clear())
@@ -34,7 +34,7 @@ describe('generationTableReturn', () => {
         ['JSON corrupto', '{'],
         ['otra forma', '"texto"'],
         ['sin filtros', JSON.stringify({ ...saved, filters: null })],
-        ['sin fila', JSON.stringify({ ...saved, highlightId: undefined })],
+        ['sin fila', JSON.stringify({ ...saved, focusRowId: undefined })],
     ])('ignora una vuelta con %s', (_name, value) => {
         sessionStorage.setItem(TABLE_RETURN_KEY, value)
         expect(peekTableReturn()).toBeUndefined()

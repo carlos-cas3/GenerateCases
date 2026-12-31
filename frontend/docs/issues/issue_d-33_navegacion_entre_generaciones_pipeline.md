@@ -1,6 +1,7 @@
 # Issue d-33 — Pipeline: «Anterior»/«Siguiente» por las filas del Historial, vuelta a la misma página y fila resaltada
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-33`, evidencia en §13).
+> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-33`, evidencia en §13;
+> ajuste de revisión en §13.5: al volver, la fila queda a la vista sin resalte).
 > **Rama:** este `.md` vive en la rama de docs `docs/issue-d-33` (base `origin/main` `555bcc3`,
 > 2026-12-30), empujada al remoto con una PR solo de documentación (PR #218) → `main`; se mergea
 > antes de implementar. La implementación va en una rama `issue_d-33` nueva creada desde `main`
@@ -817,7 +818,8 @@ D-7 sin tocar el resto.
 ## 13. Estado de implementación
 
 **Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-33`, desde
-`main` `52d243d`.
+`main` `52d243d`; con el ajuste de revisión de §13.5 (la vuelta centra la fila sin resaltarla) en el
+último commit de la rama.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -889,7 +891,56 @@ frontend/src/features/generation/index.ts          |   5 +
 .../generation/utils/generationTableContext.ts     |  98 +++++++++++++
 .../generation/utils/generationTableReturn.test.ts |  55 ++++++++
 .../generation/utils/generationTableReturn.ts      |  47 +++++++
-frontend/src/shared/components/DataTable.test.tsx  |  12 ++
+frontend/src/shared/components/DataTable.test.tsx  |  12 +
 frontend/src/shared/components/DataTable.tsx       |  11 +-
 18 files changed, 936 insertions(+), 78 deletions(-)
 ```
+
+### 13.5 Revisión del responsable y ajuste posterior: la vuelta centra la fila sin resalte (D-4, D-7, 2026-12-30)
+
+**Decisión del responsable (chat 2026-12-30, tras probar la rama en local):** quitar el resalte de la
+fila al volver del pipeline. Probó duraciones más cortas (1 s, 0.5 s, 0.3 s, 0.4 s) y un desvanecido
+con `ease-out`, y prefirió no pintar la fila: un resalte solo en el Historial sería disonante con las
+demás tablas, que no lo tienen al volver, y lo sustantivo de la vuelta es recuperar búsqueda, Estado,
+tamaño y página. Esta decisión sustituye, para el estado actual de la rama, las menciones al resalte
+de la cabecera, §1, §3, §4, §5.4, §5.5, §5.6 (D-4 y D-7), §6, §7.1, §7.2, §8, §9, §10 y
+§13.1–§13.4; el resto del diseño (botones «Anterior»/«Siguiente», foto de la tabla, restauración de
+la vista y scroll hasta la fila) no cambia.
+
+**Cambio en la rama (commit de revisión, autor `carlos-cas3`):**
+
+- `generationTableContext.ts`: fuera `HIGHLIGHT_MS`. `DataTable` pierde `rowSx` (solo lo usaba el
+  resalte) y conserva `data-row-id`, que necesita el scroll; las demás tablas no cambian.
+- `generationTableReturn.ts`: `highlightId` → `focusRowId` (ya no se resalta: identifica la fila que
+  se centra al volver).
+- `GenerationsPage.tsx`: sin temporizador de resalte; con datos, la página es la de la fila de la
+  vuelta (`pageOfRow`), que se suelta cuando `GenerationListCard` avisa que ya la centró
+  (`onFocusRowHandled`), o al cambiar de página o filtro.
+- `GenerationListCard.tsx`: sin `highlightSx`; prop `focusRowId` y efecto de
+  `scrollIntoView({ block: "center" })` que avisa con `onFocusRowHandled`; el `Box` con `ref` se
+  mantiene.
+- Tests: `GenerationListCard.test.tsx` (la fila de la vuelta se centra, avisa y no se pinta ninguna),
+  `GenerationsPage.test.tsx` (restaura filtros/tamaño/página y centra; espera a los datos; página de
+  respaldo; tras volver mandan los cambios del usuario; sin vuelta abre por defecto; se retiran los
+  casos de resalte y de temporizador), `generationTableReturn.test.ts`, `routes.test.tsx` y
+  `DataTable.test.tsx` (`data-row-id`, sin `rowSx`).
+
+**Evidencia (2026-12-30, rama de revisión `prueba/pr-222` = PR + `main` actual mergeado):**
+
+```text
+npm run lint                 exit 0, sin avisos
+npx tsc6 -b --force          exit 0
+npx vitest run <8 archivos>  Test Files 8 passed (8) · Tests 158 passed (158)
+npm run test:coverage -- --testTimeout=20000
+                             Test Files 92 passed (92) · Tests 973 passed (973)
+                             Statements 98.89 % (3497/3536) · Branches 96.83 % (2573/2657)
+                             Functions 98.9 % (1088/1100) · Lines 99.34 % (3019/3039)
+npx vite build               exit 0
+npm run perf:check           inicial 224.7 kB gzip (≤ 250) · chunk más pesado 147.8 kB gzip (≤ 200)
+                             Dentro del presupuesto.
+```
+
+Este bloque sustituye, para el estado actual de la rama, los recuentos de §13.2 (92/968, históricos
+de la implementación): ahora son 92/973 con el mismo `lint`, build y presupuesto. La vuelta sin
+resalte queda para la prueba del responsable en local con Vite; los tests cubren la restauración, el
+centrado y que no se pinta ninguna fila. Sigue sin probarse contra un backend real.

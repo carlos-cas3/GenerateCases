@@ -313,7 +313,7 @@ describe('Route components', () => {
         await user.click(screen.getByRole('button', { name: 'abrir historial' }))
         expect(screen.getByTestId('location')).toHaveTextContent('/generations/gen-2')
         expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ generationTable: tableContext })
-        expect(peekTableReturn()).toMatchObject({ filters: tableContext.filters, highlightId: 'gen-2' })
+        expect(peekTableReturn()).toMatchObject({ filters: tableContext.filters, focusRowId: 'gen-2' })
     })
 
     it('HistoryRoute abre la ficha de resultados de la ejecución', async () => {
@@ -368,13 +368,13 @@ describe('Route components', () => {
         )
 
         expect(screen.getByText('vecinos - gen-2')).toBeInTheDocument()
-        expect(peekTableReturn()?.highlightId).toBe('gen-1')
+        expect(peekTableReturn()?.focusRowId).toBe('gen-1')
 
         await user.click(screen.getByRole('button', { name: 'siguiente' }))
         expect(screen.getByTestId('location')).toHaveTextContent('/generations/gen-2')
         expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ generationTable: tableContext })
         expect(screen.getByText('vecinos gen-1 gen-3')).toBeInTheDocument()
-        expect(peekTableReturn()?.highlightId).toBe('gen-2')
+        expect(peekTableReturn()?.focusRowId).toBe('gen-2')
     })
 
     it.each([

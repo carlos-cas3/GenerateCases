@@ -7,8 +7,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { alpha, keyframes } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -27,7 +25,6 @@ import { getActionTargets, isMultiSelection } from "@/shared/utils/selection";
 import { isActiveStatus, isCancelling } from "../services/generationMappers";
 import type { Generation } from "../types";
 import { LIST_PAGE_SIZES } from "../utils/generationListQuery";
-import { HIGHLIGHT_MS } from "../utils/generationTableContext";
 import { stageProgress } from "../utils/stageProgress";
 
 export interface GenerationListCardProps {
@@ -72,8 +69,10 @@ export interface GenerationListCardProps {
     onRefresh: () => void;
     /** Reintento tras un error de carga (vuelve al esqueleto). */
     onRetry: () => void;
-    /** Fila que se resalta y se deja a la vista (al volver de su pipeline). */
-    highlightId?: string;
+    /** Fila desde la que se volvió del pipeline: al pintarse la tabla, se centra en la vista. */
+    focusRowId?: string;
+    /** Avisa que la fila de la vuelta ya se centró (la vista suelta entonces la fila). */
+    onFocusRowHandled?: () => void;
 }
 
 /** Con 2 o más marcadas, las acciones de a una (ver pipeline, cancelar) se bloquean, como en Resultados. */
@@ -140,18 +139,6 @@ function skippedActiveHint(finished: number, active: number): string {
     const skipped = active === 1 ? "se omitirá la que está en curso" : `se omitirán las ${active} en curso`;
     return `${deleted}; ${skipped}`;
 }
-
-/**
- * Fondo primario suave que se desvanece. La animación no fija un `to`: termina en el fondo que la
- * fila tenga en ese momento (transparente, `hover` o marcada), sin pisarlo.
- */
-const highlightSx = (theme: Theme) => {
-    const backgroundColor = alpha(theme.palette.primary.main, 0.16);
-    return {
-        animation: `${keyframes({ from: { backgroundColor } })} ${HIGHLIGHT_MS}ms ease-in`,
-        "@media (prefers-reduced-motion: reduce)": { animation: "none", backgroundColor },
-    };
-};
 
 const getRowLabel = (generation: Generation) =>
     `${generation.documentName}, ${formatDateTime(generation.createdAt)}`;
@@ -325,17 +312,19 @@ export function GenerationListCard({
     errorMessage,
     onRefresh,
     onRetry,
-    highlightId,
+    focusRowId,
+    onFocusRowHandled,
 }: GenerationListCardProps) {
     const tableRef = useRef<HTMLDivElement>(null);
-    const isHighlightShown = !isLoading && !errorMessage && rows.some(({ id }) => id === highlightId);
+    const isFocusRowShown = !isLoading && !errorMessage && rows.some(({ id }) => id === focusRowId);
     useEffect(() => {
-        if (!isHighlightShown) return;
+        if (!isFocusRowShown) return;
         const tableRows = tableRef.current?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [];
         [...tableRows]
-            .find((row) => row.dataset.rowId === highlightId)
+            .find((row) => row.dataset.rowId === focusRowId)
             ?.scrollIntoView({ block: "center" });
-    }, [isHighlightShown, highlightId]);
+        onFocusRowHandled?.();
+    }, [isFocusRowShown, focusRowId, onFocusRowHandled]);
 
     const multiSelection = isMultiSelection(selected);
 
@@ -450,7 +439,6 @@ export function GenerationListCard({
                             }}
                             rows={rows}
                             columns={COLUMNS}
-                            rowSx={(generation) => (generation.id === highlightId ? highlightSx : undefined)}
                             isLoading={isLoading}
                             skeletonRows={5}
                             selection={{

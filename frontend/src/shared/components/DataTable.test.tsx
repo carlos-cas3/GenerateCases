@@ -103,16 +103,11 @@ describe('DataTable · cabecera y celdas', () => {
         expect(table.parentElement).toHaveStyle({ overflowX: 'auto', opacity: '0.6' })
     })
 
-    it('identifica cada fila con data-row-id y aplica rowSx solo a la que devuelve estilo', () => {
-        const rowSx = vi.fn((row: Fruit) => (row.id === 'f-1' ? { opacity: 0.5 } : undefined))
-        const { table } = setup({ rowSx })
+    it('identifica cada fila con data-row-id', () => {
+        const { table } = setup()
         const [pera, uva] = bodyRows(table)
         expect(pera).toHaveAttribute('data-row-id', 'f-1')
         expect(uva).toHaveAttribute('data-row-id', 'f-2')
-        expect(pera).toHaveStyle({ opacity: '0.5' })
-        expect(uva).not.toHaveStyle({ opacity: '0.5' })
-        expect(rowSx).toHaveBeenCalledWith(PERA)
-        expect(rowSx).toHaveBeenCalledWith(UVA)
     })
 
     it('sin ariaBusy no añade el atributo', () => {

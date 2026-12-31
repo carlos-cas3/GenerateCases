@@ -32,7 +32,7 @@ import {
     queryGenerations,
 } from "../utils/generationListQuery";
 import type { GenerationListFilters, GenerationStatusFilter } from "../utils/generationListQuery";
-import { createTableContext, HIGHLIGHT_MS, pageOfRow } from "../utils/generationTableContext";
+import { createTableContext, pageOfRow } from "../utils/generationTableContext";
 import type { GenerationTableContext } from "../utils/generationTableContext";
 import { clearTableReturn, peekTableReturn } from "../utils/generationTableReturn";
 
@@ -98,21 +98,17 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
     const [filters, setFilters] = useState<GenerationListFilters>(tableReturn?.filters ?? DEFAULT_LIST_FILTERS);
     const [requestedPage, setRequestedPage] = useState(tableReturn?.page ?? 0);
     const [pageSize, setPageSize] = useState<number>(tableReturn?.pageSize ?? LIST_PAGE_SIZES[0]);
-    const [highlightId, setHighlightId] = useState(tableReturn?.highlightId);
+    const [focusRowId, setFocusRowId] = useState(tableReturn?.focusRowId);
 
     const results = useMemo(() => queryGenerations(generations, filters), [generations, filters]);
 
-    // Con datos, la página es la de la fila resaltada; si ya no está en el resultado, la de respaldo.
-    if (highlightId !== undefined && !isLoading) {
-        const highlightPage = pageOfRow(results, highlightId, pageSize, -1);
-        if (highlightPage < 0) setHighlightId(undefined);
-        else if (highlightPage !== requestedPage) setRequestedPage(highlightPage);
+    // Con datos, la página es la de la fila desde la que se volvió; si ya no está en el resultado, la
+    // de respaldo. La fila se suelta cuando la tarjeta avisa que ya la centró.
+    if (focusRowId !== undefined && !isLoading) {
+        const focusPage = pageOfRow(results, focusRowId, pageSize, -1);
+        if (focusPage < 0) setFocusRowId(undefined);
+        else if (focusPage !== requestedPage) setRequestedPage(focusPage);
     }
-    useEffect(() => {
-        if (highlightId === undefined || isLoading) return;
-        const timer = setTimeout(() => setHighlightId(undefined), HIGHLIGHT_MS);
-        return () => clearTimeout(timer);
-    }, [highlightId, isLoading]);
 
     const { page, rows } = paginateGenerations(results, requestedPage, pageSize);
     const hasActiveFilters = hasActiveListFilters(filters);
@@ -182,9 +178,9 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
         );
     };
 
-    /** Cambio de página pedido por el usuario: quita el resalte, que fija la página de su fila. */
+    /** Cambio de página pedido por el usuario: suelta la fila de la vuelta, que fija la página. */
     const changePage = (next: number) => {
-        setHighlightId(undefined);
+        setFocusRowId(undefined);
         setRequestedPage(next);
     };
     const changeFilters = (next: GenerationListFilters) => {
@@ -276,7 +272,8 @@ export function GenerationsPage({ onOpenExecution }: GenerationsPageProps) {
                     onOpen={(id) =>
                         onOpenExecution(id, createTableContext(results, id, { filters, pageSize, page }))
                     }
-                    highlightId={highlightId}
+                    focusRowId={focusRowId}
+                    onFocusRowHandled={() => setFocusRowId(undefined)}
                     onDownload={(targets) => {
                         setDownloadTargets(targets);
                         setDownloadOpen(true);

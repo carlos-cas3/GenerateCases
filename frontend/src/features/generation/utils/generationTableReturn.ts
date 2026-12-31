@@ -5,8 +5,8 @@ import type { GenerationTableContext, GenerationTableView } from "./generationTa
 export const TABLE_RETURN_KEY = "testgen:generations:return";
 
 export interface GenerationTableReturn extends GenerationTableView {
-    /** Fila que se estaba viendo en el pipeline: se resalta al volver. */
-    highlightId: string;
+    /** Fila que se estaba viendo en el pipeline: al volver, la vista se centra en ella. */
+    focusRowId: string;
 }
 
 /** Guarda o actualiza la vuelta; sin `sessionStorage` (bloqueado, sin cuota) no se restaura nada. */
@@ -16,7 +16,7 @@ export function saveTableReturn(context: GenerationTableContext, currentId: stri
         filters,
         pageSize,
         page: pageOfRow(rows, currentId, pageSize, page),
-        highlightId: currentId,
+        focusRowId: currentId,
     };
     try {
         sessionStorage.setItem(TABLE_RETURN_KEY, JSON.stringify(value));
@@ -30,8 +30,8 @@ export function peekTableReturn(): GenerationTableReturn | undefined {
     try {
         const value: unknown = JSON.parse(sessionStorage.getItem(TABLE_RETURN_KEY) ?? "null");
         const view = asTableView(value);
-        if (!view || !isRecord(value) || typeof value.highlightId !== "string") return undefined;
-        return { ...view, highlightId: value.highlightId };
+        if (!view || !isRecord(value) || typeof value.focusRowId !== "string") return undefined;
+        return { ...view, focusRowId: value.focusRowId };
     } catch {
         return undefined;
     }

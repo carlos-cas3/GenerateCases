@@ -4,9 +4,6 @@ import type { Generation } from "../types";
 import { LIST_PAGE_SIZES } from "./generationListQuery";
 import type { GenerationListFilters } from "./generationListQuery";
 
-/** Cuánto dura el resalte de la fila al volver al Historial. */
-export const HIGHLIGHT_MS = 2000;
-
 /** Fila de la tabla en la foto (sin etapas ni más campos: viaja en `history.state`). */
 export interface GenerationTableRow {
     id: string;

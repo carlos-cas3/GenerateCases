@@ -192,10 +192,8 @@ describe('GenerationListCard: estados de la lista', () => {
     })
 })
 
-describe('GenerationListCard: fila resaltada', () => {
+describe('GenerationListCard: fila de la vuelta', () => {
     const rows = [makeGeneration('g1'), makeGeneration('g2')]
-    const animationOf = (id: string) =>
-        getComputedStyle(document.querySelector(`[data-row-id="${id}"]`) as HTMLElement).animation
     const scrolledIds: (string | undefined)[] = []
     // jsdom no implementa scrollIntoView.
     const mockScroll = () => {
@@ -210,23 +208,27 @@ describe('GenerationListCard: fila resaltada', () => {
         Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     })
 
-    it('resalta solo la fila indicada y la centra en la vista', () => {
+    it('centra en la vista la fila indicada, avisa que la centró y no pinta ninguna', () => {
         const scroll = mockScroll()
-        renderCard({ rows, totalCount: 2, highlightId: 'g1' })
+        const handled = vi.fn()
+        renderCard({ rows, totalCount: 2, focusRowId: 'g1', onFocusRowHandled: handled })
 
-        expect(animationOf('g1')).toContain('2s')
-        expect(animationOf('g2')).not.toContain('2s')
         expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
         expect(scrolledIds).toEqual(['g1'])
+        expect(handled).toHaveBeenCalledTimes(1)
+        for (const { dataset } of document.querySelectorAll<HTMLElement>('[data-row-id]')) {
+            expect(getComputedStyle(document.querySelector(`[data-row-id="${dataset.rowId}"]`) as HTMLElement).animation)
+                .not.toContain('s')
+        }
     })
 
-    it('no resalta ni desplaza nada si la fila no está en la página', () => {
+    it('no desplaza nada si la fila no está en la página', () => {
         const scroll = mockScroll()
-        renderCard({ rows, totalCount: 2, highlightId: 'g9' })
+        const handled = vi.fn()
+        renderCard({ rows, totalCount: 2, focusRowId: 'g9', onFocusRowHandled: handled })
 
-        expect(animationOf('g1')).not.toContain('2s')
-        expect(animationOf('g2')).not.toContain('2s')
         expect(scroll).not.toHaveBeenCalled()
+        expect(handled).not.toHaveBeenCalled()
     })
 })
 
