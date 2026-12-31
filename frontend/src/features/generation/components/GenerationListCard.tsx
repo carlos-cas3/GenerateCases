@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -68,6 +69,10 @@ export interface GenerationListCardProps {
     onRefresh: () => void;
     /** Reintento tras un error de carga (vuelve al esqueleto). */
     onRetry: () => void;
+    /** Fila desde la que se volvió del pipeline: al pintarse la tabla, se centra en la vista. */
+    focusRowId?: string;
+    /** Avisa que la fila de la vuelta ya se centró (la vista suelta entonces la fila). */
+    onFocusRowHandled?: () => void;
 }
 
 /** Con 2 o más marcadas, las acciones de a una (ver pipeline, cancelar) se bloquean, como en Resultados. */
@@ -303,7 +308,20 @@ export function GenerationListCard({
     errorMessage,
     onRefresh,
     onRetry,
+    focusRowId,
+    onFocusRowHandled,
 }: GenerationListCardProps) {
+    const tableRef = useRef<HTMLDivElement>(null);
+    const isFocusRowShown = !isLoading && !errorMessage && rows.some(({ id }) => id === focusRowId);
+    useEffect(() => {
+        if (!isFocusRowShown) return;
+        const tableRows = tableRef.current?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [];
+        [...tableRows]
+            .find((row) => row.dataset.rowId === focusRowId)
+            ?.scrollIntoView({ block: "center" });
+        onFocusRowHandled?.();
+    }, [isFocusRowShown, focusRowId, onFocusRowHandled]);
+
     const multiSelection = isMultiSelection(selected);
 
     // Cargando o con error la tabla no muestra filas: tampoco hay nada sobre lo que actuar en lote.
@@ -406,55 +424,57 @@ export function GenerationListCard({
                         </Alert>
                     )}
 
-                    <DataTable
-                        ariaLabel="Generaciones"
-                        ariaBusy={isLoading || isRefreshing}
-                        minWidth={980}
-                        containerSx={{
-                            transition: "opacity .15s",
-                            ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
-                        }}
-                        rows={rows}
-                        columns={COLUMNS}
-                        isLoading={isLoading}
-                        skeletonRows={5}
-                        selection={{
-                            selected,
-                            onToggle: (generation) => onToggleSelect(generation.id),
-                            getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
-                            headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
-                        }}
-                        actions={{ render: renderActions }}
-                        empty={
-                            <Box role="status" sx={STATE_BOX_SX}>
-                                <SearchOffOutlinedIcon aria-hidden />
-                                <Typography variant="body2">
-                                    {hasActiveFilters
-                                        ? "No se encontraron generaciones con los filtros aplicados."
-                                        : "Aún no hay generaciones registradas."}
-                                </Typography>
-                                {hasActiveFilters && (
-                                    <Button size="small" onClick={onClearFilters}>
-                                        Limpiar filtros
-                                    </Button>
-                                )}
-                            </Box>
-                        }
-                        pagination={
-                            !isLoading && totalCount > 0
-                                ? {
-                                      count: totalCount,
-                                      page,
-                                      pageSize,
-                                      rowsPerPageOptions: LIST_PAGE_SIZES,
-                                      onPageChange,
-                                      onPageSizeChange,
-                                      getItemAriaLabel: (type) =>
-                                          type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
-                                  }
-                                : undefined
-                        }
-                    />
+                    <Box ref={tableRef} sx={{ minWidth: 0 }}>
+                        <DataTable
+                            ariaLabel="Generaciones"
+                            ariaBusy={isLoading || isRefreshing}
+                            minWidth={980}
+                            containerSx={{
+                                transition: "opacity .15s",
+                                ...(isRefreshing && { opacity: 0.6, pointerEvents: "none" }),
+                            }}
+                            rows={rows}
+                            columns={COLUMNS}
+                            isLoading={isLoading}
+                            skeletonRows={5}
+                            selection={{
+                                selected,
+                                onToggle: (generation) => onToggleSelect(generation.id),
+                                getLabel: (generation) => `Seleccionar ${getRowLabel(generation)}`,
+                                headerCheckbox: headerCheckbox(targets, selected, onToggleAll),
+                            }}
+                            actions={{ render: renderActions }}
+                            empty={
+                                <Box role="status" sx={STATE_BOX_SX}>
+                                    <SearchOffOutlinedIcon aria-hidden />
+                                    <Typography variant="body2">
+                                        {hasActiveFilters
+                                            ? "No se encontraron generaciones con los filtros aplicados."
+                                            : "Aún no hay generaciones registradas."}
+                                    </Typography>
+                                    {hasActiveFilters && (
+                                        <Button size="small" onClick={onClearFilters}>
+                                            Limpiar filtros
+                                        </Button>
+                                    )}
+                                </Box>
+                            }
+                            pagination={
+                                !isLoading && totalCount > 0
+                                    ? {
+                                          count: totalCount,
+                                          page,
+                                          pageSize,
+                                          rowsPerPageOptions: LIST_PAGE_SIZES,
+                                          onPageChange,
+                                          onPageSizeChange,
+                                          getItemAriaLabel: (type) =>
+                                              type === "next" ? "Ir a la página siguiente" : "Ir a la página anterior",
+                                      }
+                                    : undefined
+                            }
+                        />
+                    </Box>
                 </>
             )}
         </BaseCard>

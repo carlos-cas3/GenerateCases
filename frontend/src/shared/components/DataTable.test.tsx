@@ -103,6 +103,13 @@ describe('DataTable · cabecera y celdas', () => {
         expect(table.parentElement).toHaveStyle({ overflowX: 'auto', opacity: '0.6' })
     })
 
+    it('identifica cada fila con data-row-id', () => {
+        const { table } = setup()
+        const [pera, uva] = bodyRows(table)
+        expect(pera).toHaveAttribute('data-row-id', 'f-1')
+        expect(uva).toHaveAttribute('data-row-id', 'f-2')
+    })
+
     it('sin ariaBusy no añade el atributo', () => {
         expect(setup().table).not.toHaveAttribute('aria-busy')
     })

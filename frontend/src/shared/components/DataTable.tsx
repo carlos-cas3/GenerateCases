@@ -261,7 +261,7 @@ export function DataTable<T extends { id: string }, K extends string = string>({
                             rows.map((row) => {
                                 const isSelected = selection?.selected.some(({ id }) => id === row.id) ?? false;
                                 return (
-                                    <TableRow key={row.id} hover selected={isSelected}>
+                                    <TableRow key={row.id} data-row-id={row.id} hover selected={isSelected}>
                                         {selection && (
                                             <TableCell padding="checkbox">
                                                 <Checkbox

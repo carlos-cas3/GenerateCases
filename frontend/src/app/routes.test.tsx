@@ -22,6 +22,18 @@ interface AuthState {
 
 const authState = vi.hoisted(() => ({ current: {} as AuthState }))
 
+/** Foto de la tabla con la que el Historial abre un pipeline. */
+const tableContext = vi.hoisted(() => ({
+    rows: ['gen-1', 'gen-2', 'gen-3'].map((id) => ({
+        id,
+        documentName: `${id}.pdf`,
+        createdAt: '2026-01-15T10:30:00Z',
+    })),
+    filters: { query: 'gen', status: 'all' as const },
+    pageSize: 5,
+    page: 0,
+}))
+
 vi.mock('./providers/authContext', () => ({
     useAuth: () => authState.current,
 }))
@@ -38,23 +50,35 @@ vi.mock('@/features/generation/pages/GenerationPage', () => ({
 }))
 
 vi.mock('@/features/generation/pages/GenerationsPage', () => ({
-    GenerationsPage: ({ onOpenExecution }: { onOpenExecution: (id: string) => void }) => (
+    GenerationsPage: ({
+        onOpenExecution,
+    }: {
+        onOpenExecution: (id: string, context: typeof tableContext) => void
+    }) => (
         <div>
             <span>Stub GenerationsPage</span>
-            <button type="button" onClick={() => onOpenExecution('gen-2')}>
+            <button type="button" onClick={() => onOpenExecution('gen-2', tableContext)}>
                 abrir historial
             </button>
         </div>
     ),
 }))
 
-vi.mock('@/features/generation', () => ({
+vi.mock('@/features/generation', async () => ({
+    ...(await vi.importActual('@/features/generation/utils/generationTableContext')),
+    ...(await vi.importActual('@/features/generation/utils/generationTableReturn')),
     ExecutionPage: ({
         executionId,
+        tableNavigation,
         onBack,
         onViewResults,
     }: {
         executionId: string
+        tableNavigation?: {
+            previous?: { id: string }
+            next?: { id: string }
+            onNavigate: (id: string) => void
+        }
         onBack: () => void
         onViewResults: () => void
     }) => (
@@ -66,6 +90,19 @@ vi.mock('@/features/generation', () => ({
             <button type="button" onClick={onViewResults}>
                 ver resultados
             </button>
+            {tableNavigation && (
+                <>
+                    <span>
+                        vecinos {tableNavigation.previous?.id ?? '-'} {tableNavigation.next?.id ?? '-'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => tableNavigation.onNavigate(tableNavigation.next?.id ?? '')}
+                    >
+                        siguiente
+                    </button>
+                </>
+            )}
         </div>
     ),
 }))
@@ -150,6 +187,7 @@ vi.mock('@/features/settings', () => ({
     ),
 }))
 
+import { peekTableReturn, saveTableReturn } from '@/features/generation/utils/generationTableReturn'
 import { routes } from './routes'
 import { ShortcutsProvider } from './shortcuts/ShortcutsProvider'
 import {
@@ -167,7 +205,12 @@ import { SettingsRoute } from './SettingsRoute'
 
 function LocationProbe() {
     const location = useLocation()
-    return <span data-testid="location">{location.pathname}</span>
+    return (
+        <>
+            <span data-testid="location">{location.pathname}</span>
+            <span data-testid="state">{JSON.stringify(location.state)}</span>
+        </>
+    )
 }
 
 const makeAuth = (overrides: Partial<AuthState> = {}): AuthState => ({
@@ -237,6 +280,7 @@ describe('routes', () => {
 
 describe('Route components', () => {
     beforeEach(() => {
+        sessionStorage.clear()
         authState.current = makeAuth()
     })
 
@@ -255,7 +299,7 @@ describe('Route components', () => {
         expect(screen.getByTestId('location')).toHaveTextContent('/generations/gen-1')
     })
 
-    it('GenerationsRoute navega al detalle de la generación abierta', async () => {
+    it('GenerationsRoute navega al detalle con la foto de la tabla y guarda la vuelta', async () => {
         const user = userEvent.setup()
         render(
             <MemoryRouter initialEntries={['/generations']}>
@@ -268,6 +312,8 @@ describe('Route components', () => {
 
         await user.click(screen.getByRole('button', { name: 'abrir historial' }))
         expect(screen.getByTestId('location')).toHaveTextContent('/generations/gen-2')
+        expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ generationTable: tableContext })
+        expect(peekTableReturn()).toMatchObject({ filters: tableContext.filters, focusRowId: 'gen-2' })
     })
 
     it('HistoryRoute abre la ficha de resultados de la ejecución', async () => {
@@ -299,6 +345,54 @@ describe('Route components', () => {
         expect(screen.getByText('Stub ExecutionPage gen-7')).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'volver al historial' }))
         expect(screen.getByTestId('location')).toHaveTextContent('/generations')
+    })
+
+    it('ExecutionRoute navega entre filas conservando la foto y actualiza la vuelta', async () => {
+        const user = userEvent.setup()
+        render(
+            <MemoryRouter
+                initialEntries={[{ pathname: '/generations/gen-1', state: { generationTable: tableContext } }]}
+            >
+                <Routes>
+                    <Route
+                        path="/generations/:executionId"
+                        element={
+                            <>
+                                <ExecutionRoute />
+                                <LocationProbe />
+                            </>
+                        }
+                    />
+                </Routes>
+            </MemoryRouter>,
+        )
+
+        expect(screen.getByText('vecinos - gen-2')).toBeInTheDocument()
+        expect(peekTableReturn()?.focusRowId).toBe('gen-1')
+
+        await user.click(screen.getByRole('button', { name: 'siguiente' }))
+        expect(screen.getByTestId('location')).toHaveTextContent('/generations/gen-2')
+        expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ generationTable: tableContext })
+        expect(screen.getByText('vecinos gen-1 gen-3')).toBeInTheDocument()
+        expect(peekTableReturn()?.focusRowId).toBe('gen-2')
+    })
+
+    it.each([
+        ['sin estado', null],
+        ['con una foto inválida', { generationTable: { rows: 'x' } }],
+    ])('ExecutionRoute %s no ofrece navegación y descarta la vuelta pendiente', (_name, state) => {
+        saveTableReturn(tableContext, 'gen-3')
+        render(
+            <MemoryRouter initialEntries={[{ pathname: '/generations/gen-1', state }]}>
+                <Routes>
+                    <Route path="/generations/:executionId" element={<ExecutionRoute />} />
+                </Routes>
+            </MemoryRouter>,
+        )
+
+        expect(screen.getByText('Stub ExecutionPage gen-1')).toBeInTheDocument()
+        expect(screen.queryByText(/^vecinos/)).not.toBeInTheDocument()
+        expect(peekTableReturn()).toBeUndefined()
     })
 
     it('ExecutionRoute abre los resultados de la ejecución', async () => {

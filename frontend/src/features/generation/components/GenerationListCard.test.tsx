@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '@/shared/utils/formatDateTime'
 import type { ExecutionStage, Generation, StageStatus } from '../types'
 import type { GenerationListCardProps } from './GenerationListCard'
@@ -201,6 +201,46 @@ describe('GenerationListCard: estados de la lista', () => {
 
         expect(screen.getByText('Cancelando…').closest('.MuiChip-root')).toBeInTheDocument()
         expect(screen.queryByText('En ejecución')).not.toBeInTheDocument()
+    })
+})
+
+describe('GenerationListCard: fila de la vuelta', () => {
+    const rows = [makeGeneration('g1'), makeGeneration('g2')]
+    const scrolledIds: (string | undefined)[] = []
+    // jsdom no implementa scrollIntoView.
+    const mockScroll = () => {
+        scrolledIds.length = 0
+        const scroll = vi.fn(function (this: HTMLElement) {
+            scrolledIds.push(this.dataset.rowId)
+        })
+        Element.prototype.scrollIntoView = scroll
+        return scroll
+    }
+    afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('centra en la vista la fila indicada, avisa que la centró y no pinta ninguna', () => {
+        const scroll = mockScroll()
+        const handled = vi.fn()
+        renderCard({ rows, totalCount: 2, focusRowId: 'g1', onFocusRowHandled: handled })
+
+        expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
+        expect(scrolledIds).toEqual(['g1'])
+        expect(handled).toHaveBeenCalledTimes(1)
+        for (const { dataset } of document.querySelectorAll<HTMLElement>('[data-row-id]')) {
+            expect(getComputedStyle(document.querySelector(`[data-row-id="${dataset.rowId}"]`) as HTMLElement).animation)
+                .not.toContain('s')
+        }
+    })
+
+    it('no desplaza nada si la fila no está en la página', () => {
+        const scroll = mockScroll()
+        const handled = vi.fn()
+        renderCard({ rows, totalCount: 2, focusRowId: 'g9', onFocusRowHandled: handled })
+
+        expect(scroll).not.toHaveBeenCalled()
+        expect(handled).not.toHaveBeenCalled()
     })
 })
 
