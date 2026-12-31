@@ -31,7 +31,7 @@ export function CardHeader({
             sx={[
                 {
                     display: "flex",
-                    alignItems: "flex-start",
+                    alignItems: "center",
                     justifyContent: "space-between",
                     gap: 2,
                     flexWrap: "wrap",
