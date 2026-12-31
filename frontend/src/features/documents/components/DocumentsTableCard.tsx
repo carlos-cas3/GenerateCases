@@ -269,6 +269,9 @@ export function DocumentsTableCard({
                     onDeleteAll={() => onDeleteRequest(selected)}
                     isDownloading={downloadInProgress}
                     isDeleting={isDeleting}
+                    // Misma altura de fila que las tablas con «Actualizar»: el título queda centrado
+                    // y la cabecera no salta al aparecer los botones de lote.
+                    sx={{ minHeight: 42 }}
                 />
             }
             sx={sx}
