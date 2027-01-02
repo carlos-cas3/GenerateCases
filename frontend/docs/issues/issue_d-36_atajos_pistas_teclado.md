@@ -859,7 +859,8 @@ devuélveme el resultado.»
 - `Alt+H/L` en Documentos (D-7) queda a confirmación al revisar el `.md`; si el responsable pide
   cambios, se ajusta aquí antes de implementar.
 - La pantalla de espera inicial (`AppShell`/`AccessCheck`: spinner, copy, animación, esqueleto o
-  vista previa de lo que se podrá hacer) queda fuera de este issue; si se quiere, va en otro.
+  vista previa de lo que se podrá hacer) queda fuera de este issue y se redacta en d-37
+  (`frontend/docs/issues/issue_d-37_pantalla_espera_inicio.md`).
 - No se incluye detección de extensiones ni atajos configurables por el usuario; el interruptor
   de la página es la única preferencia.
 - Otros atajos no pedidos (scroll de la página con `j`/`k` fuera de modales, `g`+letra, etc.) no
