@@ -134,7 +134,8 @@ Refs verificadas sobre `origin/main` `a7c00ea` el 2027-01-02.
 
 - `AppShell` está en la carga inicial y el presupuesto es 250 kB gzip inicial / 200 kB por chunk
   diferido (`perf:check`): cualquier componente nuevo va a ese chunk y debe ser ligero, sin
-  importar features ni librerías nuevas.
+  importar features ni librerías nuevas. La espera no puede saturar la página: animaciones
+  ligeras solo con CSS/MUI ya presentes y medidas en `perf:check` (ver §5.7).
 - **`react-hooks/set-state-in-effect` es error de ESLint en este repo:** un `setState` síncrono
   dentro de `useEffect` no pasa; para el aviso por tiempo, usar `setTimeout` dentro del efecto
   con su `cleanup` (o inicializar el estado en el montaje y programar el cambio en el callback).
@@ -166,9 +167,11 @@ Refs verificadas sobre `origin/main` `a7c00ea` el 2027-01-02.
    `role="alert"`; el preview es `aria-hidden` y no entra en el orden de Tab; ningún foco se
    mueve solo; los botones de la barra superior siguen operativos; con
    `prefers-reduced-motion: reduce` no hay animación ni movimiento.
-5. **Calidad:** tests nuevos/actualizados de §7.1; `npm run lint`, `npm run build`, `npm run test`,
-   `npm run test:coverage` (umbrales globales 95/90/95/95) y `npm run perf:check` en verde.
-   Sin dependencias nuevas.
+5. **Calidad y rendimiento:** tests nuevos/actualizados de §7.1; `npm run lint`, `npm run build`,
+   `npm run test`, `npm run test:coverage` (umbrales globales 95/90/95/95) y `npm run perf:check`
+   en verde, con el Δ del chunk inicial anotado en §13. Sin dependencias nuevas. Animaciones
+   ligeras (CSS/MUI, solo `transform`/`opacity`), sin bucles JS por frame y sin peticiones
+   extra (límites en §5.7).
 6. **Sin regresiones:** no cambian `AuthProvider`, `probeAccess`, el guard de acceso, los textos
    del error, las rutas ni los atajos; con `status` `ready`/`disabled` la vista real se monta
    igual que hoy; el estado activo de la barra superior sigue saliendo de `pathname`.
@@ -318,6 +321,32 @@ preview). Estados visuales:
 detalle en el implementador (2027-01-02). El implementador elige y documenta en §13 qué textos,
 umbrales, animación(es) y si incluyó preview, con una línea de por qué encaja con estos límites.
 
+### 5.7 Rendimiento y peso (límite)
+
+- **Va en la carga inicial:** `AccessCheck` y el preview se importan desde `AppShell`, así que
+  cualquier import cuenta en el chunk inicial. Solo MUI ya usado en la app (imports con nombre,
+  sin importar `@mui/material` completo ni iconos nuevos sin medir) y nada de `features/**` ni
+  librerías de animación (lottie, framer-motion, GSAP, canvas/WebGL, vídeo o GIF animado no).
+- **Presupuesto:** `npm run perf:check` debe quedar en verde (≤ 250 kB gzip inicial y ≤ 200 kB
+  por chunk diferido) y hay que medir antes/después y anotar en §13 el tamaño inicial y el Δ que
+  aportan los componentes nuevos. Si el Δ es notable, se simplifica el preview antes que subir
+  el presupuesto.
+- **Animación barata:** solo propiedades compositadas (`transform`, `opacity`) o el `wave`/pulse
+  de `Skeleton` de MUI; nunca animar `width`, `height`, `top`, `left`, `margin` o `filter`/blur
+  grande, ni usar `requestAnimationFrame`/`setInterval` para mover cosas, ni `backdrop-filter`.
+  Nada de `will-change` permanente. La animación corre solo mientras dura la espera y se apaga
+  al desmontar (el `useEffect` limpia `clearTimeout`/`clearInterval`; sin timers huérfanos).
+- **Pocos nodos animados:** el esqueleto se limita a las filas/tarjetas descritas (p. ej. ~5
+  filas de tabla), sin decenas de bloques parpadeando; el spinner `CircularProgress` actual es
+  el único spinner (no añadir otro) y el shimmer es uno solo por bloque/esqueleto.
+- **Sin tráfico extra:** la espera no hace `fetch` ni polling adicional (el único sondeo es el
+  `probeAccess` existente); no cargar imágenes, fuentes ni scripts externos.
+- **Menos movimiento = menos CPU:** con `prefers-reduced-motion: reduce` no se anima nada (ya es
+  límite de §5.4) y la pantalla queda estática.
+- **Comprobación en vivo:** en DevTools → Performance/Rendering, con la espera en curso, la
+  animación debe verse en la capa composite sin recálculos de layout continuos ni picos de CPU
+  sostenidos; anotarlo en §13.3.
+
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
@@ -386,8 +415,10 @@ textos o umbrales, los tests usan los suyos y, a ser posible, una constante para
 - **Cobertura:** ramas del temporizador/señales, error/no error, todas las formas de preview (o
   al menos la genérica), cambio de ruta, `prefers-reduced-motion` si hay animación. No bajar los
   umbrales globales de `frontend/vitest.config.ts`.
-- **Presupuesto:** `perf:check` dentro de 250 kB gzip inicial / 200 kB por chunk diferido; no
-  importar features en los componentes nuevos (solo MUI compartido); anotar cifras en §13.
+- **Presupuesto y animación:** `perf:check` verde (≤ 250 kB gzip inicial / 200 kB por chunk
+  diferido), sin importar features en los componentes nuevos (solo MUI compartido) y anotando
+  en §13 el tamaño inicial y su Δ; la animación usa CSS/MUI con `transform`/`opacity`, sin
+  librerías, sin bucles JS por frame ni `fetch` extra (ver §5.7).
 - **Barrido de literales:** buscar `Comprobando acceso` en `frontend/src` antes y después
   (hoy solo `AppShell.tsx:38` y `AppShell.test.tsx:65`); actualizar todos los tests que lo
   afirmen.
@@ -414,7 +445,11 @@ textos o umbrales, los tests usan los suyos y, a ser posible, una constante para
    árbol accesible ni en Tab; el `Alert` de error es `alert`; con
    `prefers-reduced-motion: reduce` no hay animación ni movimiento; no hay cambios de foco
    inesperados.
-6. **Navegadores:** Chrome, Edge y Firefox con ventana; consola sin errores; `perf:check` tras
+6. **Rendimiento en vivo:** con la espera en curso (backend lento), en DevTools → Network no
+   debe haber peticiones nuevas ni polling extra; en Performance/Rendering la animación va por
+   composición (sin recalcular layout cada frame) y la CPU no se dispara; el chunk inicial
+   medido con `perf:check` queda dentro de presupuesto (anotar cifras y Δ en §13).
+7. **Navegadores:** Chrome, Edge y Firefox con ventana; consola sin errores; `perf:check` tras
    el build; anotar cifras en §13.
 
 ### 7.3 Orden de trabajo, commits y handoff
@@ -456,9 +491,12 @@ elegiste) y devuélveme el resultado.»
 - **Preview y accesibilidad:** cualquier botón/checkbox esqueleto debe ser un `Box`/`Skeleton`
   no interactivo; si se usan `<Button>` falsos, `aria-hidden` no basta para evitar foco: no
   usarlos. Sin `tabIndex` ni `role` de control. No debe esconder el mensaje ni mover el foco.
-- **Animación:** solo ligera (shimmer/barrido, puntos, fade, pulso suave) con MUI/CSS ya
-  presentes; sin librerías nuevas, sin parpadeos ni movimiento brusco; con
-  `prefers-reduced-motion: reduce` todo queda estático. El contador, si se usa, no debe
+- **Animación y recursos:** solo ligera (shimmer/barrido, puntos, fade, pulso suave) con
+  MUI/CSS ya presentes; sin librerías nuevas, sin parpadeos ni movimiento brusco; con
+  `prefers-reduced-motion: reduce` todo queda estático. Para no saturar la página: animar solo
+  `transform`/`opacity` (compositado), nada de layout ni `requestAnimationFrame`/`setInterval`
+  por frame, pocos nodos animados (≤ ~5 filas/tarjetas, un shimmer por bloque), sin canvas,
+  vídeo ni fondo animado, y limpiar timers al desmontar. El contador, si se usa, no debe
   saturar al lector de pantalla (no reanunciar cada segundo).
 - **CLS/maquetación:** el preview puede tener otra altura que la vista real; no fijar alturas
   rígidas que recorten la vista; en `xs` comprobar que no hay scroll horizontal (el preview
@@ -467,7 +505,9 @@ elegiste) y devuélveme el resultado.»
   junto con el copy elegido. Si el copy final conserva el literal como título, el cambio de
   test es mínimo.
 - **Presupuesto:** `AppShell` es carga inicial; el preview con MUI Skeleton/Box no debe arrastrar
-  imports de features; `perf:check` puede subir por los componentes nuevos: medir y anotar.
+  imports de features ni iconos nuevos sin medir; `perf:check` puede subir por los componentes
+  nuevos: medir antes/después y anotar el tamaño inicial y el Δ en §13; si se acerca al tope, se
+  simplifica el preview o se acorta el copy/estructura, no se sube el límite.
 - **Coordinación con d-36:** si d-36 aún no está implementado, la ruta no cambia durante
   `checking`; el preview funciona con `pathname` actual y no depende de esa rama. Si d-36 se
   implementa, no tocar sus atajos.
@@ -488,6 +528,9 @@ elegiste) y devuélveme el resultado.»
 - [ ] Accesibilidad (D-5): `role="status"` + `aria-live="polite"`, spinner/preview
       `aria-hidden`, error `role="alert"`, sin foco automático; `prefers-reduced-motion`
       respetado.
+- [ ] Rendimiento (§5.7): `perf:check` en verde dentro de 250/200 kB con el Δ del chunk inicial
+      anotado en §13; animación solo CSS/MUI con `transform`/`opacity`, pocos nodos, sin
+      librerías, bucles por frame ni peticiones extra; timers limpiados al desmontar.
 - [ ] `AuthProvider`, `probeAccess`, guard, atajos, rutas y textos ajenos intactos; solo
       archivos de §6 más tests.
 - [ ] Tests nuevos/actualizados de §7.1; `npm run lint`, `npm run build`, `npm run test`,
