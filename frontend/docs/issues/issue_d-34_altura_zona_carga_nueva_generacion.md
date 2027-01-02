@@ -1,10 +1,7 @@
 # Issue d-34 — Nueva generación: la zona de carga mantiene su alto al subir o quitar el archivo
 
-> **Estado:** 🟡 implementado, pendiente de revisión y merge (2026-12-30; rama `issue_d-34`, evidencia en §13; el ajuste D-5 de tooltips está en el árbol de trabajo sin commit).
-> **Rama:** el `.md` y la implementación van juntos en la rama `issue_d-34` (desde `origin/main` `01d7542`,
-> 2026-12-30), en una sola PR: así lo pidió el responsable tras ver la prueba en local. La prueba
-> visual se hizo en la rama de ensayo `fix/altura-card-nueva-generacion`; su commit de código es el
-> mismo que se aplicó aquí (`6672c28`). No hay PR de documentación previa ni rama `docs/issue-d-34`.
+> **Estado:** ✅ cerrado (2027-01-02): revisado y probado en local por el responsable (2026-12-30, chat: «para mi me parece correcto», más el ajuste D-5 de tooltips) y mergeado en `main` con las PR #224 (`1f59920`) y #225 (`b17edba`, 2026-12-30); evidencia en §13 y cierre en §13.6.
+> **Rama:** el `.md` y la implementación fueron juntos en la rama `issue_d-34` (desde `origin/main` `01d7542`, 2026-12-30), en una sola PR (#224, `1f59920`, 2026-12-30): así lo pidió el responsable tras ver la prueba en local. La prueba visual se hizo en la rama de ensayo `fix/altura-card-nueva-generacion`; su commit de código es el mismo que se aplicó aquí (`6672c28`). El ajuste D-5 de tooltips entró en la PR #225 (`b17edba`, 2026-12-30). No hubo PR de documentación previa ni rama `docs/issue-d-34`.
 > **Numeración:** d-34. **NO consume** d-33 (🟡 en `issue_d-33`, navegación entre generaciones: sin
 > relación) ni d-28 (🔲, atajos de teclado); el siguiente libre es d-35. Comprobado el 2026-12-30 en
 > todas las ramas remotas y locales y en GitHub: no existía d-34.
@@ -311,9 +308,7 @@ proporción, va en un issue nuevo (ver §12).
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión y merge del responsable (2026-12-30). Rama
-`issue_d-34`, desde `main` `01d7542`; commit de código `6672c28`; el ajuste D-5 está en el árbol
- de trabajo sin commit (2026-12-30).
+**Estado:** ✅ cerrado (2027-01-02): prueba local del responsable (2026-12-30, con el ajuste D-5 de §13.5) y revisión de cierre del agente en sesión; implementación mergeada en `main` con la PR #224 (`1f59920`, 2026-12-30) y la PR #225 (`b17edba`, 2026-12-30). Ver §13.6.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -414,3 +409,14 @@ otros dos botones siguen recibiendo el puntero.
 Este bloque sustituye, para el estado actual de la rama, los recuentos de §13.2 (30/41/921,
 históricos del commit `6672c28`): ahora son 33/44/924, con el mismo `lint`, cobertura y
 presupuesto.
+
+### 13.6 Revisión y cierre (2027-01-02)
+
+El responsable revisó y probó d-34 en local el 2026-12-30 (chat: «para mi me parece correcto»),
+pidió los tooltips a la derecha (§13.5) y la implementación quedó en `main` con la PR #224
+(`1f59920`, 2026-12-30) y el ajuste en la PR #225 (`b17edba`, 2026-12-30). La revisión de cierre del
+agente en sesión (2027-01-02) cotejó la ficha contra `main`: rigen §13.5 y el resto de §13; la
+casilla de §10 que decía «pendiente el squash merge de la PR» quedó superada por esos merges (no se
+toca). Este cierre es documental: cabecera a ✅ y §13; sin cambios de código. Límites que no
+bloquean: los tooltips a la derecha se comprobaron con Chromium y un mock, no contra backend real;
+los pendientes de §12 siguen fuera de este issue.
