@@ -1,11 +1,7 @@
 # Issue d-33 — Pipeline: «Anterior»/«Siguiente» por las filas del Historial, vuelta a la misma página y fila resaltada
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-33`, evidencia en §13;
-> ajuste de revisión en §13.5: al volver, la fila queda a la vista sin resalte).
-> **Rama:** este `.md` vive en la rama de docs `docs/issue-d-33` (base `origin/main` `555bcc3`,
-> 2026-12-30), empujada al remoto con una PR solo de documentación (PR #218) → `main`; se mergea
-> antes de implementar. La implementación va en una rama `issue_d-33` nueva creada desde `main`
-> tras ese merge (el nombre queda libre al borrarse la rama del PR).
+> **Estado:** ✅ cerrado (2027-01-02): revisado y probado en local por el responsable (2026-12-30, chat: «ya si por mi esta bien», con el ajuste de §13.5) y mergeado en `main` con la PR #222 (`6342cb7`, 2026-12-31); evidencia en §13 y cierre en §13.6.
+> **Rama:** el `.md` se redactó en la rama `docs/issue-d-33` (PR #218, base `origin/main` `555bcc3`, 2026-12-30); la implementación va en la rama `issue_d-33`, creada desde `main` tras ese merge, con el ajuste de revisión de §13.5, y mergeada en `main` con la PR #222 (`6342cb7`, 2026-12-31). La rama de este cierre (`docs/cierre-d-31-a-d-34`) solo actualiza la documentación.
 > **Numeración:** d-33. **NO consume** d-28 (🔲 redactado en `main`, en implementación en la
 > rama `issue_d-28` con la PR #199 abierta: atajos de teclado, ramas separadas); d-32 quedó en
 > `main` con la PR #217 (`555bcc3`, 2026-12-30). Comprobado el 2026-12-30 en todas las ramas
@@ -15,7 +11,7 @@
 > de la vista al volver y resalte de la fila; componente y helpers nuevos, `DataTable`,
 > `GenerationListCard`, `GenerationsPage`, `ExecutionPage`, rutas y tests); sin backend, sin
 > contrato, sin dependencias nuevas.
-> **Relacionado en GitHub:** **#203** (OPEN, label `draft`, «Que se pueda navegar entre 'ver
+> **Relacionado en GitHub:** **#203** (CLOSED el 2026-12-31 por la PR #222, label `draft`, «Que se pueda navegar entre 'ver
 > pipeline' o algo asi, mejorar navegación»; sin cuerpo ni comentarios, creado 2026-12-29).
 > **Interpretación de #203 (actualizada 2026-12-30):** el responsable aclaró en chat que la
 > navegación es **solo entre las filas de la tabla del Historial de generaciones** (el resultado
@@ -817,9 +813,7 @@ D-7 sin tocar el resto.
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-33`, desde
-`main` `52d243d`; con el ajuste de revisión de §13.5 (la vuelta centra la fila sin resaltarla) en el
-último commit de la rama.
+**Estado:** ✅ cerrado (2027-01-02): prueba local del responsable (2026-12-30, con el ajuste de §13.5) y revisión de cierre del agente en sesión; implementación mergeada en `main` con la PR #222 (`6342cb7`, 2026-12-31). Ver §13.6.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -944,3 +938,14 @@ Este bloque sustituye, para el estado actual de la rama, los recuentos de §13.2
 de la implementación): ahora son 92/973 con el mismo `lint`, build y presupuesto. La vuelta sin
 resalte queda para la prueba del responsable en local con Vite; los tests cubren la restauración, el
 centrado y que no se pinta ninguna fila. Sigue sin probarse contra un backend real.
+
+### 13.6 Revisión y cierre (2027-01-02)
+
+El responsable probó d-33 en local sobre la rama `prueba/pr-222` (PR #222 + `main` mergeado), pidió
+quitar el resalte de la fila al volver (§13.5) y tras el cambio confirmó en chat el 2026-12-30:
+«ya si por mi esta bien». La implementación ya estaba en `main` con la PR #222 (`6342cb7`,
+2026-12-31), que cerró la issue #203 de GitHub (CLOSED). La revisión de cierre del agente en sesión
+(2027-01-02) cotejó la ficha contra `main`: rigen §13.5 y el resto de §13; el alcance de §13.4 y las
+conductas descritas siguen vigentes. Este cierre es documental: cabecera a ✅ y §13; sin cambios de
+código. Límites que no bloquean: el checklist manual de §13.3 se hizo con API simulada, no contra
+backend real; los pendientes de §12 siguen fuera de este issue.
