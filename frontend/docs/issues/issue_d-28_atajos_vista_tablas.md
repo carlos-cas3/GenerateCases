@@ -1,6 +1,9 @@
 # Issue d-28 — Atajos de teclado: acciones de Nueva generación y navegación por las tablas
 
-> **Estado:** 🔲 redactado (2026-12-28; pendiente de implementar).
+> **Estado:** ❌ reemplazado por d-36 (2027-01-02). No implementar: la PR #199 se cerró sin
+> mergear el 2027-01-02 y el enfoque de atajos por pistas con `f` vive en
+> `frontend/docs/issues/issue_d-36_atajos_pistas_teclado.md`. El resto de esta ficha queda como
+> historia de la redacción descartada.
 > **Rama:** este `.md` vive en la rama de docs compartida `docs/issues-d-24-a-d-28` (base
 > `origin/main` `58ab92d`, 2026-12-28), empujada al remoto con una PR solo de documentación (PR #186) →
 > `main`; se mergea antes de implementar. La implementación va en una rama `issue_d-28` nueva
