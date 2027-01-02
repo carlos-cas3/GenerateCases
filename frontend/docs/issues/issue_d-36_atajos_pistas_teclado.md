@@ -13,9 +13,8 @@
 > **Prioridad:** media · **Depende de:** nada pendiente (se apoya en el catálogo, provider, hook
 > y panel de ayuda de d-14, ya en `main` ✅; reemplaza decisiones de d-14 y de d-28) ·
 > **Tipo:** frontend (modo de pistas sobre lo disponible, catálogo y provider de atajos, panel de
-> ayuda, estado de carga de `AppShell`, componentes de Nueva generación, Historial, Resultados,
-> Documentos, pipeline/etapa, Ajustes y sus modales, y tests); sin backend, sin contrato, sin
-> dependencias nuevas.
+> ayuda, componentes de Nueva generación, Historial, Resultados, Documentos, pipeline/etapa,
+> Ajustes y sus modales, y tests); sin backend, sin contrato, sin dependencias nuevas.
 > **Relacionado en GitHub:** **#185** (OPEN, «Mejorar los atajos del teclado»). La PR #199
 > (`Closes #185`) se cerró sin mergear el 2027-01-02; el comentario del responsable en la PR fue:
 > «Se redactará otra forma para poder mapear los atajos de teclado de una forma que sea más
@@ -29,19 +28,20 @@
 > vistas, `/` para la búsqueda de Historial/Resultados/Documentos, `j`/`k` para los comboboxes y
 > el scroll de los modales, `Alt+H`/`Alt+L` para anterior/siguiente en el pipeline y lateral en
 > Documentos), cobertura de todas las vistas y de sus modales (la vista de Trazabilidad de
-> resultados queda fuera), y un estado de carga que explique qué pasa y deje navegar. Esto
-> reemplaza D-1/D-2 de d-28 y D-3/D-7 de d-14 (`f`, `j`, `k`, `/` pasan a ser teclas sueltas).
+> resultados queda fuera) y que `Alt+1..5` responda también durante la comprobación de acceso
+> (sin tocar la pantalla de espera). Esto reemplaza D-1/D-2 de d-28 y D-3/D-7 de d-14 (`f`, `j`,
+> `k`, `/` pasan a ser teclas sueltas).
 > **Nota de uso:** §2 y §11 están verificados sobre `origin/main` `35579be` el 2027-01-02. Quien
 > implementa contrasta §2 con el árbol vivo antes de tocar; si algo no coincide, lo anota en §13
 > y lo consulta, no lo corrige en silencio. Sin sistema de fases (convención del frontend,
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
 > **Decisiones:** D-1..D-5 fijadas por el responsable en chat (2027-01-02): D-1 modo pistas con
 > `f`; D-2 teclas fijas fuera de `f`; D-3 alcance por vista y modales; D-4 convivencia con Vimium
-> con el interruptor «Atajos de la página» y la exclusión del sitio; D-5 estado de carga con
-> mensaje claro y navegación viva. D-6..D-9 son propuestas de redacción (2027-01-02; confirmar al
-> revisar el `.md`): D-6 esquema de etiquetas de las pistas; D-7 `Alt+H`/`Alt+L` en Documentos;
-> D-8 foco y scroll con `j`/`k` en los modales; D-9 copy y mecánica de la espera. O-1 (mapa final
-> de letras) se propone en §13 al implementar.
+> con el interruptor «Atajos de la página» y la exclusión del sitio; D-5 `Alt+1..5` navega
+> también durante la comprobación de acceso, sin cambiar la pantalla de espera. D-6..D-8 son
+> propuestas de redacción (2027-01-02; confirmar al revisar el `.md`): D-6 esquema de etiquetas de
+> las pistas; D-7 `Alt+H`/`Alt+L` en Documentos; D-8 foco y scroll con `j`/`k` en los modales.
+> O-1 (mapa final de letras) se propone en §13 al implementar.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -60,19 +60,20 @@ Esta ficha reemplaza d-28 y sustituye las decisiones de d-14 sobre teclas suelta
    deshabilitados u ocultos no tienen pista; la ayuda (`?`) y la barra superior no se mapean con
    `f`; la preferencia «Atajos de la página» sigue apagando todo.
 2. **Teclas fijas fuera de `f` (D-2):** `?`/`Ctrl/Cmd+/` (ayuda), `Alt+1..5` (vistas, también
-   durante la carga), `/` (búsqueda en Historial, Resultados y Documentos), `j`/`k` (cambiar
-   comboboxes sin abrirlos y desplazar el contenido de los modales) y `Alt+H`/`Alt+L`
-   (anterior/siguiente en el pipeline y lateral en Documentos).
+   durante la comprobación de acceso), `/` (búsqueda en Historial, Resultados y Documentos),
+   `j`/`k` (cambiar comboboxes sin abrirlos y desplazar el contenido de los modales) y
+   `Alt+H`/`Alt+L` (anterior/siguiente en el pipeline y lateral en Documentos).
 3. **Cobertura de vistas y modales (D-3):** Nueva generación, Historial de generaciones,
    Resultados, Documentos, Ajustes, la vista «Ver pipeline» (incluido el modal de etapa) y los
    modales de confirmar/descargar/eliminar de esas vistas. Trazabilidad de resultados queda fuera.
-4. **Estado de carga (D-5):** mientras `status === "checking"` (por ejemplo, Render despertando)
-   se explica en llano qué está pasando y la navegación (`Alt+1..5` y la barra superior) sigue
-   respondiendo: cambia la vista seleccionada y, cuando el acceso queda listo, se muestra esa
-   vista en vez de quedar todo muerto.
+4. **Navegación durante la comprobación de acceso (D-5):** mientras `status === "checking"` (por
+   ejemplo, Render despertando), `Alt+1..5` y la barra superior cambian la ruta y el ítem activo;
+   cuando el acceso queda listo, se muestra la vista elegida. La pantalla de espera (spinner,
+   copy, animación, esqueleto o vista previa) no se toca y queda fuera de este issue.
 
 No cambia nada más: backend, contrato, datos, filtros, orden, paginación, lógica de selección ni
-textos/aria existentes (salvo el copy del estado de carga y la ayuda de atajos que sí se amplía).
+textos/aria existentes (salvo las filas nuevas del panel de ayuda; la pantalla de espera queda
+igual).
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
@@ -105,20 +106,19 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
   (`GROUPS`) y `:77-116` pinta la lista desde el catálogo; el test del panel exige que no haya
   interruptor ni texto de Vimium (`frontend/src/app/shortcuts/ShortcutsProvider.test.tsx:58-74`).
 
-### 2.2 Estado de carga actual (`checking`)
+### 2.2 Comprobación de acceso: por qué `Alt+1..5` no navega hoy
 
 - `frontend/src/app/providers/AuthProvider.tsx:29-51` arranca en `status = "checking"` y lanza
-  `probeAccess`; si falla la red fija `connectionError` con el texto de `:15` («No se pudo conectar
-  con el servidor. Puede estar arrancando; reintenta en unos segundos.») y deja `status` en
-  `"checking"`; «Reintentar» (`:69-74`) limpia el error y relanza el sondeo.
-- `frontend/src/app/AppShell.tsx:19-46` (`AccessCheck`) muestra un spinner y «Comprobando
-  acceso…» (`:36-39`) o el `Alert` con «Reintentar» (`:24-31`). Con `status === "checking"` el
-  contenido de la ruta se sustituye por `AccessCheck` (`:83-90`): la barra superior se ve, pero
-  las vistas no se montan. El atajo `Alt+2..4` no navega por el guard de `ShortcutsProvider.tsx:32`
-  y, aunque se cambiara la ruta, `AppShell` seguiría pintando `AccessCheck` hasta resolver el
-  acceso.
-- La barra superior (`frontend/src/app/AppShell.tsx:92-115`) ya envía `navigate` desde sus
-  botones; el estado activo sale de `pathname` (`:68-79`).
+  `probeAccess`; si falla la red deja `connectionError` y el estado en `"checking"`; «Reintentar»
+  (`:69-74`) limpia el error y relanza el sondeo.
+- Con `status === "checking"` el contenido de la ruta se sustituye por `AccessCheck`
+  (`frontend/src/app/AppShell.tsx:83-90`): la barra superior se ve, pero las vistas no se montan.
+  El atajo `Alt+2..4` no navega por el corte de
+  `frontend/src/app/shortcuts/ShortcutsProvider.tsx:32` (`if (status === "checking") return;`);
+  la ruta y el ítem activo de la barra superior salen de `pathname`
+  (`frontend/src/app/AppShell.tsx:68-79`).
+- El estado de espera en pantalla (`AccessCheck`, `frontend/src/app/AppShell.tsx:19-46`) y su
+  copy/animación **no se tocan** en este issue; queda fuera de alcance.
 
 ### 2.3 Controles existentes por vista (lo que se va a mapear)
 
@@ -214,10 +214,8 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
 - `frontend/src/app/shortcuts/ShortcutsProvider.test.tsx:58-74` (grupos del panel: hoy exige
   exactamente «Navegación», «Ayuda» y «Búsqueda», y ausencia de Vimium/interruptor) y `:130-137`
   (mientras `checking` no navega, conducta que D-5 invierte).
-- `frontend/src/app/AppShell.test.tsx:61-81` (estado `checking` con «Comprobando acceso…» y
-  «Reintentar»; el primer texto cambia).
 - Tests de los componentes tocados (§6): deberán seguir pasando sin cambios de DOM/roles salvo los
-  nuevos casos de pistas y el copy de carga.
+  nuevos casos de pistas. `AppShell.test.tsx` no cambia: la pantalla de espera queda igual.
 
 ## 3. Objetivos medibles
 
@@ -240,10 +238,10 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
    «Cancelar» de una generación terminada, «Limpiar filtros» sin filtros, «Eliminar todo» con la
    selección en curso bloqueada, «Ver detalles» de una reciente inexistente). Todos los modales
    de las vistas de alcance mapean sus controles habilitados.
-4. **Estado de carga (D-5):** mientras `status === "checking"` se ve un mensaje que explica qué
-   ocurre y que el servidor puede tardar; `Alt+1..5` y la barra superior cambian la vista
-   seleccionada; al pasar a `ready`/`disabled` se muestra la vista elegida; si falla la conexión
-   sigue el error actual con «Reintentar».
+4. **Navegación durante la comprobación de acceso (D-5):** mientras `status === "checking"`,
+   `Alt+1..5` y la barra superior cambian la ruta y el ítem activo; al pasar a
+   `ready`/`disabled` se muestra la vista elegida. No se modifica el copy, el spinner ni la
+   animación de la pantalla de espera.
 5. **Ayuda y preferencia:** el panel `?` lista las teclas y el modo pistas (sin nota de Vimium,
    que vive en Ajustes); el interruptor «Atajos de la página» apagado desactiva todo lo nuevo
    (incluidos `f`, `/`, `j`, `k`, `Alt+H/L` y la ayuda).
@@ -252,7 +250,7 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
    (inicial ≤ 250 kB gzip, diferido ≤ 200 kB gzip). Sin dependencias nuevas.
 7. **Sin regresiones:** `Alt+1..5`, `?`, `Ctrl/Cmd+/`, `Alt+/` y el `/` de Trazabilidad conservan su
    conducta; Tab/Enter/Espacio siguen recorriendo y activando todo como hoy; no cambian textos,
-   roles ni `aria-label` existentes fuera de los añadidos de pistas y del copy de carga.
+   roles ni `aria-label` existentes fuera de los añadidos de pistas y del panel de ayuda.
 
 ## 4. Alcance
 
@@ -260,7 +258,6 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
 
 - `frontend/src/app/shortcuts/` (catálogo, provider, contexto, hook de vista, panel de ayuda y
   piezas nuevas del modo pistas: registro, overlay y asignación pura de etiquetas).
-- `frontend/src/app/AppShell.tsx` (copy del estado de carga y vista activa durante `checking`).
 - Componentes de Nueva generación, Historial, Resultados, Documentos (incluida vista previa),
   pipeline/etapa, Ajustes, sus modales y los compartidos (`DataTable`, `BulkActions`,
   `RefreshButton`, `RowActionButton` si hace falta exponer el elemento).
@@ -275,8 +272,11 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
 - Backend, contrato, datos, filtros, orden, paginación, lógica de selección y servicios/hooks de
   carga; no se cambia qué hace cada control.
 - Detección de extensiones (Vimium u otras): nunca; la convivencia es manual (D-4).
-- Cambiar textos, tooltips o `aria-label` existentes; solo se añade el copy de carga (§5.4) y las
-  filas nuevas del panel de ayuda. La descripción de Ajustes sobre Vimium se queda como está.
+- El estado de carga inicial (`frontend/src/app/AppShell.tsx`: `AccessCheck`, spinner, copy,
+  animación, esqueleto o vista previa de lo que se podrá hacer) queda fuera; `AppShell` no se toca.
+  Solo se cubre el atajo de navegación de D-5 (quitar el corte de `ShortcutsProvider.tsx:32`).
+- Cambiar textos, tooltips o `aria-label` existentes; solo se añaden las filas nuevas del panel de
+  ayuda. La descripción de Ajustes sobre Vimium se queda como está.
 - Nuevas dependencias o cambios en `package.json`, Vite, Vitest, ESLint y estilos globales.
 
 ## 5. Diseño
@@ -338,6 +338,10 @@ Refs verificadas sobre `origin/main` `35579be` el 2027-01-02.
   escribe).
 - Los matchers de `Alt+…` exigen modificadores exactos (`altKey && !ctrlKey && !metaKey &&
   !shiftKey`), como d-14; `/` y `?` se resuelven por `event.key` para teclado español.
+- Durante `status === "checking"` (D-5) solo se quita el corte de `ShortcutsProvider.tsx:32`:
+  `Alt+1..5` y la barra superior cambian la ruta y el ítem activo; el contenido sigue siendo
+  `AccessCheck` hasta resolver el acceso y entonces se pinta la vista elegida. No se cambia la
+  pantalla de espera ni su copy/animación.
 
 ### 5.3 Motor de pistas y arquitectura propuesta (el implementador puede ajustar nombres)
 
@@ -373,19 +377,6 @@ en §13 y la refleja en §6 al actualizar la ficha.
 **Global / barra superior.** No se mapean con `f`: la ayuda (`?`), los enlaces del topbar
 (`Alt+1..5`), el botón de Ajustes (`Alt+5`) ni la búsqueda (se va con `/` o `Alt+/`). El panel de
 ayuda no es objetivo de `f`.
-
-**Carga inicial (D-5, D-9).** `AccessCheck` (`AppShell.tsx:19-46`) cambia el spinner mudo por un
-mensaje en dos partes: título que diga qué está pasando (p. ej. «Conectando con el servidor…» en
-lugar de «Comprobando acceso…») y una línea de apoyo que explique que el servidor puede tardar
-unos segundos en arrancar; a los pocos segundos sin respuesta se añade/refuerza el aviso de que
-sigue arrancando (sin alarmar). Si llega `connectionError`, se mantiene el `Alert` actual con
-«Reintentar». Mientras `status === "checking"`:
-
-- `Alt+1..5` y los botones del topbar navegan de verdad: se actualiza la ruta y el ítem activo
-  de la barra superior (quitar el corte de `ShortcutsProvider.tsx:32`); el contenido sigue siendo
-  `AccessCheck` hasta que el acceso se resuelve, y entonces se pinta la vista elegida (no una
-  ruta por defecto). Si se quiere, el mensaje puede nombrar la vista seleccionada («Preparando
-  Historial de generaciones…»); no es obligatorio. No se exige esqueleto de la vista.
 
 **Nueva generación.**
 
@@ -550,34 +541,18 @@ ideas reutilizadas entre vistas y estables ante cambios de estado. Propuesta de 
   diálogos de descarga con muchas secciones), pero el mínimo obligatorio es la etapa y la vista
   previa.
 
-### 5.7 Estado de carga (D-5, D-9)
-
-- En `AccessCheck` (`AppShell.tsx:19-46`): título/estado «Conectando con el servidor…» (o
-  «Comprobando acceso…» mantenido si se prefiere, pero acompañado) y una línea de apoyo que
-  explique que si el servidor está arrancando puede tardar unos segundos; pasados ~5 s sin
-  respuesta, el texto lo recuerda (temporizador local del componente, sin tocar `AuthProvider`).
-  El error con `connectionError` conserva el texto actual y «Reintentar».
-- `ShortcutsProvider.tsx:32`: quitar el corte `if (status === "checking") return;` para que la
-  navegación (`Alt+1..5`) funcione; el guard de acceso de `AppShell` (`:83-90`) sigue sin montar
-  la vista hasta que el estado deja de ser `checking`, pero la ruta y el ítem activo de la barra
-  superior sí cambian; al resolverse, se pinta la vista seleccionada. Si la ruta elegida es
-  Ajustes, se respeta el guard existente (`needs_token` redirige a Ajustes).
-- No se inventa una vista previa ni se simulan datos: es un estado de espera informado, no una
-  pantalla de contenido.
-
-### 5.8 Decisiones
+### 5.7 Decisiones
 
 | D | Decisión | Estado |
 |---|---|---|
 | D-1 | Modo de pistas con `f`: recuadros amarillos junto a cada control visible y habilitado del contexto (página o modal), etiqueta corta y única que ejecuta la acción, `Esc` cancela, sin pistas en deshabilitados/ocultos, en la ayuda ni en la barra superior, `f` no es etiqueta, modales aislados y recálculo en cada `f`. | Fijada (responsable, chat 2027-01-02) |
-| D-2 | Teclas fijas fuera de `f`: `?`/`Ctrl/Cmd+/` ayuda, `Alt+1..5` vistas (también en carga), `/` (Shift+7 en español) búsqueda en Historial/Resultados/Documentos manteniendo `Alt+/`, `j`/`k` en comboboxes (sin abrir) y scroll de modales, `Alt+H`/`Alt+L` anterior/siguiente en pipeline y lateral en Documentos; la ayuda y las cabeceras no se mapean con `f`; Trazabilidad fuera. | Fijada (responsable, chat 2027-01-02) |
+| D-2 | Teclas fijas fuera de `f`: `?`/`Ctrl/Cmd+/` ayuda, `Alt+1..5` vistas (también durante `checking`, D-5), `/` (Shift+7 en español) búsqueda en Historial/Resultados/Documentos manteniendo `Alt+/`, `j`/`k` en comboboxes (sin abrir) y scroll de modales, `Alt+H`/`Alt+L` anterior/siguiente en pipeline y lateral en Documentos; la ayuda y las cabeceras no se mapean con `f`; Trazabilidad fuera. | Fijada (responsable, chat 2027-01-02) |
 | D-3 | Alcance por vista y modales de §5.4: Nueva generación, Historial, Resultados, Documentos, Ajustes, «Ver pipeline» (etapas y su modal) y todos los modales de esas vistas; incluye checkboxes, acciones de fila disponibles, lote, actualizar, orden, filtros y paginación. | Fijada (responsable, chat 2027-01-02) |
 | D-4 | El interruptor «Atajos de la página» sigue apagando todos los atajos del sitio (incluido lo nuevo). La convivencia con Vimium pasa a ser manual: excluir el sitio en Vimium o desactivar la extensión; si se apagan los atajos de la página, se reactivan con ratón/Tab en Ajustes. Reemplaza d-14 D-3/D-7 y d-28 D-1/D-2. | Fijada (responsable, chat 2027-01-02) |
-| D-5 | Mientras `status === "checking"` se muestra un estado de espera que explica qué pasa y la navegación (`Alt+1..5` y barra superior) sigue viva; al resolver el acceso se abre la vista elegida; el error de conexión mantiene «Reintentar». | Fijada (responsable, chat 2027-01-02) |
+| D-5 | `Alt+1..5` y la barra superior navegan también durante `status === "checking"` (solo se quita el corte de `ShortcutsProvider.tsx:32`): cambia la ruta y el ítem activo, y al resolver el acceso se abre la vista elegida. La pantalla de espera (spinner, copy, animación, esqueleto) no se toca. | Fijada (responsable, chat 2027-01-02; la espera visual queda fuera) |
 | D-6 | Esquema de etiquetas de §5.5: fila = número de fila + letra de acción (`3v`, `3d`, `3c`, `3e`, `3s`); acciones sueltas con mnemónico; orden con etiqueta fija por columna que no cambia con la dirección; únicas, estables y sin prefijos entre sí. El mapa final se anota en §13 (O-1). | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
 | D-7 | `Alt+H`/`Alt+L` en Documentos mueven el foco por los controles enfocables de la fila actual (checkbox y acciones habilitadas), entrando por la primera fila si el foco está fuera; en el pipeline activan «Anterior»/«Siguiente» de generaciones y, con el modal de etapa abierto, cambian de etapa si existe la vecina. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
 | D-8 | `j`/`k` en modales: el foco entra al contenedor con scroll al abrir/cambiar pestaña; desplaza el contenido con `scrollBy`/`scrollTop` (~40-60 px o una línea); no intercepta en campos editables; `PageDown`/`PageUp`/flechas siguen nativos; en PDF embebido se documenta la limitación. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
-| D-9 | Copy y mecánica de la espera: «Conectando con el servidor…» + línea de apoyo («El servidor puede tardar unos segundos en arrancar»), aviso reforzado tras ~5 s, y navegación viva durante `checking`; sin esqueleto de vista. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
 
 ## 6. Archivos que cambian
 
@@ -592,58 +567,56 @@ ideas reutilizadas entre vistas y estables ante cambios de estado. Propuesta de 
 | 7 | `frontend/src/app/shortcuts/shortcutsContext.ts` | Ampliar el valor del contexto si hace falta para el registro de pistas y el ajuste; mantener `shortcutsEnabled` como única fuente |
 | 8 | `frontend/src/app/shortcuts/usePageShortcut.ts` | Reutilizar o ampliar para atajos contextuales (`Alt+H/L`) y que respete el modo pistas; sin cambiar su conducta actual |
 | 9 | `frontend/src/app/shortcuts/ShortcutsHelpDialog.tsx` | Filas/grupos nuevos del catálogo (pistas, `/`, `j`/`k`, `Alt+H/L`); sin interruptor ni nota de Vimium |
-| 10 | `frontend/src/app/AppShell.tsx` | `AccessCheck`: copy de espera en dos niveles y aviso tras unos segundos; mantener `Reintentar` y el guard de vistas; estado activo según ruta durante `checking` |
-| 11 | `frontend/src/features/generation/components/DocumentUploadCard.tsx` | Objetivos de pista: subir/elegir o reemplazar archivo, vista previa y eliminar archivo, switch de agrupación, generar (si `canSubmit`), cancelar en curso (si `showCancel`) |
-| 12 | `frontend/src/features/generation/components/RecentExecutionsCard.tsx` | Objetivo por «Ver detalles» visible (1..N); nada en carga/error ni para posiciones inexistentes |
-| 13 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | Objetivos: «Estado» (ajuste `j`/`k`), «Limpiar filtros» (si activo), X de búsqueda; la búsqueda se enfoca con `/`/`Alt+/` |
-| 14 | `frontend/src/features/generation/components/GenerationListCard.tsx` | Objetivos de acciones de fila (con sus `disabled`), `BulkActions` (limpiar/descargar/eliminar todo), «Actualizar» |
-| 15 | `frontend/src/features/history/components/ExecutionFiltersCard.tsx` | Objetivos: «Estado», «Clustering» (ajuste `j`/`k`), «Limpiar filtros», X de búsqueda |
-| 16 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Objetivos de acciones de fila, lote y «Actualizar»; el orden se registra desde `DataTable` con `columns.sortKey`/`sort` |
-| 17 | `frontend/src/features/documents/components/DocumentFiltersCard.tsx` | Objetivos: «Tipo» (ajuste `j`/`k`), «Limpiar filtros», X de búsqueda |
-| 18 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | Objetivos de acciones de fila y lote |
-| 19 | `frontend/src/features/documents/pages/DocumentsPage.tsx` | Registro/coordinación de `Alt+H/L` de la tabla (D-7) y paso de objetivos a la vista previa si hace falta |
-| 20 | `frontend/src/features/documents/components/DocumentPreviewDialog.tsx` | Objetivos «Cerrar» y «Descargar» (si habilitado); foco inicial al contenido desplazable; scroll `j`/`k` (D-8) |
-| 21 | `frontend/src/features/documents/components/PreviewBody.tsx` | Objetivo «Reintentar» en el error reintentable; marcar el contenido desplazable (`<pre>`/contenedor) para foco/scroll |
-| 22 | `frontend/src/features/documents/components/ConfirmDeleteDocumentDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» con sus `disabled` |
-| 23 | `frontend/src/features/documents/components/ConfirmDownloadDocumentsDialog.tsx` | Objetivos «Cancelar» y «Descargar (N)» con sus `disabled` |
-| 24 | `frontend/src/features/documents/components/LocalFilePreviewDialog.tsx` | Objetivo «Cerrar» |
-| 25 | `frontend/src/features/generation/pages/ExecutionPage.tsx` | Objetivos «Volver», «Ver resultados» (si se pinta), «Descargar», «Cancelar» (si habilitado); coordinación de `Alt+H/L` (generaciones y etapas) |
-| 26 | `frontend/src/features/generation/components/StageRail.tsx` | Cada tarjeta de etapa como objetivo de pista que abre su detalle |
-| 27 | `frontend/src/features/generation/components/StageDetailDialog.tsx` | Objetivos para pestañas, acordeones y «Cerrar»; foco/scroll `j`/`k` del panel (D-8) |
-| 28 | `frontend/src/features/generation/components/GenerationNavigation.tsx` | Sin cambio funcional si `ExecutionPage` escucha `Alt+H/L`; añadir ref/estado si hace falta para habilitar/deshabilitar |
-| 29 | `frontend/src/features/generation/components/GenerationDownloadDialog.tsx` | Objetivos de checkboxes de secciones, «Cancelar» y «Descargar ZIP» con sus `disabled` |
-| 30 | `frontend/src/features/generation/components/ConfirmCancelGenerationDialog.tsx` | Objetivos «Volver» y «Cancelar generación» con sus `disabled` |
-| 31 | `frontend/src/features/generation/components/ConfirmDeleteGenerationDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» con sus `disabled` |
-| 32 | `frontend/src/features/generation/components/ReuseRequirementsDialog.tsx` | Objetivos de sus botones habilitados («Cancelar» y decisiones) |
-| 33 | `frontend/src/features/history/components/ConfirmDeleteDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» |
-| 34 | `frontend/src/features/history/components/ResultsDownloadDialog.tsx` | Objetivos de checkboxes de artefactos, «Cancelar» y «Descargar ZIP» |
-| 35 | `frontend/src/features/settings/pages/SettingsPage.tsx` | Objetivos: «Clave de acceso» (enfoca), «Salir» si `hasToken`, «Guardar y probar» si habilitado, switch «Atajos de la página»; nada en `mode === "disabled"` |
-| 36 | `frontend/src/shared/components/DataTable.tsx` | Objetivos de checkbox de cabecera y de fila, cabeceras ordenables (`sortKey`, etiqueta fija), acciones con índice de fila, «Filas por página» (ajuste `j`/`k`) y botones de página; sin cambiar DOM/roles |
-| 37 | `frontend/src/shared/components/BulkActions.tsx` | Objetivos de «Limpiar selección», «Descargar todo (N)» y «Eliminar todo (N)» con sus `disabled` |
-| 38 | `frontend/src/shared/components/RefreshButton.tsx` | Objetivo «Actualizar» |
-| 39 | `frontend/src/shared/components/RowActionButton.tsx` | Exponer ref/atributos de objetivo si `DataTable`/las tarjetas no lo pueden envolver sin cambiar el DOM |
-| 40 | `frontend/src/app/shortcuts/hints.test.ts` (NUEVO) | Tests puros de asignación de etiquetas: unicidad, fila+letra, prefijos, estabilidad, orden, conjuntos grandes |
-| 41 | `frontend/src/app/shortcuts/shortcuts.test.ts` | Catálogo/grupos nuevos; `f`, `/`, `?`, `Alt+…`; positivos/negativos; editar la tabla de «no activa nada» |
-| 42 | `frontend/src/app/shortcuts/ShortcutsProvider.test.tsx` | Modo pistas (apertura, etiqueta, `Esc`, modal, deshabilitado, preferencia), `/`, `j`/`k`, `Alt+H/L`, navegación durante `checking`, grupos del panel |
-| 43 | `frontend/src/app/AppShell.test.tsx` | Copy nuevo de espera, aviso tras tiempo, error/Reintentar y navegación durante `checking` |
-| 44 | `frontend/src/features/generation/components/DocumentUploadCard.test.tsx` | Pistas con/sin archivo, `locked`, `canSubmit`, switch, cancelar; modal |
-| 45 | `frontend/src/features/generation/components/RecentExecutionsCard.test.tsx` | Pistas de 1..N visibles; nada en carga/error o si faltan |
-| 46 | `frontend/src/features/generation/pages/GenerationsPage.test.tsx` | `/`, «Estado» con ajuste `j`/`k`, limpiar filtros, X; foco tras limpiar |
-| 47 | `frontend/src/features/generation/components/GenerationListCard.test.tsx` | Pistas de acciones de fila con `disabled`, lote y actualizar; página |
-| 48 | `frontend/src/features/history/components/ExecutionFiltersCard.test.tsx` | `f` + filtros con `j`/`k`, limpiar, X |
-| 49 | `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` | Orden por `f` + etiqueta y alternancia de dirección, acciones/lote/página |
-| 50 | `frontend/src/features/documents/components/DocumentFiltersCard.test.tsx` | `f` + «Tipo» con `j`/`k`, limpiar, X |
-| 51 | `frontend/src/features/documents/components/DocumentsTableCard.test.tsx` | Acciones de fila/lote, página; sin orden |
-| 52 | `frontend/src/features/documents/pages/DocumentsPage.test.tsx` | `Alt+H/L` lateral y flujo de vista previa/eliminar/descargar |
-| 53 | `frontend/src/features/documents/components/DocumentPreviewDialog.test.tsx` | Pistas cerrar/descargar/reintentar; foco y scroll `j`/`k` |
-| 54 | `frontend/src/features/generation/pages/ExecutionPage.test.tsx` | Pistas de cabecera, `Alt+H/L` en generaciones/etapas, modales |
-| 55 | `frontend/src/features/generation/components/StageDetailDialog.test.tsx` | Pestañas, acordeones, cerrar, scroll `j`/`k` |
-| 56 | `frontend/src/features/generation/components/StageRail.test.tsx` | Pistas por tarjeta y selección |
-| 57 | `frontend/src/features/settings/pages/SettingsPage.test.tsx` | Pistas de acceso (solo disponibles) y switch |
-| 58 | Tests de diálogos de §6 (#22-23, #29-34, #24, #32) | Casos de pistas/disabled en `ConfirmDeleteDocumentDialog`, `ConfirmDownloadDocumentsDialog`, `LocalFilePreviewDialog`, `GenerationDownloadDialog`, `ConfirmCancelGenerationDialog`, `ConfirmDeleteGenerationDialog`, `ReuseRequirementsDialog`, `ConfirmDeleteDialog` y `ResultsDownloadDialog` |
-| 59 | `frontend/src/shared/components/DataTable.test.tsx` | Checkbox cabecera/fila, orden con etiqueta estable, paginación con `j`/`k` y botones |
-| 60 | `frontend/src/shared/components/BulkActions.test.tsx` y `RefreshButton.test.tsx` | Pistas/available en sus botones (si cambian) |
-| 61 | `frontend/docs/issues/issue_d-36_atajos_pistas_teclado.md` | Esta ficha (cabecera 🟡 y §13 al implementar) |
+| 10 | `frontend/src/features/generation/components/DocumentUploadCard.tsx` | Objetivos de pista: subir/elegir o reemplazar archivo, vista previa y eliminar archivo, switch de agrupación, generar (si `canSubmit`), cancelar en curso (si `showCancel`) |
+| 11 | `frontend/src/features/generation/components/RecentExecutionsCard.tsx` | Objetivo por «Ver detalles» visible (1..N); nada en carga/error ni para posiciones inexistentes |
+| 12 | `frontend/src/features/generation/pages/GenerationsPage.tsx` | Objetivos: «Estado» (ajuste `j`/`k`), «Limpiar filtros» (si activo), X de búsqueda; la búsqueda se enfoca con `/`/`Alt+/` |
+| 13 | `frontend/src/features/generation/components/GenerationListCard.tsx` | Objetivos de acciones de fila (con sus `disabled`), `BulkActions` (limpiar/descargar/eliminar todo), «Actualizar» |
+| 14 | `frontend/src/features/history/components/ExecutionFiltersCard.tsx` | Objetivos: «Estado», «Clustering» (ajuste `j`/`k`), «Limpiar filtros», X de búsqueda |
+| 15 | `frontend/src/features/history/components/ExecutionHistoryTableCard.tsx` | Objetivos de acciones de fila, lote y «Actualizar»; el orden se registra desde `DataTable` con `columns.sortKey`/`sort` |
+| 16 | `frontend/src/features/documents/components/DocumentFiltersCard.tsx` | Objetivos: «Tipo» (ajuste `j`/`k`), «Limpiar filtros», X de búsqueda |
+| 17 | `frontend/src/features/documents/components/DocumentsTableCard.tsx` | Objetivos de acciones de fila y lote |
+| 18 | `frontend/src/features/documents/pages/DocumentsPage.tsx` | Registro/coordinación de `Alt+H/L` de la tabla (D-7) y paso de objetivos a la vista previa si hace falta |
+| 19 | `frontend/src/features/documents/components/DocumentPreviewDialog.tsx` | Objetivos «Cerrar» y «Descargar» (si habilitado); foco inicial al contenido desplazable; scroll `j`/`k` (D-8) |
+| 20 | `frontend/src/features/documents/components/PreviewBody.tsx` | Objetivo «Reintentar» en el error reintentable; marcar el contenido desplazable (`<pre>`/contenedor) para foco/scroll |
+| 21 | `frontend/src/features/documents/components/ConfirmDeleteDocumentDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» con sus `disabled` |
+| 22 | `frontend/src/features/documents/components/ConfirmDownloadDocumentsDialog.tsx` | Objetivos «Cancelar» y «Descargar (N)» con sus `disabled` |
+| 23 | `frontend/src/features/documents/components/LocalFilePreviewDialog.tsx` | Objetivo «Cerrar» |
+| 24 | `frontend/src/features/generation/pages/ExecutionPage.tsx` | Objetivos «Volver», «Ver resultados» (si se pinta), «Descargar», «Cancelar» (si habilitado); coordinación de `Alt+H/L` (generaciones y etapas) |
+| 25 | `frontend/src/features/generation/components/StageRail.tsx` | Cada tarjeta de etapa como objetivo de pista que abre su detalle |
+| 26 | `frontend/src/features/generation/components/StageDetailDialog.tsx` | Objetivos para pestañas, acordeones y «Cerrar»; foco/scroll `j`/`k` del panel (D-8) |
+| 27 | `frontend/src/features/generation/components/GenerationNavigation.tsx` | Sin cambio funcional si `ExecutionPage` escucha `Alt+H/L`; añadir ref/estado si hace falta para habilitar/deshabilitar |
+| 28 | `frontend/src/features/generation/components/GenerationDownloadDialog.tsx` | Objetivos de checkboxes de secciones, «Cancelar» y «Descargar ZIP» con sus `disabled` |
+| 29 | `frontend/src/features/generation/components/ConfirmCancelGenerationDialog.tsx` | Objetivos «Volver» y «Cancelar generación» con sus `disabled` |
+| 30 | `frontend/src/features/generation/components/ConfirmDeleteGenerationDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» con sus `disabled` |
+| 31 | `frontend/src/features/generation/components/ReuseRequirementsDialog.tsx` | Objetivos de sus botones habilitados («Cancelar» y decisiones) |
+| 32 | `frontend/src/features/history/components/ConfirmDeleteDialog.tsx` | Objetivos «Cancelar» y «Eliminar»/«Eliminar (N)» |
+| 33 | `frontend/src/features/history/components/ResultsDownloadDialog.tsx` | Objetivos de checkboxes de artefactos, «Cancelar» y «Descargar ZIP» |
+| 34 | `frontend/src/features/settings/pages/SettingsPage.tsx` | Objetivos: «Clave de acceso» (enfoca), «Salir» si `hasToken`, «Guardar y probar» si habilitado, switch «Atajos de la página»; nada en `mode === "disabled"` |
+| 35 | `frontend/src/shared/components/DataTable.tsx` | Objetivos de checkbox de cabecera y de fila, cabeceras ordenables (`sortKey`, etiqueta fija), acciones con índice de fila, «Filas por página» (ajuste `j`/`k`) y botones de página; sin cambiar DOM/roles |
+| 36 | `frontend/src/shared/components/BulkActions.tsx` | Objetivos de «Limpiar selección», «Descargar todo (N)» y «Eliminar todo (N)» con sus `disabled` |
+| 37 | `frontend/src/shared/components/RefreshButton.tsx` | Objetivo «Actualizar» |
+| 38 | `frontend/src/shared/components/RowActionButton.tsx` | Exponer ref/atributos de objetivo si `DataTable`/las tarjetas no lo pueden envolver sin cambiar el DOM |
+| 39 | `frontend/src/app/shortcuts/hints.test.ts` (NUEVO) | Tests puros de asignación de etiquetas: unicidad, fila+letra, prefijos, estabilidad, orden, conjuntos grandes |
+| 40 | `frontend/src/app/shortcuts/shortcuts.test.ts` | Catálogo/grupos nuevos; `f`, `/`, `?`, `Alt+…`; positivos/negativos; editar la tabla de «no activa nada» |
+| 41 | `frontend/src/app/shortcuts/ShortcutsProvider.test.tsx` | Modo pistas (apertura, etiqueta, `Esc`, modal, deshabilitado, preferencia), `/`, `j`/`k`, `Alt+H/L`, `Alt+1..5` durante `checking` (D-5), grupos del panel |
+| 42 | `frontend/src/features/generation/components/DocumentUploadCard.test.tsx` | Pistas con/sin archivo, `locked`, `canSubmit`, switch, cancelar; modal |
+| 43 | `frontend/src/features/generation/components/RecentExecutionsCard.test.tsx` | Pistas de 1..N visibles; nada en carga/error o si faltan |
+| 44 | `frontend/src/features/generation/pages/GenerationsPage.test.tsx` | `/`, «Estado» con ajuste `j`/`k`, limpiar filtros, X; foco tras limpiar |
+| 45 | `frontend/src/features/generation/components/GenerationListCard.test.tsx` | Pistas de acciones de fila con `disabled`, lote y actualizar; página |
+| 46 | `frontend/src/features/history/components/ExecutionFiltersCard.test.tsx` | `f` + filtros con `j`/`k`, limpiar, X |
+| 47 | `frontend/src/features/history/components/ExecutionHistoryTableCard.test.tsx` | Orden por `f` + etiqueta y alternancia de dirección, acciones/lote/página |
+| 48 | `frontend/src/features/documents/components/DocumentFiltersCard.test.tsx` | `f` + «Tipo» con `j`/`k`, limpiar, X |
+| 49 | `frontend/src/features/documents/components/DocumentsTableCard.test.tsx` | Acciones de fila/lote, página; sin orden |
+| 50 | `frontend/src/features/documents/pages/DocumentsPage.test.tsx` | `Alt+H/L` lateral y flujo de vista previa/eliminar/descargar |
+| 51 | `frontend/src/features/documents/components/DocumentPreviewDialog.test.tsx` | Pistas cerrar/descargar/reintentar; foco y scroll `j`/`k` |
+| 52 | `frontend/src/features/generation/pages/ExecutionPage.test.tsx` | Pistas de cabecera, `Alt+H/L` en generaciones/etapas, modales |
+| 53 | `frontend/src/features/generation/components/StageDetailDialog.test.tsx` | Pestañas, acordeones, cerrar, scroll `j`/`k` |
+| 54 | `frontend/src/features/generation/components/StageRail.test.tsx` | Pistas por tarjeta y selección |
+| 55 | `frontend/src/features/settings/pages/SettingsPage.test.tsx` | Pistas de acceso (solo disponibles) y switch |
+| 56 | Tests de diálogos de §6 | Casos de pistas/disabled en `ConfirmDeleteDocumentDialog`, `ConfirmDownloadDocumentsDialog`, `LocalFilePreviewDialog`, `GenerationDownloadDialog`, `ConfirmCancelGenerationDialog`, `ConfirmDeleteGenerationDialog`, `ReuseRequirementsDialog`, `ConfirmDeleteDialog` y `ResultsDownloadDialog` |
+| 57 | `frontend/src/shared/components/DataTable.test.tsx` | Checkbox cabecera/fila, orden con etiqueta estable, paginación con `j`/`k` y botones |
+| 58 | `frontend/src/shared/components/BulkActions.test.tsx` y `RefreshButton.test.tsx` | Pistas/available en sus botones (si cambian) |
+| 59 | `frontend/docs/issues/issue_d-36_atajos_pistas_teclado.md` | Esta ficha (cabecera 🟡 y §13 al implementar) |
 
 **No se toca**
 
@@ -653,11 +626,12 @@ ideas reutilizadas entre vistas y estables ante cambios de estado. Propuesta de 
 - Backend (`backend/**`), contrato, `ai_service/**`, `supabase/**`, dependencias y configuración
   de Vite/Vitest/ESLint.
 - Lógica de datos: hooks de carga, servicios, mappers, filtros, orden, paginación, selección y
-  diálogos más allá de registrar objetivos de pista; no cambiar labels/aria/tooltips existentes
-  ni textos de la UI salvo `AccessCheck` (D-9).
+  diálogos más allá de registrar objetivos de pista; no cambiar labels/aria/tooltips ni textos de
+  la UI existentes (el estado de carga/`AccessCheck` queda fuera).
 - `frontend/src/shared/preferences/**` (la preferencia `shortcutsEnabled` ya existe; no se añade
-  otra) y `frontend/src/app/providers/AuthProvider.tsx` (el estado y el error actuales bastan;
-  el temporizador de espera vive en `AppShell`).
+  otra) y `frontend/src/app/providers/AuthProvider.tsx` (sin cambios).
+- `frontend/src/app/AppShell.tsx` (la pantalla de espera, su spinner/copy/animación y el guard de
+  vistas no se tocan; solo el provider de atajos deja de bloquear la navegación en `checking`).
 - `frontend/src/app/navigation.tsx`, `frontend/src/app/paths.ts`, `frontend/src/app/routes.tsx`.
 - Documentos ajenos de `frontend/docs/issues/` salvo las notas de d-28 y d-14 de la PR de docs
   inicial (no en la implementación).
@@ -697,9 +671,6 @@ Casos que deben quedar cubiertos:
   `k` hacen scroll en un modal con scroll; `Alt+H`/`Alt+L` llaman al manejador de la vista
   solo si está registrado; `Alt+1` navega también con `auth.status = 'checking'` (cambia la
   expectativa actual de `:130-137`); grupos nuevos del panel y sin Vimium/interruptor.
-- **`AppShell.test.tsx`:** copy nuevo de `checking` (título + apoyo), aviso reforzado tras
-  tiempo (fake timers), error con `Reintentar`, navegación `Alt+2` durante `checking` actualiza
-  ruta/ítem activo y, al pasar a `ready`, se ve la vista elegida.
 - **Nueva generación:** `DocumentUploadCard` pistas solo con `!locked`: subir/reemplazar,
   vista previa/eliminar si hay archivo, switch, «Generar» solo con `canSubmit`, «Cancelar» si
   `showCancel` y habilitado; `RecentExecutionsCard`: 1..4 visibles (con 4 ejecuciones y
@@ -764,10 +735,10 @@ Casos que deben quedar cubiertos:
    deshabilitados) y entre etapas; modal de etapa: pestañas (con Error/Modelo solo si aplican),
    desplegables, «Cerrar», `j`/`k` en el panel; diálogos de descarga (marcar/desmarcar secciones)
    y cancelación.
-8. **Carga inicial:** con el backend parado o lento (DevTools → Network → Slow 4G, o Render
-   despertando), recargar: se ve el mensaje de espera; pulsar `Alt+2`, `Alt+3`, `Alt+4`: la barra
+8. **Navegación durante la comprobación de acceso:** con el backend parado o lento (DevTools →
+   Network → Slow 4G, o Render despertando), recargar; pulsar `Alt+2`, `Alt+3`, `Alt+4`: la barra
    superior cambia de ítem activo y la ruta cambia; al levantarse el backend se muestra la vista
-   elegida; si falla, aparece el error y «Reintentar» funciona; `?` sigue disponible.
+   elegida. La pantalla de espera (spinner/copy/animación) se ve igual que antes.
 9. **Navegadores y teclado:** Chrome, Edge y Firefox con ventana; teclado español (`/` con
    Shift+7, `?` con su tecla); con Vimium activo, excluir el sitio en Vimium (o desactivarlo) y
    repetir 1-3; comprobar que `Alt+H`/`Alt+L` no abren menús del navegador; consola sin errores.
@@ -781,8 +752,8 @@ Casos que deben quedar cubiertos:
    etiquetas de O-1) y devolver el resultado; el responsable revisa y cierra.
 
 Línea de handoff: «Revisa `frontend/docs/issues/issue_d-36_atajos_pistas_teclado.md` e impleméntalo
-según la tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-9 (D-1..D-5
-fijadas; D-6..D-9 propuestas a confirmar al revisar el .md). Al terminar actualiza la ficha en
+según la tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones D-1..D-8 (D-1..D-5
+fijadas; D-6..D-8 propuestas a confirmar al revisar el .md). Al terminar actualiza la ficha en
 sitio (cabecera a 🟡, checklist §10, §13 con el output real y el mapa final de etiquetas O-1) y
 devuélveme el resultado.»
 
@@ -794,7 +765,7 @@ devuélveme el resultado.»
   pantallas con más controles (filtros, encabezados ordenables, paginación, botones de lote y
   modales) siguiendo D-6; el responsable lo confirma antes de cerrar. No bloquea empezar por el
   motor, las teclas fijas ni las acciones de fila.
-- **D-6..D-9** son propuestas de redacción (2027-01-02; se confirman al revisar el `.md`): el
+- **D-6..D-8** son propuestas de redacción (2027-01-02; se confirman al revisar el `.md`): el
   resto de D-1..D-5 está fijado. Si el responsable prefiere que `Alt+H/L` en Documentos sea otra
   cosa (columnas/celdas o scroll horizontal del contenedor), se ajusta D-7 antes de implementar.
 
@@ -824,12 +795,12 @@ devuélveme el resultado.»
   interceptar teclas en campos editables.
 - **Navegación durante `checking`:** al quitar el corte de `ShortcutsProvider.tsx:32`, la ruta
   cambia aunque `AccessCheck` siga en pantalla; al resolver el acceso debe verse la vista
-  elegida (no la por defecto). Cubrirlo con test de `AppShell`/provider y con el caso de error/
-  Reintentar.
+  elegida (no la por defecto). Cubrirlo con test del provider; la pantalla de espera y su copy no
+  se tocan.
 - **Tests que cambian por diseño:** `ShortcutsProvider.test.tsx:130-137` espera que no se navegue
   en `checking`; el catálogo tiene negativos con letras sueltas; el panel niega texto de Vimium
-  (`:58-74`) y debe seguir sin él; `AppShell.test.tsx:65` fija el literal «Comprobando acceso…».
-  Actualizarlos en el mismo commit que la conducta, no silenciar fallos.
+  (`:58-74`) y debe seguir sin él. Actualizarlos en el mismo commit que la conducta, no silenciar
+  fallos.
 - **Presupuesto:** el provider es carga inicial; el motor de pistas y el overlay no deben pasar
   de 250 kB gzip inicial / 200 kB por chunk diferido (`perf:check`); sin dependencias nuevas.
 - **Alcance:** el motor puede tocar muchos componentes; mantener el cambio acotado a §§5-6, sin
@@ -848,9 +819,9 @@ devuélveme el resultado.»
 - [ ] Cobertura §5.4: todos los controles listados son objetivo cuando están disponibles y
       ninguno cuando están deshabilitados/ocultos/ausentes; todos los modales de alcance mapean
       sus controles habilitados; Trazabilidad sin tocar.
-- [ ] Carga inicial (D-5/D-9): copy de espera claro + aviso tras unos segundos; `Alt+1..5` y la
-      barra superior navegan durante `checking` y se abre la vista elegida al resolver; error con
-      «Reintentar» se conserva.
+- [ ] Navegación en `checking` (D-5): `Alt+1..5` y la barra superior cambian la ruta y el ítem
+      activo durante la comprobación de acceso y se abre la vista elegida al resolver; la pantalla
+      de espera (spinner/copy/animación) no se modifica.
 - [ ] Ajustes: «Acceso» mapea solo lo presente/habilitado (campo, «Salir» si `hasToken`,
       «Guardar y probar» con texto); «Preferencias» mapea el switch; `mode="disabled"` sin
       controles de acceso; apagar la preferencia desactiva todo lo nuevo.
@@ -860,7 +831,7 @@ devuélveme el resultado.»
 - [ ] Solo archivos de §6 (más tests) y este `.md`; sin tocar backend, contrato, dependencias ni
       Trazabilidad; sin cambiar DOM/roles/textos existentes fuera de lo indicado.
 - [ ] Ficha actualizada en sitio por quien implementa (cabecera a 🟡, checklist, §13 con output
-      real y mapa final de etiquetas O-1); el responsable revisa y adapta D-6..D-9/O-1 y cierra ✅.
+      real y mapa final de etiquetas O-1); el responsable revisa y adapta D-6..D-8/O-1 y cierra ✅.
 
 ## 11. Referencias
 
@@ -869,7 +840,7 @@ devuélveme el resultado.»
 | Catálogo, matchers y reglas | `frontend/src/app/shortcuts/shortcuts.ts:8,16-33,35-65,68-103,109-114,117-119,125-129,132-138` |
 | Provider, hook, contexto y ayuda | `frontend/src/app/shortcuts/ShortcutsProvider.tsx:14-47,28,32,57` · `usePageShortcut.ts:10-27` · `shortcutsContext.ts:3-10` · `ShortcutsHelpDialog.tsx:13,77-116` |
 | Preferencia e interruptor | `frontend/src/shared/preferences/preferences.ts:6-13` · `frontend/src/features/settings/pages/SettingsPage.tsx:145-151` · `frontend/src/shared/preferences/PreferenceSwitch.tsx:18-35` |
-| Carga y navegación | `frontend/src/app/AppShell.tsx:19-46,38,68-79,83-90,92-115` · `frontend/src/app/providers/AuthProvider.tsx:15,29-51,69-74` |
+| Comprobación de acceso y navegación | `frontend/src/app/AppShell.tsx:68-79,83-90` · `frontend/src/app/providers/AuthProvider.tsx:29-51,69-74` · `frontend/src/app/shortcuts/ShortcutsProvider.tsx:32` |
 | Nueva generación | `frontend/src/features/generation/pages/GenerationPage.tsx:14,76-95,98-104` · `DocumentUploadCard.tsx:134-140,173-186,290-331,379-387,390-413` · `RecentExecutionsCard.tsx:38,42-120` |
 | Historial | `frontend/src/features/generation/pages/GenerationsPage.tsx:203-250,266-271` · `GenerationListCard.tsx:146-206,237-251,330-382,437-476` |
 | Resultados | `frontend/src/features/history/components/ExecutionFiltersCard.tsx:34-105` · `ExecutionHistoryTableCard.tsx:120-189,285-331,365-376,424-460` |
@@ -878,15 +849,17 @@ devuélveme el resultado.»
 | Ajustes | `frontend/src/features/settings/pages/SettingsPage.tsx:93-152` |
 | Pipeline y etapa | `frontend/src/features/generation/pages/ExecutionPage.tsx:134-183,297,369-384,483-503` · `StageRail.tsx:73-75,245` · `GenerationNavigation.tsx:27-44` · `StageDetailDialog.tsx:619-631,643-689,704` · `stageDetail.ts:354-364` |
 | Diálogos | `ConfirmDeleteGenerationDialog.tsx:96-109` · `GenerationDownloadDialog.tsx:55-178` · `ConfirmCancelGenerationDialog.tsx:92-104` · `ConfirmDeleteDialog.tsx:97-110` · `ResultsDownloadDialog.tsx:121-133` · `ConfirmDeleteDocumentDialog.tsx:133-146` · `ConfirmDownloadDocumentsDialog.tsx:89-101` · `LocalFilePreviewDialog.tsx:72-76` · `ReuseRequirementsDialog.tsx:78-96` |
-| Tests actuales | `frontend/src/app/shortcuts/shortcuts.test.ts:17-66` · `ShortcutsProvider.test.tsx:58-74,130-137` · `frontend/src/app/AppShell.test.tsx:61-81` |
+| Tests actuales | `frontend/src/app/shortcuts/shortcuts.test.ts:17-66` · `ShortcutsProvider.test.tsx:58-74,130-137` |
 | GitHub | #185 (OPEN) · PR #199 (CLOSED sin mergear, 2027-01-02) · d-28 reemplazada · d-14 D-3/D-7 reemplazadas |
 
 ## 12. Pendientes para la serie (d-37+; NO en este issue)
 
 - La presentación de Resultados (mapa/lectura, d-35) y su accesibilidad de teclado del grafo de
   Trazabilidad: fuera de alcance; se decide con d-35.
-- `Alt+H/L` en Documentos (D-7) y el copy exacto de la espera (D-9) quedan a confirmación al
-  revisar el `.md`; si el responsable pide cambios, se ajustan aquí antes de implementar.
+- `Alt+H/L` en Documentos (D-7) queda a confirmación al revisar el `.md`; si el responsable pide
+  cambios, se ajusta aquí antes de implementar.
+- La pantalla de espera inicial (`AppShell`/`AccessCheck`: spinner, copy, animación, esqueleto o
+  vista previa de lo que se podrá hacer) queda fuera de este issue; si se quiere, va en otro.
 - No se incluye detección de extensiones ni atajos configurables por el usuario; el interruptor
   de la página es la única preferencia.
 - Otros atajos no pedidos (scroll de la página con `j`/`k` fuera de modales, `g`+letra, etc.) no
