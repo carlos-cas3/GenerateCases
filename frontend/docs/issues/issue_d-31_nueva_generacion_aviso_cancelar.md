@@ -1,10 +1,7 @@
 # Issue d-31 — Nueva generación: quitar el aviso superior al cancelar el arranque
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-31`, evidencia en §13).
-> **Rama:** este `.md` vive en la rama de docs `docs/issue-d-31` (base `origin/main` `a3b0798`,
-> 2026-12-30), empujada al remoto con una PR solo de documentación (PR #216) → `main`; se mergea
-> antes de implementar. La implementación va en una rama `issue_d-31` nueva creada desde `main`
-> tras ese merge (el nombre queda libre al borrarse la rama del PR).
+> **Estado:** ✅ cerrado (2027-01-02): revisado y probado en local por el responsable (2026-12-30, chat: «ya esta ya funciona como se desa») y mergeado en `main` con la PR #220 (`01d7542`, 2026-12-30); evidencia en §13 y cierre en §13.5.
+> **Rama:** el `.md` se redactó en la rama `docs/issue-d-31` (PR #216, base `origin/main` `a3b0798`, 2026-12-30); la implementación va en la rama `issue_d-31`, creada desde `main` tras ese merge y mergeada en `main` con la PR #220 (`01d7542`, 2026-12-30). La rama de este cierre (`docs/cierre-d-31-a-d-34`) solo actualiza la documentación.
 > **Numeración:** d-31. **NO consume** d-28 (🔲 redactado en `main`, atajos de teclado: ramas
 > separadas); el siguiente libre es d-32. Comprobado el 2026-12-30 en todas las ramas remotas y
 > locales y en GitHub: no existía d-31.
@@ -12,7 +9,7 @@
 > `DocumentUploadCard` y no el aviso de `GenerationPage`) · **Tipo:** frontend (dejar de emitir
 > los avisos neutros de cancelación en `useStartGeneration`; pasar las advertencias a `Snackbar`
 > en `GenerationPage`; tests); sin backend, sin contrato, sin dependencias nuevas
-> **Relacionado en GitHub:** **#208** (OPEN, «Cuando se cancela una generación sale una alert en
+> **Relacionado en GitHub:** **#208** (CLOSED el 2026-12-30 por la PR #220, «Cuando se cancela una generación sale una alert en
 > la vista de 'Nueva generación' eliminar»): al cancelar el arranque de una generación en
 > «Nueva generación» sale arriba un `Alert` con el aviso de la cancelación y se pide quitarlo
 > (mismo tratamiento que #182 en d-26 para el aviso de «generación en curso»).
@@ -483,8 +480,7 @@ Sin decisiones bloqueantes; D-1..D-4 están en §5.5. Queda una alternativa con 
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-31`, desde
-`main` `52d243d`. O-1 aplicada según lo recomendado: las tres advertencias se conservan.
+**Estado:** ✅ cerrado (2027-01-02): prueba local del responsable (2026-12-30) y revisión de cierre del agente en sesión; implementación mergeada en `main` con la PR #220 (`01d7542`, 2026-12-30). O-1 aplicada según lo recomendado: las tres advertencias se conservan. Ver §13.5.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -543,3 +539,15 @@ La advertencia «no se pudo confirmar…» no se provocó en navegador; la cubre
 .../features/generation/pages/GenerationPage.tsx   | 29 +++++++-----
 4 files changed, 62 insertions(+), 59 deletions(-)
 ```
+
+### 13.5 Revisión y cierre (2027-01-02)
+
+El responsable probó d-31 en local sobre la rama `prueba/pr-220` (PR #220 + `main` mergeado) y
+confirmó en chat el 2026-12-30: «ya esta ya funciona como se desa». La implementación ya estaba en
+`main` con la PR #220 (`01d7542`, 2026-12-30), que cerró la issue #208 de GitHub (CLOSED). La
+revisión de cierre del agente en sesión (2027-01-02) cotejó la ficha contra `main`: el alcance de
+§13.4 y los literales retirados siguen vigentes. Este cierre es documental: cabecera a ✅ y §13; sin
+cambios de código. Cita histórica fuera de rango en §11: `useStartGeneration.ts` líneas 270-296 (el archivo
+tiene hoy 283 líneas); no se reescribe la tabla §11. Límites que no bloquean: el checklist manual de
+§13.3 se hizo con API simulada, no contra backend real (la prueba del responsable en local fue la
+validación en vivo); los pendientes de §12 siguen fuera de este issue.

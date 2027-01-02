@@ -1,10 +1,7 @@
 # Issue d-32 — Chip de estado «Cancelando…» en gris mientras la cancelación está pendiente
 
-> **Estado:** 🟡 implementado, pendiente de revisión (2026-12-30; rama `issue_d-32`, evidencia en §13).
-> **Rama:** este `.md` vive en la rama de docs `docs/issue-d-32` (base `origin/main` `1eb9817`,
-> 2026-12-30), empujada al remoto con una PR solo de documentación (PR #217) → `main`; se mergea
-> antes de implementar. La implementación va en una rama `issue_d-32` nueva creada desde `main`
-> tras ese merge (el nombre queda libre al borrarse la rama del PR).
+> **Estado:** ✅ cerrado (2027-01-02): probado en local por el responsable (2026-12-30) y mergeado en `main` con la PR #221 (`f4d3e6b`, 2026-12-30); evidencia en §13 y cierre en §13.5.
+> **Rama:** el `.md` se redactó en la rama `docs/issue-d-32` (PR #217, base `origin/main` `1eb9817`, 2026-12-30); la implementación va en la rama `issue_d-32`, creada desde `main` tras ese merge y mergeada en `main` con la PR #221 (`f4d3e6b`, 2026-12-30). La rama de este cierre (`docs/cierre-d-31-a-d-34`) solo actualiza la documentación.
 > **Numeración:** d-32. **NO consume** d-28 (🔲 redactado en `main`, atajos de teclado: ramas
 > separadas); d-31 quedó en `main` con la PR #216 (`1eb9817`, 2026-12-30). Comprobado el
 > 2026-12-30 en todas las ramas remotas y locales y en GitHub: no existía d-32.
@@ -510,8 +507,7 @@ del checklist; el chip «Cancelando…» se mantiene igual.
 
 ## 13. Estado de implementación
 
-**Estado:** 🟡 implementado, pendiente de revisión del responsable (2026-12-30). Rama `issue_d-32`, desde
-`main` `52d243d`.
+**Estado:** ✅ cerrado (2027-01-02): prueba local del responsable (2026-12-30) y revisión de cierre del agente en sesión; implementación mergeada en `main` con la PR #221 (`f4d3e6b`, 2026-12-30). Ver §13.5.
 
 ### 13.1 Contraste de §2 con el árbol vivo
 
@@ -568,3 +564,13 @@ frontend/src/features/generation/types.ts                  |  2 ++
 .../history/components/ExecutionHistoryTableCard.tsx       | 14 +++++---------
 11 files changed, 67 insertions(+), 24 deletions(-)
 ```
+
+### 13.5 Revisión y cierre (2027-01-02)
+
+El responsable probó d-32 en local sobre la rama `prueba/pr-221` (PR #221 + `main` mergeado) el
+2026-12-30; en sesión quedó anotado que d-31 y d-32 eran las dos cuyas cambios ya había probado. La
+implementación ya estaba en `main` con la PR #221 (`f4d3e6b`, 2026-12-30). La revisión de cierre del
+agente en sesión (2027-01-02) cotejó la ficha contra `main`: el alcance de §13.4 y la conducta
+descrita siguen vigentes. Este cierre es documental: cabecera a ✅ y §13; sin cambios de código.
+Límites que no bloquean: el checklist manual de §13.3 se hizo con API simulada, no contra backend
+real; los pendientes de §12 siguen fuera de este issue.
