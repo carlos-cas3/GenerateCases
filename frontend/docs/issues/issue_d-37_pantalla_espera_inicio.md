@@ -20,19 +20,21 @@
 > mergear; d-36 (PR #227) ya está en `main` como documentación.
 > **Interpretación (2027-01-02):** al revisar los atajos, el responsable pidió que la pantalla
 > que se ve al inicio mientras el servidor arranca o se comprueba el acceso no sea solo un
-> spinner mudo («Comprobando acceso…»): debe explicar qué está pasando y, si se quiere, enseñar
-> de forma anticipada lo que se va a poder hacer. Este issue recoge solo esa parte visual/de
-> espera, separada de d-36 (que queda solo para teclado). Si se refería a otra cosa, se corrige
-> antes de implementar.
+> spinner mudo («Comprobando acceso…»): debe explicar qué está pasando y dar señales de vida
+> —texto que cambia, contador, animación ligera y/o un preview de lo que viene— para que el
+> usuario no pierda la paciencia ni piense que la app se colgó. Este issue recoge solo esa parte
+> visual/de espera, separada de d-36 (que queda solo para teclado).
 > **Nota de uso:** §2 y §11 están verificados sobre `origin/main` `a7c00ea` el 2027-01-02. Quien
 > implementa contrasta §2 con el árbol vivo antes de tocar; si algo no coincide, lo anota en §13
 > y lo consulta, no lo corrige en silencio. Sin sistema de fases (convención del frontend,
 > 2026-12-10): el estado 🔲/🟡/✅ vive solo en esta cabecera.
 > **Decisiones:** D-1 fijada por el responsable en chat (2027-01-02): pantalla de espera
 > informativa (explicar qué ocurre mientras se comprueba el acceso/arranca el servidor, sin
-> dejar solo un spinner). D-2..D-5 son propuestas de redacción (2027-01-02; confirmar al revisar
-> el `.md`): D-2 copy en dos niveles y aviso tras ~8 s; D-3 preview con esqueletos según la ruta;
-> D-4 alcance técnico (timer local, `AuthProvider` intacto); D-5 accesibilidad y movimiento.
+> dejar solo un spinner). D-2..D-5 son **margen de diseño delegado al implementador**
+> (2027-01-02: el responsable no exige un copy ni una animación concretos; quiere que la espera
+> se sienta viva, como las páginas «waking up» de plataformas de despliegue). La ficha fija
+> objetivos, límites y ejemplos; el implementador elige textos, umbrales, animaciones y si
+> incluye preview, y documenta en §13 lo que decidió.
 
 ## 1. Qué hay que hacer (resumen ejecutivo)
 
@@ -46,21 +48,24 @@ pero el contenido sigue siendo el mismo spinner.
 
 Este issue cambia solo esa pantalla de espera inicial:
 
-1. **Mensaje claro en dos niveles (D-1/D-2):** mientras `status === "checking"` y no hay error,
-   título que diga qué está pasando («Conectando con el servidor…») y una línea de apoyo que
-   explique que, si el servidor está arrancando, puede tardar unos segundos. Pasados ~8 s sin
-   respuesta se refuerza el aviso («El servidor sigue arrancando. Puede tardar hasta un minuto;
-   no hace falta recargar.»). El error de conexión y «Reintentar» se conservan tal cual.
-2. **Preview de lo que viene (D-3, propuesta):** debajo del mensaje, un esqueleto inerte con la
-   forma de la vista seleccionada (dos tarjetas en Nueva generación; cabecera + filtros + tabla
-   en Historial, Resultados y Documentos; dos tarjetas en Ajustes), sin datos reales, sin
-   interacción, `aria-hidden` y sin animación. Si la ruta cambia durante `checking` (d-36 D-5),
-   el preview sigue la ruta elegida.
+1. **Mensaje claro y con vida mientras se espera (D-1/D-2):** mientras `status === "checking"` y
+   no hay error, un título que diga qué está pasando y una línea de apoyo que explique que, si
+   el servidor está arrancando, puede tardar. A lo largo de la espera debe haber **señal de
+   vida**: mensajes que escalonan (p. ej. a los pocos segundos y más tarde), contador de segundos
+   transcurridos, puntos animados o una animación ligera; el implementador elige la combinación
+   y los textos (ver §5.2). El error de conexión y «Reintentar» se conservan tal cual.
+2. **Preview de lo que viene (D-3, opcional y a criterio del implementador):** debajo del
+   mensaje puede mostrarse un esqueleto inerte con la forma de la vista seleccionada (p. ej. dos
+   tarjetas en Nueva generación; cabecera + filtros + tabla en Historial, Resultados y Documentos;
+   dos tarjetas en Ajustes), sin datos reales, sin interacción y `aria-hidden`; puede animarse
+   con un barrido suave (shimmer) o aparición escalonada si el usuario no pide menos movimiento.
+   Si la ruta cambia durante `checking` (d-36 D-5), el preview sigue la ruta elegida.
 3. **Sin tocar la lógica de acceso:** `AuthProvider`, `probeAccess`, el guard de `AppShell`, la
    redirección a Ajustes y los textos del error no cambian. Tampoco se tocan atajos, datos ni
    vistas reales.
 
-No se añade backend, contrato, dependencias ni animaciones nuevas.
+No se añade backend, contrato ni dependencias. Las animaciones son ligeras (CSS/MUI ya
+presentes), opcionales, y las elige el implementador dentro de los límites de §5.4 y §9.
 
 ## 2. Contexto del problema (qué hace hoy el código)
 
@@ -140,22 +145,27 @@ Refs verificadas sobre `origin/main` `a7c00ea` el 2027-01-02.
 
 ## 3. Objetivos medibles
 
-1. **Espera informada (D-1/D-2):** con `status === "checking"` y sin `connectionError`, la
-   zona de contenido muestra un título que explica qué está pasando y una línea de apoyo; nunca
-   queda solo el spinner. Pasados 8 s (umbral propuesto) sin respuesta, el mensaje se refuerza
-   con el aviso de que el servidor sigue arrancando y que puede tardar; no se inventan
-   porcentajes ni segundos restantes.
-2. **Preview (D-3, si se confirma):** mientras no hay error, debajo del mensaje se ve un
-   esqueleto inerte con la forma de la vista de la ruta actual, sin datos reales, sin controles
-   enfocables, `aria-hidden="true"`, sin animación y sin lanzar peticiones ni montar vistas de
-   feature. Si la ruta cambia durante la espera (d-36 D-5), el preview cambia a la nueva ruta.
+1. **Espera informada y con señal de vida (D-1/D-2):** con `status === "checking"` y sin
+   `connectionError`, la zona de contenido muestra un título que explica qué está pasando y una
+   línea de apoyo; nunca queda solo el spinner mudo. Durante la espera hay **al menos una señal
+   de vida que cambia con el tiempo** (mensaje escalonado, contador de segundos, puntos animados
+   o animación ligera; combinación a elección del implementador en §5.2), y a partir de un
+   umbral razonable el mensaje avisa de que el servidor puede seguir arrancando y tardar; no se
+   inventan porcentajes, etapas ni tiempos restantes.
+2. **Preview (D-3, opcional):** si el implementador decide incluirlo, mientras no hay error se
+   ve debajo del mensaje un esqueleto inerte con la forma de la vista de la ruta actual, sin
+   datos reales, sin controles enfocables, `aria-hidden="true"` y sin lanzar peticiones ni
+   montar vistas de feature; puede animarse (p. ej. `Skeleton` con `animation="wave"` o
+   aparición escalonada) siempre que `prefers-reduced-motion` lo desactive. Si la ruta cambia
+   durante la espera (d-36 D-5), el preview cambia a la nueva ruta.
 3. **Error y reintento sin cambios:** con `connectionError` se ve el `Alert` actual con el mismo
    texto y «Reintentar»; al pulsar «Reintentar» se vuelve al estado de espera inicial (título y
    texto base, temporizador reiniciado). El guard de `needs_token` sigue redirigiendo a Ajustes.
 4. **Accesibilidad:** el texto de espera está en una región `role="status"` con
    `aria-live="polite"` (sin spam de anuncios); el spinner es `aria-hidden`; el error mantiene
    `role="alert"`; el preview es `aria-hidden` y no entra en el orden de Tab; ningún foco se
-   mueve solo; los botones de la barra superior siguen operativos.
+   mueve solo; los botones de la barra superior siguen operativos; con
+   `prefers-reduced-motion: reduce` no hay animación ni movimiento.
 5. **Calidad:** tests nuevos/actualizados de §7.1; `npm run lint`, `npm run build`, `npm run test`,
    `npm run test:coverage` (umbrales globales 95/90/95/95) y `npm run perf:check` en verde.
    Sin dependencias nuevas.
@@ -169,8 +179,9 @@ Refs verificadas sobre `origin/main` `a7c00ea` el 2027-01-02.
 
 - `frontend/src/app/AppShell.tsx` (montar el nuevo estado de espera y pasarle ruta, error y
   `retry`; guard de acceso intacto).
-- Componentes nuevos del estado de espera en `frontend/src/app/accessCheck/`: mensaje y
-  temporizador (`AccessCheck.tsx`) y preview con esqueletos (`AccessCheckPreview.tsx`).
+- Componentes nuevos del estado de espera en `frontend/src/app/accessCheck/`: mensaje,
+  señales de vida y temporizador (`AccessCheck.tsx`) y, si el implementador decide incluirlo,
+  preview con esqueletos (`AccessCheckPreview.tsx`, opcional).
 - Tests nuevos de esos componentes y actualización de `frontend/src/app/AppShell.test.tsx`.
 - Esta ficha (cabecera a 🟡 y §13 al implementar).
 
@@ -188,48 +199,64 @@ Refs verificadas sobre `origin/main` `a7c00ea` el 2027-01-02.
 
 ## 5. Diseño
 
-### 5.1 Estados y ciclo de vida (D-4, propuesta)
+**Cómo leer esta sección (2027-01-02):** fija lo que la pantalla debe cumplir y los límites
+técnicos; el detalle creativo (textos, umbrales, animaciones, si hay preview) es del
+implementador. Las propuestas concretas se dan como ejemplos orientativos, no como contrato.
+
+### 5.1 Estados y ciclo de vida (D-4, límite técnico)
 
 `AccessCheck` recibe `error: string | null`, `onRetry: () => void` y `pathname` (para el
 preview). Estados visuales:
 
 - `error` presente → el `Alert` actual con «Reintentar» (sin preview ni mensaje de espera).
-- `error` nulo → panel de espera: título + texto de apoyo + spinner; a los 8 s de montaje se
-  activa el aviso reforzado. El temporizador es local del componente (`useEffect` + `setTimeout`
-  + `clearTimeout` en el cleanup); se reinicia al remontar o al volver de un error tras
-  «Reintentar». Evitar el `setState` síncrono dentro del efecto (regla
-  `react-hooks/set-state-in-effect`); programar el cambio en el callback del timeout.
+- `error` nulo → panel de espera: título + texto de apoyo + spinner, más la señal de vida
+  elegida (aviso escalonado, contador o animación); al superar el umbral elegido se activa el
+  aviso reforzado (el umbral exacto y cuántos niveles haya los decide el implementador). El
+  temporizador es local del componente (`useEffect` + `setTimeout` + `clearTimeout` en el
+  cleanup); se reinicia al remontar o al volver de un error tras «Reintentar». Evitar el
+  `setState` síncrono dentro del efecto (regla `react-hooks/set-state-in-effect`); programar el
+  cambio en el callback del timeout.
 - No se aborta ni se reinicia el `probeAccess` desde la UI de espera; no hay reintento
   automático; si el sondeo falla, es `AuthProvider` quien pone `connectionError` y se pinta el
   `Alert` con «Reintentar» (cambia `error` de nulo a texto y se desmonta el panel de espera).
 - Si `pathname` cambia durante `checking` (d-36 D-5), el panel y el preview se actualizan sin
   reiniciar el temporizador de espera (el componente no se remonta; solo cambia la ruta).
+- Se puede animar el propio panel o el preview (transiciones, shimmer, puntos) siempre que la
+  animación sea ligera y se apague con `prefers-reduced-motion: reduce` (ver §5.4).
 
-### 5.2 Copy en dos niveles (D-2, propuesta)
+### 5.2 Copy y señales de vida (D-2, margen del implementador)
 
-- **Instante 0 (mientras se comprueba):**
-  - Título/estado: «Conectando con el servidor…» (sustituye o acompaña a «Comprobando acceso…»;
-    si se conserva el literal actual como título, el test de `AppShell` se ajusta igual).
-  - Apoyo: «Estamos comprobando el acceso. Si el servidor está arrancando, puede tardar unos
-    segundos.»
-- **A partir de ~8 s sin respuesta (umbral propuesto):** se muestra/actualiza el aviso:
-  «El servidor sigue arrancando. Puede tardar hasta un minuto; no hace falta recargar.»
-  (mismo bloque `role="status"`; sin contador ni porcentaje).
+- Los textos exactos, el número de niveles y los umbrales los elige el implementador; deben
+  cumplir: español neutro, frases cortas (título + una o dos líneas de apoyo), no prometer un
+  tiempo exacto («puede tardar»), no inventar porcentajes, cuentas atrás ni etapas que la app no
+  pueda observar (el navegador solo sabe que el sondeo tarda: no sabe si el servidor está
+  «cargando datos»).
+- Ejemplos orientativos (se pueden mezclar, acortar o sustituir): título «Conectando con el
+  servidor…» + apoyo «Estamos comprobando el acceso. Si el servidor está arrancando, puede
+  tardar unos segundos.»; pasado un umbral (~5-10 s) un aviso del tipo «El servidor sigue
+  arrancando. Puede tardar hasta un minuto; no hace falta recargar.»; contador de segundos
+  transcurridos que avanza («12 s»), puntos animados en el título o una segunda línea que
+  cambia una vez.
+- También se puede añadir una línea breve de «mientras tanto» con algo útil de la app (p. ej.
+  qué se podrá hacer en la ruta actual) o una pista corta que rote, siempre que no distraiga ni
+  sustituya el estado principal; es opcional.
+- El bloque de mensaje usa `role="status"` + `aria-live="polite"` y no se actualiza más de una
+  vez cada pocos segundos (sin anuncios por segundo; ver §5.4).
 - **Error de conexión:** se mantiene el texto actual de `AuthProvider.tsx:15` («No se pudo
   conectar con el servidor. Puede estar arrancando; reintenta en unos segundos.») con
   «Reintentar». No se cambia su copy en este issue.
-- El copy exacto se puede ajustar en la revisión del `.md`; debe quedar en español neutro y sin
-  prometer un tiempo exacto (por eso «puede tardar»).
 
-### 5.3 Preview de lo que viene (D-3, propuesta)
+### 5.3 Preview de lo que viene (D-3, opcional)
 
-- Componente `AccessCheckPreview` (`aria-hidden="true"`, `pointer-events: none`, sin
-  `tabIndex`, sin botones/enlaces/inputs reales; nada de hooks de datos ni importaciones de
-  features). Se pinta debajo del mensaje dentro de la misma zona de contenido, con baja
-  opacidad y **sin animación** (esqueletos estáticos; si se usa `Skeleton` de MUI, con
-  `animation={false}`) para respetar `prefers-reduced-motion` y no añadir movimiento.
-- Formas por ruta (con `Box`/`Skeleton` de MUI; sin texto real salvo, si acaso, títulos
-  genéricos de la sección que ya existen en la app):
+- El implementador decide si lo incluye. Si lo incluye: componente `AccessCheckPreview`
+  (`aria-hidden="true"`, `pointer-events: none`, sin `tabIndex`, sin botones/enlaces/inputs
+  reales; nada de hooks de datos ni importaciones de features). Se pinta debajo del mensaje
+  dentro de la misma zona de contenido, con baja opacidad.
+- Puede ser estático o animado a elección del implementador: esqueleto con barrido suave
+  (p. ej. `Skeleton` de MUI con `animation="wave"`), aparición escalonada de bloques (fade-in
+  con retardos CSS) o una mezcla; la animación debe ser sutil, de un solo sentido y apagarse
+  con `prefers-reduced-motion: reduce` (§5.4). Sin bucles rápidos ni destellos.
+- Formas sugeridas por ruta (ejemplos, no obligatorios):
   - `/` (Nueva generación): dos tarjetas lado a lado en escritorio (una con bloque de arrastre y
     botón; otra con lista de filas).
   - `/generations` (Historial): cabecera de título + barra de filtros (campo y selector) + tabla
@@ -245,52 +272,61 @@ preview). Estados visuales:
   barras de tabla sin columnas) o se oculta si molesta; no debe provocar scroll horizontal ni
   desplazar la barra superior. Al montarse la vista real el layout cambia de forma natural
   (sin exigir una altura exacta).
-- Si el responsable prefiere no incluir preview, quitar D-3 y este bloque deja solo el mensaje
-  de D-2 (ver §8).
+- Si no se incluye preview, se retiran §5.3, la fila del preview en §6 y sus pruebas; el issue
+  queda con el mensaje, las señales de vida y el temporizador.
 
-### 5.4 Accesibilidad y movimiento (D-5, propuesta)
+### 5.4 Accesibilidad y movimiento (D-5, límites)
 
 - El bloque de mensaje de espera usa `role="status"` y `aria-live="polite"` (un solo nodo que
-  cambia de texto una vez a los 8 s; nada de anuncios por segundo). El spinner existente
+  cambia de texto cuando toca; nada de anuncios por segundo). El spinner existente
   (`CircularProgress`) sigue `aria-hidden="true"`.
 - El `Alert` de error conserva `role="alert"` y su botón «Reintentar» accesible por teclado.
 - El preview es completamente decorativo: `aria-hidden="true"`, sin elementos enfocables ni
   controles; no altera el orden de Tab de la barra superior ni de los botones.
-- Sin animaciones nuevas: spinner actual (no se añade otro) y esqueletos estáticos; no usar
-  `animation="wave"`/`pulse` de MUI Skeleton. No mover el foco automáticamente al montar ni al
-  cambiar de estado.
-- Contraste de textos con el tema actual (usar `text.primary`/`text.secondary` como el resto
-  de la app).
+- **Animación permitida con límites:** se admiten animaciones ligeras (barrido/shimmer del
+  esqueleto, puntos suspensivos animados, fade-in de bloques, pulso suave del icono) hechas con
+  CSS o componentes MUI ya presentes; no se añaden librerías de animación. Deben ser sutiles
+  (sin parpadeos ni movimiento brusco) y **apagarse con `prefers-reduced-motion: reduce`**
+  (esqueleto estático, sin transiciones). Lo que no está permitido es falsear progreso: nada de
+  barras que avancen sin base ni porcentajes inventados; un contador de segundos transcurridos
+  sí vale porque es un dato real.
+- No mover el foco automáticamente al montar ni al cambiar de estado. Contraste de textos con
+  el tema actual (`text.primary`/`text.secondary` como el resto de la app).
 
-### 5.5 Composición visual (propuesta)
+### 5.5 Composición visual (orientativa)
 
 - Zona de contenido centrada con ancho máximo legible (~560 px) para el mensaje; debajo, el
-  preview ocupando el ancho disponible del área de contenido (contenedor con padding similar al
-  de las vistas, sin `Container` nuevo si no hace falta).
-- Jerarquía: spinner pequeño + título (`h?`/Typography destacada) + apoyo (`body2`,
-  `text.secondary`); aviso a los 8 s en el mismo bloque (p. ej. `body2` con color `text.secondary`
-  o `warning` suave, sin alarma).
-- Mantener `Stack`/`Box` y los componentes MUI ya usados en `AppShell`; no añadir CSS global.
+  preview (si hay) ocupando el ancho disponible del área de contenido (contenedor con padding
+  similar al de las vistas, sin `Container` nuevo si no hace falta).
+- Jerarquía sugerida: spinner pequeño + título destacado + apoyo (`body2`, `text.secondary`);
+  aviso posterior en el mismo bloque (p. ej. `body2` con `text.secondary` o `warning` suave, sin
+  alarma). Se puede animar la aparición del aviso o del preview sin que se mueva la barra
+  superior.
+- Mantener `Stack`/`Box` y los componentes MUI ya usados en `AppShell`; sin CSS global nuevo.
 
 ### 5.6 Decisiones
 
 | D | Decisión | Estado |
 |---|---|---|
-| D-1 | La pantalla de espera inicial (mientras se comprueba el acceso/arranca el servidor) explica qué ocurre en llano y no deja solo un spinner; se separa de d-36 (atajos). | Fijada (responsable, chat 2027-01-02) |
-| D-2 | Copy en dos niveles: título «Conectando con el servidor…» + apoyo sobre el arranque; a los ~8 s se refuerza con «El servidor sigue arrancando…»; sin porcentajes ni cuentas atrás; error y «Reintentar» con el copy actual. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
-| D-3 | Preview con esqueletos estáticos según la ruta (`/`, listas, pipeline, Trazabilidad, Ajustes), `aria-hidden`, sin datos ni interacción ni fetch; se actualiza si cambia la ruta durante `checking`. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
-| D-4 | Timer local de 8 s en el estado de espera (sin `setState` síncrono en efecto, con cleanup y reinicio al remontar/volver del error); `AuthProvider` y `probeAccess` intactos; sin timeout ni reintento automático nuevos. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
-| D-5 | Accesibilidad: `role="status"` `aria-live="polite"` en el mensaje, spinner y preview `aria-hidden`, `Alert role="alert"` intacto, esqueletos sin animación y sin foco automático. | Propuesta de redacción (2027-01-02; confirmar al revisar el `.md`) |
+| D-1 | La pantalla de espera inicial (mientras se comprueba el acceso/arranca el servidor) explica qué ocurre en llano, da señal de vida y no deja solo un spinner; se separa de d-36 (atajos). | Fijada (responsable, chat 2027-01-02) |
+| D-2 | Mensaje y señales de espera que cambian con el tiempo (texto escalonado, contador de segundos, puntos/animación ligera o pista breve); textos, umbrales y combinación los elige el implementador dentro de los límites de §5.2 y §5.4 (español neutro, sin prometer tiempos ni inventar progreso). | Margen de diseño delegado al implementador (2027-01-02) |
+| D-3 | Preview de esqueletos por ruta, decorativo y opcional: el implementador decide si lo incluye y si lo anima (barrido `wave`, aparición escalonada); `aria-hidden`, sin datos ni interacción, `prefers-reduced-motion` lo apaga. | Margen de diseño delegado al implementador (2027-01-02) |
+| D-4 | Timer y estado local del componente de espera (sin `setState` síncrono en efecto, con cleanup y reinicio al remontar/volver del error); `AuthProvider` y `probeAccess` intactos; sin timeout ni reintento automático nuevos. | Margen de diseño delegado al implementador (límite técnico, 2027-01-02) |
+| D-5 | Accesibilidad y movimiento: `role="status"` + `aria-live="polite"` en el mensaje, spinner y preview `aria-hidden`, `Alert role="alert"` intacto, sin foco automático; animación ligera permitida solo si `prefers-reduced-motion` la apaga; nunca progreso inventado. | Margen de diseño delegado al implementador (límite, 2027-01-02) |
+
+**Cierre de decisiones:** el responsable no exige un copy ni una animación concretos: delega el
+detalle en el implementador (2027-01-02). El implementador elige y documenta en §13 qué textos,
+umbrales, animación(es) y si incluyó preview, con una línea de por qué encaja con estos límites.
 
 ## 6. Archivos que cambian
 
 | # | Archivo | Cambio |
 |---|---|---|
 | 1 | `frontend/src/app/AppShell.tsx` | Importar y montar `AccessCheck` nuevo en la rama `status === "checking"`; pasar `connectionError`, `retry` y `pathname`; guard y layout sin cambios |
-| 2 | `frontend/src/app/accessCheck/AccessCheck.tsx` (NUEVO) | Estado de espera y error: título, apoyo, aviso a los 8 s con timer limpio, spinner `aria-hidden`, `role="status"`, `Alert` + «Reintentar»; recibe `error`, `onRetry`, `pathname` |
-| 3 | `frontend/src/app/accessCheck/AccessCheckPreview.tsx` (NUEVO) | Esqueletos estáticos por ruta (`aria-hidden`, sin interacción ni datos, sin animación); se actualiza con `pathname` |
-| 4 | `frontend/src/app/accessCheck/AccessCheck.test.tsx` (NUEVO) | Tests de copy inicial/aviso a los 8 s, cleanup del timer, error/Reintentar, preview por ruta, aria/roles y ausencia de controles enfocables |
-| 5 | `frontend/src/app/AppShell.test.tsx` | Actualizar el test de `checking` (`:60-68`) al copy nuevo y al preview; mantener que la vista no se monta y que «Ajustes» está; comprobar error/Reintentar y ruta durante `checking` |
+| 2 | `frontend/src/app/accessCheck/AccessCheck.tsx` (NUEVO) | Estado de espera y error: título, apoyo, señales de vida (texto escalonado, contador, animación ligera; a elección), timer con cleanup, spinner `aria-hidden`, `role="status"`, `Alert` + «Reintentar»; recibe `error`, `onRetry`, `pathname` |
+| 3 | `frontend/src/app/accessCheck/AccessCheckPreview.tsx` (NUEVO, opcional) | Si decide incluir preview: esqueletos decorativos por ruta (`aria-hidden`, sin interacción ni datos; animación opcional que respete `prefers-reduced-motion`); se actualiza con `pathname` |
+| 4 | `frontend/src/app/accessCheck/AccessCheck.test.tsx` (NUEVO) | Tests de la conducta implementada: mensaje/señales de espera y cambios por tiempo (fake timers), cleanup del timer, error/Reintentar, preview por ruta si existe, aria/roles, `prefers-reduced-motion` si hay animación y ausencia de controles enfocables |
+| 5 | `frontend/src/app/AppShell.test.tsx` | Actualizar el test de `checking` (`:60-68`) al copy/estructura reales y al preview si existe; mantener que la vista no se monta y que «Ajustes» está; comprobar error/Reintentar y ruta durante `checking` |
 | 6 | `frontend/docs/issues/issue_d-37_pantalla_espera_inicio.md` | Esta ficha (cabecera 🟡 y §13 al implementar) |
 
 **No se toca**
@@ -323,29 +359,33 @@ En este host Windows `npm run build` puede fallar por el `tsc` preview (`@typesc
 la validación local equivalente es `npx tsc6 -b --force` + `npx vite build`. En CI (Ubuntu) el
 `build` es el gate.
 
-Casos que deben quedar cubiertos:
+Casos que deben quedar cubiertos (sobre la conducta que el implementador elija; si elige otros
+textos o umbrales, los tests usan los suyos y, a ser posible, una constante para el umbral):
 
 - **`AccessCheck.test.tsx` (NUEVO):**
-  - Estado sin error: se ven título y apoyo (`getByRole('status')` con el texto propuesto),
+  - Estado sin error: se ven título y apoyo (`getByRole('status')` con el texto elegido),
     spinner `aria-hidden`, y **no** hay `Alert` ni botón «Reintentar».
-  - Con fake timers: antes de 8 s no aparece el aviso reforzado; a los 8 s(`vi.advanceTimersByTime`)
-    cambia el texto; el temporizador se limpia al desmontar (sin estados tras unmount).
+  - Con fake timers: al superar el umbral elegido aparece el aviso/segundo nivel (o cambia la
+    señal de vida programada); el temporizador se limpia al desmontar (sin estados tras
+    unmount). Si hay contador de segundos, afirmar que avanza con `advanceTimersByTime`.
   - Error: se pinta `role="alert"` con el mensaje y «Reintentar»; clic llama `onRetry`; no se
     muestra el panel de espera ni el preview; al pasar de error a nulo se reinicia el timer.
-  - Preview: con cada ruta de §5.3 se pinta el esqueleto correspondiente (`aria-hidden="true"`,
-    sin `button`/`a`/`input`/`tabindex` internos); cambiar `pathname` cambia el preview; ninguna
-    llamada a hooks de datos/servicios (los tests no montan providers de features).
+  - Preview (si existe): con cada ruta de §5.3 que se implemente se pinta el esqueleto
+    correspondiente (`aria-hidden="true"`, sin `button`/`a`/`input`/`tabindex` internos);
+    cambiar `pathname` cambia el preview; ninguna llamada a hooks de datos/servicios (los tests
+    no montan providers de features). Si hay animación, comprobar que con
+    `prefers-reduced-motion: reduce` (matchMedia simulado) se apaga o se pinta estático.
 - **`AppShell.test.tsx`:**
   - Actualizar `:60-68`: con `status: 'checking'` se ve «TestGen», el `role="status"` con el
-    título nuevo y el apoyo, el preview `aria-hidden`, el botón «Ajustes» y **no** la vista
-    real (mismo contrato que hoy).
+    texto elegido, el preview si existe, el botón «Ajustes» y **no** la vista real (mismo
+    contrato que hoy).
   - `:70-83` se mantiene: error de conexión → `Alert` + «Reintentar» → llama `retry`.
-  - Nuevo caso: con `checking` y `MemoryRouter` en `/results`, el preview es el de tabla; en
-    `/settings`, el de dos tarjetas; navegar por la barra superior (o cambiar `pathname` si
-    d-36 está implementado) actualiza el preview sin montar la vista.
-- **Cobertura:** ramas del temporizador, error/no error, todas las formas de preview (o al menos
-  la genérica), cambio de ruta, `prefers-reduced-motion` si se añade (no obligatorio si los
-  esqueletos son estáticos). No bajar los umbrales globales de `frontend/vitest.config.ts`.
+  - Nuevo caso: con `checking` y `MemoryRouter` en `/results`, el preview es el de tabla (si
+    existe); en `/settings`, el de dos tarjetas; navegar por la barra superior (o cambiar
+    `pathname` si d-36 está implementado) actualiza el preview sin montar la vista.
+- **Cobertura:** ramas del temporizador/señales, error/no error, todas las formas de preview (o
+  al menos la genérica), cambio de ruta, `prefers-reduced-motion` si hay animación. No bajar los
+  umbrales globales de `frontend/vitest.config.ts`.
 - **Presupuesto:** `perf:check` dentro de 250 kB gzip inicial / 200 kB por chunk diferido; no
   importar features en los componentes nuevos (solo MUI compartido); anotar cifras en §13.
 - **Barrido de literales:** buscar `Comprobando acceso` en `frontend/src` antes y después
@@ -355,23 +395,24 @@ Casos que deben quedar cubiertos:
 ### 7.2 Checklist manual (navegador)
 
 1. **Espera normal:** con el backend dormido o lento (DevTools → Network → Slow 4G, o Render
-   despertando), recargar en `/`: se ve el título y el apoyo, el spinner y (si D-3 se confirma)
-   el preview de Nueva generación; a los ~8 s aparece el aviso reforzado; al responder el
+   despertando), recargar en `/`: se ve el título y el apoyo, el spinner, y la señal de vida
+   elegida va cambiando (texto, contador o animación) sin que la pantalla parezca congelada; si
+   hay preview, aparece debajo; al superar el umbral se ve el aviso reforzado; al responder el
    backend se monta la vista real sin errores.
 2. **Error y reintento:** con el backend caído (sin arrancar), recargar hasta que aparezca el
    `Alert` con «Reintentar»; no debe verse el preview ni el panel de espera; pulsar «Reintentar»
-   vuelve al estado de espera inicial y el temporizador arranca de nuevo.
-3. **Preview por ruta:** con el backend lento, abrir `/generations`, `/results`, `/documents`,
-   `/settings`, `/generations/<id>` y `/results/<id>` (URL directa) y comparar la forma del
-   esqueleto con la vista que aparece al cargar; en `xs` (390 px) no hay scroll horizontal ni se
-   tapa la barra superior.
+   vuelve al estado de espera inicial y el temporizador/señales arrancan de nuevo.
+3. **Preview por ruta (si existe):** con el backend lento, abrir `/generations`, `/results`,
+   `/documents`, `/settings`, `/generations/<id>` y `/results/<id>` (URL directa) y comparar la
+   forma del esqueleto con la vista que aparece al cargar; en `xs` (390 px) no hay scroll
+   horizontal ni se tapa la barra superior.
 4. **Cambio de ruta en espera (si d-36 está implementado):** durante `checking`, pulsar
-   `Alt+2`, `Alt+3`, `Alt+4`: la barra superior cambia de ítem activo y el preview cambia a la
-   vista elegida; al cargar se abre esa misma vista.
+   `Alt+2`, `Alt+3`, `Alt+4`: la barra superior cambia de ítem activo y el preview (si hay)
+   cambia a la vista elegida; al cargar se abre esa misma vista.
 5. **Accesibilidad y movimiento:** con lector de pantalla (o inspector de accesibilidad), el
-   mensaje se anuncia como `status` una vez y el aviso a los 8 s no se repite; el preview no
-   aparece en el árbol accesible ni en Tab; el `Alert` de error es `alert`; con
-   `prefers-reduced-motion: reduce` los esqueletos no se mueven; no hay cambios de foco
+   mensaje se anuncia como `status` sin repetirse cada segundo; el preview no aparece en el
+   árbol accesible ni en Tab; el `Alert` de error es `alert`; con
+   `prefers-reduced-motion: reduce` no hay animación ni movimiento; no hay cambios de foco
    inesperados.
 6. **Navegadores:** Chrome, Edge y Firefox con ventana; consola sin errores; `perf:check` tras
    el build; anotar cifras en §13.
@@ -384,39 +425,47 @@ Casos que deben quedar cubiertos:
    resultado; el responsable revisa y cierra.
 
 Línea de handoff: «Revisa `frontend/docs/issues/issue_d-37_pantalla_espera_inicio.md` e
-impleméntalo según la tabla §6 y las pruebas §7; respeta el «No se toca» y las decisiones
-D-1..D-5 (D-1 fijada; D-2..D-5 propuestas a confirmar al revisar el .md). Al terminar actualiza
-la ficha en sitio (cabecera a 🟡, checklist §10, §13 con el output real y la decisión sobre el
-preview D-3) y devuélveme el resultado.»
+impleméntalo según la tabla §6 y las pruebas §7; el margen de diseño D-2..D-5 es tuyo: elige
+copy, umbrales, animaciones y si incluyes preview dentro de los límites de §5.4 y §9. Respeta
+el «No se toca» y deja D-1, D-4 (`AuthProvider` intacto) y §5.4 como límites. Al terminar
+actualiza la ficha en sitio (cabecera a 🟡, checklist §10, §13 con el output real y lo que
+elegiste) y devuélveme el resultado.»
 
 ## 8. Decisiones abiertas
 
-- **Sin decisiones bloqueantes:** D-1 está fijada; D-2..D-5 son propuestas de redacción
-  (2027-01-02) y se confirman al revisar el `.md`. Si el responsable no quiere el preview de
-  esqueletos (D-3), se retira §5.3, la fila del preview en §6 y sus pruebas, y el issue queda
-  solo con el copy y el temporizador (D-2/D-4/D-5).
-- Si quiere un umbral de aviso distinto de 8 s, se cambia en un solo sitio (constante del
-  componente de espera) y se ajustan §5.2 y los tests.
+- **Sin decisiones bloqueantes:** D-1 está fijada; D-2..D-5 quedan como margen de diseño
+  delegado al implementador (2027-01-02). El implementador elige copy, umbrales, si anima y si
+  incluye preview, y lo documenta en §13; el responsable no necesita confirmarlo antes y valida
+  el resultado en vivo (o al revisar el `.md`).
+- Si el responsable quiere después un umbral distinto, un copy concreto o quitar el preview, se
+  ajusta en el componente (constante/§5) y sus tests sin reabrir la ficha.
 
 ## 9. Riesgos
 
 - **Guard de acceso:** `AppShell.tsx:83-89` decide `AccessCheck` / redirección / `Outlet`; no
   cambiar esas condiciones ni montar vistas reales durante `checking`. El preview debe ser DOM
   decorativo, no componentes de feature (que podrían lanzar peticiones o romper por providers).
-- **Lint de hooks:** `react-hooks/set-state-in-effect` es error; el cambio a los 8 s debe ir en
-  el callback de `setTimeout` dentro del `useEffect` con `clearTimeout`; nada de `setState`
-  síncrono en el efecto. Probar con fake timers que no quedan timers al desmontar.
-- **No prometer de más:** el texto debe decir «puede tardar» y no dar por hecho que a los 60 s
-  ya está; no mostrar porcentajes ni tiempo restante falso. El error real sigue siendo el
-  `Alert` con «Reintentar».
+- **Lint de hooks:** `react-hooks/set-state-in-effect` es error; el cambio de nivel a un tiempo
+  debe ir en el callback de `setTimeout` dentro del `useEffect` con `clearTimeout`; nada de
+  `setState` síncrono en el efecto. Probar con fake timers que no quedan timers al desmontar.
+- **No inventar progreso:** el navegador solo sabe que el sondeo tarda; no puede conocer la
+  etapa real del backend. Se permiten señales honestas (texto escalonado, contador de segundos,
+  animación), nunca porcentajes, barras que avancen solas ni etapas inventadas («cargando
+  datos»). El texto debe decir «puede tardar», no dar por hecho un tiempo; el error real sigue
+  siendo el `Alert` con «Reintentar».
 - **Preview y accesibilidad:** cualquier botón/checkbox esqueleto debe ser un `Box`/`Skeleton`
   no interactivo; si se usan `<Button>` falsos, `aria-hidden` no basta para evitar foco: no
   usarlos. Sin `tabIndex` ni `role` de control. No debe esconder el mensaje ni mover el foco.
+- **Animación:** solo ligera (shimmer/barrido, puntos, fade, pulso suave) con MUI/CSS ya
+  presentes; sin librerías nuevas, sin parpadeos ni movimiento brusco; con
+  `prefers-reduced-motion: reduce` todo queda estático. El contador, si se usa, no debe
+  saturar al lector de pantalla (no reanunciar cada segundo).
 - **CLS/maquetación:** el preview puede tener otra altura que la vista real; no fijar alturas
   rígidas que recorten la vista; en `xs` comprobar que no hay scroll horizontal (el preview
   debe poder ocultarse o simplificarse).
 - **Tests con literales:** `AppShell.test.tsx:65` afirma «Comprobando acceso…»; actualizarlo
-  junto con el copy. Si se elige conservar el literal como título, el cambio de test es mínimo.
+  junto con el copy elegido. Si el copy final conserva el literal como título, el cambio de
+  test es mínimo.
 - **Presupuesto:** `AppShell` es carga inicial; el preview con MUI Skeleton/Box no debe arrastrar
   imports de features; `perf:check` puede subir por los componentes nuevos: medir y anotar.
 - **Coordinación con d-36:** si d-36 aún no está implementado, la ruta no cambia durante
@@ -427,21 +476,24 @@ preview D-3) y devuélveme el resultado.»
 
 ## 10. Criterios de cierre
 
-- [ ] Estado de espera (D-1/D-2): con `checking` y sin error se ven título y apoyo claros; a
-      los ~8 s aparece el aviso reforzado; nunca queda solo el spinner.
+- [ ] Estado de espera (D-1/D-2): con `checking` y sin error se ven título y apoyo claros y al
+      menos una señal de vida que cambia con el tiempo (texto escalonado, contador o animación);
+      nunca queda solo el spinner mudo ni se inventa progreso/porcentaje.
 - [ ] Error y reintento: el `Alert` actual con «Reintentar» se conserva con su texto; al
-      reintentar se vuelve a la espera inicial y el temporizador se reinicia.
-- [ ] Preview (si D-3 se confirma): esqueleto estático por ruta, `aria-hidden`, sin controles
-      enfocables ni datos/peticiones, cambia con `pathname` (incluido d-36 D-5 si aplica), sin
-      animación y sin scroll horizontal en 390 px.
+      reintentar se vuelve a la espera inicial y el temporizador/señales se reinician.
+- [ ] Preview (si el implementador lo incluye): esqueleto decorativo por ruta, `aria-hidden`,
+      sin controles enfocables ni datos/peticiones, cambia con `pathname` (incluido d-36 D-5 si
+      aplica), animación opcional apagada por `prefers-reduced-motion`, sin scroll horizontal en
+      390 px.
 - [ ] Accesibilidad (D-5): `role="status"` + `aria-live="polite"`, spinner/preview
-      `aria-hidden`, error `role="alert"`, sin foco automático.
+      `aria-hidden`, error `role="alert"`, sin foco automático; `prefers-reduced-motion`
+      respetado.
 - [ ] `AuthProvider`, `probeAccess`, guard, atajos, rutas y textos ajenos intactos; solo
       archivos de §6 más tests.
 - [ ] Tests nuevos/actualizados de §7.1; `npm run lint`, `npm run build`, `npm run test`,
       `npm run test:coverage` y `npm run perf:check` en verde con output real en §13.
-- [ ] Ficha actualizada en sitio (cabecera 🟡, §10, §13 con evidencia y decisión sobre D-3); el
-      responsable revisa y pasa la cabecera a ✅.
+- [ ] Ficha actualizada en sitio (cabecera 🟡, §10, §13 con evidencia, texto/umbral/animación y
+      si hubo preview); el responsable revisa en vivo y pasa la cabecera a ✅.
 
 ## 11. Referencias
 
@@ -453,6 +505,13 @@ preview D-3) y devuélveme el resultado.»
 | Tests actuales | `frontend/src/app/AppShell.test.tsx:60-68,70-83` · literal `Comprobando acceso` en `AppShell.tsx:38` y `AppShell.test.tsx:65` |
 | Relación con d-36 | `frontend/docs/issues/issue_d-36_atajos_pistas_teclado.md` (D-5: `Alt+1..5` durante `checking`) · PR #227 mergeada (docs) |
 | GitHub | #185 (OPEN, origen) · PR #199 (CLOSED sin mergear) · PR #227 (MERGED, docs d-36) |
+
+**Patrones públicos de espera (contexto para el implementador; no verificados en el repo, consultar si aportan):**
+- Render (interstitial 503): el texto avanza con el estado («Incoming HTTP request detected…» → «Service waking up…» → «Application loading») y la página recarga sola al responder — captura documentada en https://github.com/bex-co/bex/blob/main/docs/render-artifacts/wake-interstitial.md.
+- Glitch: pantalla «Waking up…» con puntos animados por CSS, fondo que se dibuja solo y la nota «inactive projects go to sleep and wake up on request» — https://gist.github.com/jakejarvis/c21bf37343f7f20788f55f04301622d0.
+- Dormeto (waiting page): barra que se llena hacia un tiempo típico de despertar (tope 95 %), contador de segundos y aviso «Taking longer» — https://dormeto.com/waiting-page.html.
+- server-active-indicator (npm): banner «waking» solo si el backend tarda más de 3 s, con contador de segundos y respeto a `prefers-reduced-motion` — https://kashif-rezwi.github.io/work/server-active-indicator/.
+- Mensajes rotativos con carácter: Slack («Warming up the hamsters…») y Discord (líneas y tips de carga) — https://gist.github.com/ClintonLang/399a539046e21083ffe99cd7f5369788 y https://gist.github.com/wavedevgit/0ee5b85f2aa63f716f70f01e14165c9e.
 
 ## 12. Pendientes para la serie (d-38+; NO en este issue)
 
@@ -480,5 +539,6 @@ Pendiente al implementar.
 
 ### 13.4 Cierre
 
-Pendiente al implementar: el responsable revisa, confirma D-2..D-5 (en especial D-3) y pasa la
-cabecera a ✅.
+Pendiente al implementar: el implementador documenta en §13.2/§13.3 lo que eligió (textos,
+umbral, animación y si hubo preview); el responsable revisa en vivo y pasa la cabecera a ✅ (no
+hay decisiones bloqueantes: D-2..D-5 son margen de diseño delegado, ver §5.6).
