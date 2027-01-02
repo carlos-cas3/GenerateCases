@@ -3,6 +3,10 @@
 > **Estado:** ✅ cerrado (2026-12-27): revisión y prueba del responsable en local, conformes; ajustes
 > de revisión en §13.4 y cierre en §13.5. Implementación mergeada en `main` con la PR #175
 > (`561cc6f`); README y captura actualizados en la PR #176 (`aa1d38a`).
+> **Nota (2027-01-02):** las decisiones D-3 y D-7 de esta ficha (no usar letras sueltas para no
+> chocar con Vimium) quedan reemplazadas por d-36 (`issue_d-36_atajos_pistas_teclado.md`), que
+> usa `f`, `/`, `j`/`k` como teclas sueltas y resuelve la convivencia con el interruptor «Atajos
+> de la página» o excluyendo el sitio en Vimium. El resto de d-14 sigue vigente.
 > **Rama:** este `.md` vive en la rama `issue_d-14` (base `origin/main` `4da4e09`,
 > 2026-12-24), empujada a `origin/issue_d-14` con la PR #170 (solo de documentación) → `main`,
 > y se mergea a `main` antes de implementar. La implementación va en una rama `issue_d-14` nueva
